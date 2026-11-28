@@ -53,10 +53,11 @@ It is published to GitHub Packages, so installing needs a token:
    ```
 3. `npm ci`.
 
-**CI** reads the token from the `COBALT_PACKAGES_TOKEN` repository secret (a token with `read:packages`). The
-built-in `GITHUB_TOKEN` cannot read `@q-labs/cobalt` unless the package grants this repository Actions access
-(package settings, Manage Actions access), so there is no fallback today, and a pull request from a fork or from
-Dependabot, which gets no secrets, cannot install it (#152).
+**CI** installs with the `COBALT_PACKAGES_TOKEN` repository secret (a token with `read:packages`) when it is set,
+and otherwise with the built-in `GITHUB_TOKEN`. That works because the `@q-labs/cobalt` package grants this
+repository Actions access (package settings, Manage Actions access). Without that grant the install fails with
+`permission_denied: read_package`. Runs from a fork or from Dependabot get no repository secrets; whether the
+built-in token reads the package for them has not been tested (#152).
 **Vercel** needs an `NPM_RC` environment variable containing the two `.npmrc` lines above, with the real token.
 
 How it is used:
