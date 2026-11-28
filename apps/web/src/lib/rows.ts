@@ -167,3 +167,17 @@ export function readTripDetails(rows: readonly unknown[]): Read<Record<string, T
   }
   return { value, unreadable };
 }
+
+/**
+ * The trips whose stored detail had something left out when it was read. The
+ * app holds only what read, and saves a detail whole, so saving one of these
+ * would overwrite the stored original and lose what could not be read. Callers
+ * use this to refuse edits to those trips until the data is repaired.
+ */
+export function unreadableDetailIds(unreadable: readonly Unreadable[]): Set<string> {
+  const ids = new Set<string>();
+  for (const u of unreadable) {
+    if (u.table === 'trip_details' && u.id !== null) ids.add(u.id);
+  }
+  return ids;
+}

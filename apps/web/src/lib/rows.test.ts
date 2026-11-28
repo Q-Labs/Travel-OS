@@ -4,6 +4,7 @@ import {
   readInsights,
   readTravelers,
   readTripDetails,
+  unreadableDetailIds,
   readTrips,
 } from './rows';
 
@@ -144,5 +145,22 @@ describe('readInboxItems', () => {
     expect(value).toEqual([]);
     expect(unreadable[0]).toMatchObject({ table: 'inbox_items', id: 'in-1' });
     expect(unreadable[0].path).toMatch(/^parsed/);
+  });
+});
+
+describe('unreadableDetailIds', () => {
+  it('names the trips whose stored detail had something left out, once each', () => {
+    const { unreadable } = readTripDetails([
+      { trip_id: 'tr-1', ...emptyDocs, bookings: [{ ...booking, cost: 'x' }, { ...booking, cost: 'y' }] },
+      { trip_id: 'tr-2', ...emptyDocs },
+    ]);
+    expect(unreadableDetailIds(unreadable)).toEqual(new Set(['tr-1']));
+  });
+
+  it('ignores unreadable rows of other tables and rows with no id', () => {
+    expect(unreadableDetailIds([
+      { table: 'trips', id: 'tr-9', path: 'stage', message: 'm' },
+      { table: 'trip_details', id: null, path: 'trip_id', message: 'm' },
+    ])).toEqual(new Set());
   });
 });

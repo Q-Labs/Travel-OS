@@ -135,6 +135,8 @@ Every place data enters or leaves the app's own code is guarded by a schema in `
 | Inbox item | write, `insertInboxItem` | `inboxItemSchema` | Refused the same way |
 | Model reply in the inbox parser | read | Hand-written guards today | #41 |
 
+Because a trip's detail is saved whole, a detail that read with something left out cannot be saved back: that would overwrite the stored original with the partial copy. `AppContext` keeps those trips in a locked set (`unreadableDetailIds`) and refuses edits to them, with a warning, until the stored data is repaired.
+
 Not guarded: the ids passed to `deleteInsight` and `deleteInboxItem` (they are `string`s the type system already holds), and `seedFromFixtures`, which writes bundled fixtures and goes away with #136.
 
 The server functions cannot show a half-read picture as a whole one. The calendar feed leaves an unreadable row out of the calendar and logs it. The insights refresh stops for that user and reports the failure, because its prune step would otherwise delete the stored insights of whatever it could not read.
