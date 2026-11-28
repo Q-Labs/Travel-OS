@@ -21,6 +21,7 @@ A personal trip-management app — pipeline, inbox, calendar, budget, packing, a
 | Build / dev server | Vite 8 |
 | Routing | React Router v6 |
 | Backend | Supabase (Postgres + Auth: magic link, password, Google, Apple + Realtime) |
+| Validation | [zod](https://zod.dev): one schema per stored row and JSON document (`lib/schemas.ts`) |
 | AI | Anthropic Claude Haiku (email parsing via `@anthropic-ai/sdk`) |
 | Weather / geocoding | [Open-Meteo](https://open-meteo.com) — no API key, no account |
 | Exchange rates | [Frankfurter](https://frankfurter.dev) (ECB reference rates) — no API key |
@@ -316,8 +317,11 @@ apps/web/
                    pages/       one per route: Pipeline, Inbox, Calendar, Archive, TripDetail,
                                 Login, plus AppLayout
     storybook/   — helpers the stories share: fixture lookups and a fetch stub (not part of the app)
-    lib/         — types.ts, db.ts (Supabase CRUD + Realtime), data.ts (fixtures), utils.ts,
-                   rows.ts (row → domain mappers), insights.ts (pure insight rules),
+    lib/         — types.ts (inferred from the schemas), schemas.ts (zod schema for every stored row
+                   and JSON document), db.ts (Supabase CRUD + Realtime), result.ts (the result a write
+                   returns), data.ts (fixtures), utils.ts,
+                   rows.ts (row → domain readers; a row that does not parse is reported, not thrown),
+                   insights.ts (pure insight rules),
                    inboundEmail.ts (provider webhook adapters), ical.ts (RFC 5545 writer),
                    currency.ts (conversion + formatting),
                    flags.ts (feature flags, off by default),
@@ -338,6 +342,8 @@ supabase/
 .claude/skills/verify/ — how to run the app and prove a change works at runtime
 .storybook/      — Storybook's config: how stories are found, and the providers each one runs inside
 ```
+
+Every row read from Supabase is parsed with a zod schema from `lib/schemas.ts`, and every write is parsed before it is sent. A row or a stored document item that does not match is left out and named in the `unreadable` list the fetch returns; the rest of the trip still loads. A write that does not match is refused before any network call and comes back as `{ ok: false, error: { code: 'invalid', … } }`. The serverless functions under `api/` import the same schemas.
 
 All state lives in `AppContext`. Every mutation flows through `AppContext` actions → `lib/db.ts` → Supabase. Components read state via the `useApp()` hook and never manage trip data locally.
 

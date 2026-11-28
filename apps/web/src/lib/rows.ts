@@ -1,62 +1,169 @@
-import type { InboxItem, Trip, TripDetail, TripSplit } from './types';
+import type { z } from 'zod';
+import {
+  bookingSchema,
+  budgetLineSchema,
+  inboxItemRowSchema,
+  insightRowSchema,
+  itineraryDaySchema,
+  packingItemSchema,
+  travelerRowSchema,
+  tripDocumentSchema,
+  tripRowSchema,
+  tripSplitSchema,
+} from './schemas';
+import type { InboxItem, Insight, Traveler, Trip, TripDetail } from './types';
 
 /**
- * Postgres row → domain object mappers.
+ * Postgres rows → domain objects, checked against the schemas in `schemas.ts`.
  *
  * These live apart from `db.ts` so the serverless functions under `api/` can
  * reuse them without pulling in the browser Supabase client.
+ *
+ * A row that does not read is never thrown and never lost quietly: it is left
+ * out of `value` and named in `unreadable`, so the rest still loads and the
+ * caller can say what was skipped.
  */
 
-/** Maps a `trips` row to a `Trip`, joining the two cover columns back into `cover`. */
-export function rowToTrip(row: Record<string, unknown>): Trip {
-  return {
-    id: row['id'] as string,
-    destination: row['destination'] as string,
-    region: row['region'] as string,
-    country: row['country'] as string,
-    stage: row['stage'] as Trip['stage'],
-    categories: row['categories'] as Trip['categories'],
-    start_date: row['start_date'] as string | null,
-    end_date: row['end_date'] as string | null,
-    date_approx: row['date_approx'] as string | null,
-    budget_total: row['budget_total'] as number,
-    budget_spent: row['budget_spent'] as number,
-    budget_currency: row['budget_currency'] as string,
-    travelers: row['travelers'] as string[],
-    cover: { hue: row['cover_hue'] as number, label: row['cover_label'] as string },
-    notes: row['notes'] as string,
-    nights: row['nights'] as number,
-    stage_changed_at: row['stage_changed_at'] as string | undefined,
-    created_days_ago: row['created_days_ago'] as number | undefined,
-    daysInStage: row['days_in_stage'] as number | undefined,
-  };
+/** One row, or one item inside a stored document, that did not match its schema. `path` says where; `id` is the row's id when it has one. */
+export type Unreadable = { table: string; id: string | null; path: string; message: string };
+
+/** What a read produced and what it had to leave out. */
+export type Read<T> = { value: T; unreadable: Unreadable[] };
+
+/** Writes a zod issue's path as `bookings[1].cost`, or `(row)` when the whole row is the wrong shape. */
+function formatPath(path: ReadonlyArray<PropertyKey>): string {
+  if (path.length === 0) return '(row)';
+  return path.reduce<string>(
+    (out, key) => (typeof key === 'number' ? `${out}[${key}]` : out ? `${out}.${String(key)}` : String(key)),
+    '',
+  );
 }
 
-/** Maps a `trip_details` row to a `TripDetail`. A null `splits` column becomes no splits. */
-export function rowToTripDetail(row: Record<string, unknown>): TripDetail {
-  return {
-    itinerary: row['itinerary'] as TripDetail['itinerary'],
-    bookings: row['bookings'] as TripDetail['bookings'],
-    budget_breakdown: row['budget_breakdown'] as TripDetail['budget_breakdown'],
-    packing: row['packing'] as TripDetail['packing'],
-    documents: row['documents'] as TripDetail['documents'],
-    splits: (row['splits'] as TripSplit[] | null) ?? undefined,
-  };
+/** Says what is wrong with a value that failed its schema, in one line: where, then why. */
+export function describeError(error: z.ZodError): string {
+  const issue = error.issues[0];
+  return `${formatPath(issue.path)}: ${issue.message}`;
 }
 
-/** Maps an `inbox_items` row to an `InboxItem`. The `from_address` column becomes `from`. */
-export function rowToInboxItem(row: Record<string, unknown>): InboxItem {
-  return {
-    id: row['id'] as string,
-    source: row['source'] as InboxItem['source'],
-    vendor: row['vendor'] as string,
-    subject: row['subject'] as string,
-    from: row['from_address'] as string,
-    received_ago: row['received_ago'] as string,
-    status: row['status'] as InboxItem['status'],
-    parsed: row['parsed'] as InboxItem['parsed'],
-    suggested_trip: row['suggested_trip'] as string | undefined,
-    suggested_confidence: row['suggested_confidence'] as number | undefined,
-    note: row['note'] as string | undefined,
-  };
+/** Reads one field of a row as text, or null when it is missing or is not text. */
+function textField(row: unknown, key: string): string | null {
+  const value = typeof row === 'object' && row !== null ? (row as Record<string, unknown>)[key] : undefined;
+  return typeof value === 'string' ? value : null;
+}
+
+/** Reads every row with one schema, keeping the ones that parse and naming the ones that do not. */
+function readRows<S extends z.ZodType>(
+  table: string,
+  schema: S,
+  rows: readonly unknown[],
+): Read<z.output<S>[]> {
+  const value: z.output<S>[] = [];
+  const unreadable: Unreadable[] = [];
+  for (const row of rows) {
+    const parsed = schema.safeParse(row);
+    if (parsed.success) {
+      value.push(parsed.data);
+    } else {
+      const issue = parsed.error.issues[0];
+      unreadable.push({
+        table,
+        id: textField(row, 'id'),
+        path: formatPath(issue.path),
+        message: issue.message,
+      });
+    }
+  }
+  return { value, unreadable };
+}
+
+/** Reads a `trips` result set. Cover columns fold into `cover`. */
+export function readTrips(rows: readonly unknown[]): Read<Trip[]> {
+  return readRows('trips', tripRowSchema, rows);
+}
+
+/** Reads an `insights` result set. */
+export function readInsights(rows: readonly unknown[]): Read<Insight[]> {
+  return readRows('insights', insightRowSchema, rows);
+}
+
+/** Reads a `travelers` result set. */
+export function readTravelers(rows: readonly unknown[]): Read<Traveler[]> {
+  return readRows('travelers', travelerRowSchema, rows);
+}
+
+/** Reads an `inbox_items` result set. `from_address` becomes `from`. */
+export function readInboxItems(rows: readonly unknown[]): Read<InboxItem[]> {
+  return readRows('inbox_items', inboxItemRowSchema, rows);
+}
+
+/**
+ * Reads one JSON list column item by item, so one bad entry costs that entry
+ * and not the whole list. A column that is not a list at all reads as empty and
+ * is reported once.
+ */
+function readDocument<S extends z.ZodType>(
+  tripId: string,
+  field: string,
+  schema: S,
+  raw: unknown,
+): Read<z.output<S>[]> {
+  if (!Array.isArray(raw)) {
+    return {
+      value: [],
+      unreadable: [{ table: 'trip_details', id: tripId, path: field, message: 'Expected a list' }],
+    };
+  }
+  const value: z.output<S>[] = [];
+  const unreadable: Unreadable[] = [];
+  raw.forEach((item, index) => {
+    const parsed = schema.safeParse(item);
+    if (parsed.success) {
+      value.push(parsed.data);
+    } else {
+      const issue = parsed.error.issues[0];
+      unreadable.push({
+        table: 'trip_details',
+        id: tripId,
+        path: formatPath([field, index, ...issue.path]),
+        message: issue.message,
+      });
+    }
+  });
+  return { value, unreadable };
+}
+
+/**
+ * Reads a `trip_details` result set into details keyed by trip id. Each JSON
+ * column is read item by item. A null `splits` column means no splits.
+ */
+export function readTripDetails(rows: readonly unknown[]): Read<Record<string, TripDetail>> {
+  const value: Record<string, TripDetail> = {};
+  const unreadable: Unreadable[] = [];
+  for (const row of rows) {
+    const tripId = textField(row, 'trip_id');
+    if (tripId === null) {
+      unreadable.push({ table: 'trip_details', id: null, path: 'trip_id', message: 'Expected a trip id' });
+      continue;
+    }
+    const col = row as Record<string, unknown>;
+    const itinerary = readDocument(tripId, 'itinerary', itineraryDaySchema, col['itinerary']);
+    const bookings = readDocument(tripId, 'bookings', bookingSchema, col['bookings']);
+    const budget = readDocument(tripId, 'budget_breakdown', budgetLineSchema, col['budget_breakdown']);
+    const packing = readDocument(tripId, 'packing', packingItemSchema, col['packing']);
+    const documents = readDocument(tripId, 'documents', tripDocumentSchema, col['documents']);
+    const splits = col['splits'] == null ? null : readDocument(tripId, 'splits', tripSplitSchema, col['splits']);
+    value[tripId] = {
+      itinerary: itinerary.value,
+      bookings: bookings.value,
+      budget_breakdown: budget.value,
+      packing: packing.value,
+      documents: documents.value,
+      splits: splits?.value,
+    };
+    unreadable.push(
+      ...itinerary.unreadable, ...bookings.unreadable, ...budget.unreadable,
+      ...packing.unreadable, ...documents.unreadable, ...(splits?.unreadable ?? []),
+    );
+  }
+  return { value, unreadable };
 }

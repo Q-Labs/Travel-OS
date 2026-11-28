@@ -1,7 +1,6 @@
 import { createClient, SupabaseClient } from '@supabase/supabase-js';
 import { buildCalendar } from '../../apps/web/src/lib/ical';
-import { rowToTrip, rowToTripDetail } from '../../apps/web/src/lib/rows';
-import type { TripDetail } from '../../apps/web/src/lib/types';
+import { readTripDetails, readTrips } from '../../apps/web/src/lib/rows';
 
 /**
  * Read-only iCal feed, addressed by the same per-user token the forwarding
@@ -55,16 +54,14 @@ export function createCalendarHandler({
       .from('trip_details')
       .select('*')
       .eq('user_id', userId);
-    const details: Record<string, TripDetail> = {};
-    for (const row of (detailRows ?? []) as Record<string, unknown>[]) {
-      details[row['trip_id'] as string] = rowToTripDetail(row);
-    }
+    // A row that does not read is left out of the calendar, not fatal to it, and
+    // named in the log so it can be found.
+    const trips = readTrips(tripRows);
+    const details = readTripDetails(detailRows ?? []);
+    const unreadable = [...trips.unreadable, ...details.unreadable];
+    if (unreadable.length > 0) console.warn('[calendar] unreadable rows:', unreadable);
 
-    const ics = buildCalendar(
-      (tripRows as Record<string, unknown>[]).map(rowToTrip),
-      details,
-      { now: now() },
-    );
+    const ics = buildCalendar(trips.value, details.value, { now: now() });
 
     return new Response(ics, {
       status: 200,

@@ -1,5 +1,15 @@
 import { supabase } from './supabase';
-import { rowToInboxItem, rowToTrip, rowToTripDetail } from './rows';
+import {
+  describeError,
+  readInboxItems,
+  readInsights,
+  readTravelers,
+  readTripDetails,
+  readTrips,
+  type Read,
+} from './rows';
+import { fail, ok, type Result } from './result';
+import { inboxItemSchema, tripDetailSchema, tripSchema } from './schemas';
 import type { Trip, TripDetail, Insight, InboxItem, Traveler } from './types';
 
 // ── Auth ──────────────────────────────────────────────────────────────────────
@@ -75,48 +85,55 @@ export async function hasSeededData(userId: string): Promise<boolean> {
 
 // ── Fetch ─────────────────────────────────────────────────────────────────────
 
-/** Loads the user's trips, oldest first. A failed load returns an empty list, not an error. */
-export async function fetchTrips(userId: string): Promise<Trip[]> {
+/**
+ * Loads the user's trips, oldest first. Every row is checked against its
+ * schema: one that does not read is left out and named in `unreadable`. A
+ * failed load still returns an empty list; #118 turns that into a result.
+ */
+export async function fetchTrips(userId: string): Promise<Read<Trip[]>> {
   const { data, error } = await supabase
     .from('trips')
     .select('*')
     .eq('user_id', userId)
     .order('created_at');
-  if (error || !data) return [];
-  return data.map(rowToTrip);
+  if (error || !data) return { value: [], unreadable: [] };
+  return readTrips(data);
 }
 
-/** Loads the detail row of each of the user's trips, keyed by trip id. A failed load returns an empty object. */
-export async function fetchTripDetails(userId: string): Promise<Record<string, TripDetail>> {
+/**
+ * Loads the detail row of each of the user's trips, keyed by trip id. Each
+ * stored document is checked item by item, so one bad booking costs that
+ * booking and not the trip; it is named in `unreadable`. A failed load still
+ * returns an empty object.
+ */
+export async function fetchTripDetails(userId: string): Promise<Read<Record<string, TripDetail>>> {
   const { data, error } = await supabase
     .from('trip_details')
     .select('*')
     .eq('user_id', userId);
-  if (error || !data) return {};
-  return Object.fromEntries(
-    data.map((row) => [row.trip_id as string, rowToTripDetail(row)]),
-  );
+  if (error || !data) return { value: {}, unreadable: [] };
+  return readTripDetails(data);
 }
 
-/** Loads the user's insights, leaving out any they dismissed. A failed load returns an empty list. */
-export async function fetchInsights(userId: string): Promise<Insight[]> {
+/** Loads the user's insights, leaving out any they dismissed. Rows that do not read are named in `unreadable`. A failed load still returns an empty list. */
+export async function fetchInsights(userId: string): Promise<Read<Insight[]>> {
   const { data, error } = await supabase
     .from('insights')
     .select('*')
     .eq('user_id', userId)
     .is('dismissed_at', null);
-  if (error || !data) return [];
-  return data as Insight[];
+  if (error || !data) return { value: [], unreadable: [] };
+  return readInsights(data);
 }
 
-/** Loads the user's forwarded emails. A failed load returns an empty list. */
-export async function fetchInboxItems(userId: string): Promise<InboxItem[]> {
+/** Loads the user's forwarded emails. Rows that do not read are named in `unreadable`. A failed load still returns an empty list. */
+export async function fetchInboxItems(userId: string): Promise<Read<InboxItem[]>> {
   const { data, error } = await supabase
     .from('inbox_items')
     .select('*')
     .eq('user_id', userId);
-  if (error || !data) return [];
-  return data.map(rowToInboxItem);
+  if (error || !data) return { value: [], unreadable: [] };
+  return readInboxItems(data);
 }
 
 /**
@@ -133,20 +150,36 @@ export async function fetchInboxToken(userId: string): Promise<string | null> {
   return (data as { token: string }).token;
 }
 
-/** Loads the user's travelers. A failed load returns an empty list. */
-export async function fetchTravelers(userId: string): Promise<Traveler[]> {
+/** Loads the user's travelers. Rows that do not read are named in `unreadable`. A failed load still returns an empty list. */
+export async function fetchTravelers(userId: string): Promise<Read<Traveler[]>> {
   const { data, error } = await supabase
     .from('travelers')
     .select('*')
     .eq('user_id', userId);
-  if (error || !data) return [];
-  return data as Traveler[];
+  if (error || !data) return { value: [], unreadable: [] };
+  return readTravelers(data);
 }
 
 // ── Mutations ─────────────────────────────────────────────────────────────────
 
-/** Saves a trip, creating its row or updating it. A failed write is logged, not thrown. */
-export async function upsertTrip(userId: string, trip: Trip): Promise<void> {
+/**
+ * Turns the server's answer to a write into a result, logging a failure as
+ * these writers always have. Nothing is thrown.
+ */
+function writeResult(label: string, error: { message: string } | null): Result<void> {
+  if (!error) return ok(undefined);
+  console.warn(`[db] ${label}:`, error.message);
+  return fail('write_failed', error.message);
+}
+
+/**
+ * Saves a trip, creating its row or updating it. The trip is checked against
+ * its schema first and refused, with no network call, if it does not pass. A
+ * failed write comes back as a result and is logged, not thrown.
+ */
+export async function upsertTrip(userId: string, trip: Trip): Promise<Result<void>> {
+  const checked = tripSchema.safeParse(trip);
+  if (!checked.success) return fail('invalid', describeError(checked.error));
   const { error } = await supabase.from('trips').upsert(
     {
       id: trip.id, user_id: userId,
@@ -161,18 +194,22 @@ export async function upsertTrip(userId: string, trip: Trip): Promise<void> {
     },
     { onConflict: 'id,user_id' },
   );
-  if (error) console.warn('[db] upsertTrip:', error.message);
+  return writeResult('upsertTrip', error);
 }
 
 /**
  * Saves a trip's detail (itinerary, bookings, budget lines, packing, documents
- * and splits) as one row. A failed write is logged, not thrown.
+ * and splits) as one row. The detail is checked against its schema first and
+ * refused, with no network call, if any item in it does not pass. A failed
+ * write comes back as a result and is logged, not thrown.
  */
 export async function upsertTripDetail(
   userId: string,
   tripId: string,
   detail: TripDetail,
-): Promise<void> {
+): Promise<Result<void>> {
+  const checked = tripDetailSchema.safeParse(detail);
+  if (!checked.success) return fail('invalid', describeError(checked.error));
   const { error } = await supabase.from('trip_details').upsert(
     {
       trip_id: tripId, user_id: userId,
@@ -182,7 +219,7 @@ export async function upsertTripDetail(
     },
     { onConflict: 'trip_id,user_id' },
   );
-  if (error) console.warn('[db] upsertTripDetail:', error.message);
+  return writeResult('upsertTripDetail', error);
 }
 
 /**
@@ -191,27 +228,33 @@ export async function upsertTripDetail(
  * reappear the next morning; a dismissed one is skipped by `fetchInsights`
  * and left alone by the cron's upsert.
  */
-export async function deleteInsight(userId: string, id: string): Promise<void> {
+export async function deleteInsight(userId: string, id: string): Promise<Result<void>> {
   const { error } = await supabase
     .from('insights')
     .update({ dismissed_at: new Date().toISOString() })
     .eq('id', id)
     .eq('user_id', userId);
-  if (error) console.warn('[db] deleteInsight:', error.message);
+  return writeResult('deleteInsight', error);
 }
 
-/** Removes a forwarded email from the inbox. A failed delete is logged, not thrown. */
-export async function deleteInboxItem(userId: string, id: string): Promise<void> {
+/** Removes a forwarded email from the inbox. A failed delete comes back as a result and is logged, not thrown. */
+export async function deleteInboxItem(userId: string, id: string): Promise<Result<void>> {
   const { error } = await supabase
     .from('inbox_items')
     .delete()
     .eq('id', id)
     .eq('user_id', userId);
-  if (error) console.warn('[db] deleteInboxItem:', error.message);
+  return writeResult('deleteInboxItem', error);
 }
 
-/** Adds a forwarded email to the inbox. A failed insert is logged, not thrown. */
-export async function insertInboxItem(userId: string, item: InboxItem): Promise<void> {
+/**
+ * Adds a forwarded email to the inbox. The item is checked against its schema
+ * first and refused, with no network call, if it does not pass. A failed
+ * insert comes back as a result and is logged, not thrown.
+ */
+export async function insertInboxItem(userId: string, item: InboxItem): Promise<Result<void>> {
+  const checked = inboxItemSchema.safeParse(item);
+  if (!checked.success) return fail('invalid', describeError(checked.error));
   const { error } = await supabase.from('inbox_items').insert({
     id: item.id,
     user_id: userId,
@@ -226,7 +269,7 @@ export async function insertInboxItem(userId: string, item: InboxItem): Promise<
     suggested_confidence: item.suggested_confidence,
     note: item.note,
   });
-  if (error) console.warn('[db] insertInboxItem:', error.message);
+  return writeResult('insertInboxItem', error);
 }
 
 type InboxChange =
@@ -251,7 +294,12 @@ export function subscribeInbox(
         if (payload.eventType === 'DELETE') {
           onChange({ eventType: 'DELETE', id: payload.old['id'] as string });
         } else {
-          onChange({ eventType: payload.eventType as 'INSERT' | 'UPDATE', item: rowToInboxItem(payload.new) });
+          const { value: [item], unreadable } = readInboxItems([payload.new]);
+          if (item) {
+            onChange({ eventType: payload.eventType as 'INSERT' | 'UPDATE', item });
+          } else {
+            console.warn('[db] unreadable inbox change:', unreadable[0]);
+          }
         }
       },
     )

@@ -5,8 +5,8 @@ import {
   generateInsights,
   type DailyForecast,
 } from '../../apps/web/src/lib/insights';
-import { rowToTrip, rowToTripDetail } from '../../apps/web/src/lib/rows';
-import type { Insight, TripDetail } from '../../apps/web/src/lib/types';
+import { readTripDetails, readTrips } from '../../apps/web/src/lib/rows';
+import type { Insight } from '../../apps/web/src/lib/types';
 
 /**
  * Regenerates derived insights (weather, packing, passport, stale-stage) for
@@ -83,7 +83,8 @@ export function createInsightsHandler({
       if (tripsError || !tripRows) {
         throw new Error('Failed to load trips');
       }
-      const trips = (tripRows as Record<string, unknown>[]).map(rowToTrip);
+      const readTripRows = readTrips(tripRows);
+      const trips = readTripRows.value;
 
       // The error matters: treating a failed query as "no details" would drop
       // every packing and passport insight, and the prune below would then
@@ -95,9 +96,17 @@ export function createInsightsHandler({
       if (detailsError) {
         throw new Error('Failed to load trip details');
       }
-      const details: Record<string, TripDetail> = {};
-      for (const row of (detailRows ?? []) as Record<string, unknown>[]) {
-        details[row['trip_id'] as string] = rowToTripDetail(row);
+      const readDetailRows = readTripDetails(detailRows ?? []);
+      const details = readDetailRows.value;
+
+      // Same reasoning as the query errors above: a row that did not read would
+      // leave its insights out of the picture, and the prune below would delete
+      // the ones already stored for it. Stop this user and say which rows.
+      const unreadable = [...readTripRows.unreadable, ...readDetailRows.unreadable];
+      if (unreadable.length > 0) {
+        throw new Error(
+          `Unreadable rows: ${unreadable.map((u) => `${u.table}/${u.id ?? '?'}/${u.path}`).join(', ')}`,
+        );
       }
 
       // Only geocode trips close enough for Open-Meteo to forecast usefully,

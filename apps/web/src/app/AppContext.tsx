@@ -120,10 +120,14 @@ export function AppProvider({ children, initial }: { children: React.ReactNode; 
         fetchTrips(uid), fetchTripDetails(uid), fetchInsights(uid), fetchInboxItems(uid),
         fetchInboxToken(uid),
       ]);
-      setTrips(ts);
-      setTripDetails(ds);
-      setInsights(ins);
-      setInbox(inb);
+      // Rows that did not match their schema are left out, not fatal. The screen
+      // for saying so lands with the read results in #118; until then they are logged.
+      const unreadable = [...ts.unreadable, ...ds.unreadable, ...ins.unreadable, ...inb.unreadable];
+      if (unreadable.length > 0) console.warn('[app] unreadable rows:', unreadable);
+      setTrips(ts.value);
+      setTripDetails(ds.value);
+      setInsights(ins.value);
+      setInbox(inb.value);
       setInboxToken(tok);
       inboxSub = subscribeInbox(uid, (change) => {
         if (change.eventType === 'DELETE') {
