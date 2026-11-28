@@ -106,7 +106,7 @@ sequenceDiagram
     Ctx-)DB: upsert, not awaited
     DB->>S: write the whole row
     S--)DB: ok, or an error
-    DB->>DB: on error: console.warn
+    DB->>DB: on error: console.warn, and return a result
 ```
 
 Three properties of this path matter for what comes next:
@@ -114,10 +114,32 @@ Three properties of this path matter for what comes next:
 | Property | Where | Consequence |
 | --- | --- | --- |
 | The screen changes before the server answers, and the answer is not read | `AppContext.tsx`: every action calls `void upsert…` | A failed write looks saved until the next reload |
-| A read that fails returns an empty list | `lib/db.ts`: `if (error \|\| !data) return []` | "Could not load" and "nothing there" look the same |
+| A read that fails returns an empty list | `lib/db.ts`: `if (error \|\| !data) return { value: [], unreadable: [] }` | "Could not load" and "nothing there" look the same (#118). A row that loads but does not parse is different: it is named in `unreadable` |
 | A trip's details are one row of JSON documents, written whole | `upsertTripDetail` sends itinerary, bookings, budget, packing, documents and splits together | Two devices on the same account can overwrite each other's changes to different tabs |
 
 `AppContext.tsx` is excluded from the coverage requirement, so the write path is the least-tested logic in the app.
+
+## Boundaries and their schemas
+
+Every place data enters or leaves the app's own code is guarded by a schema in `lib/schemas.ts`. The browser and the serverless functions under `api/` import that one file. Unknown keys are dropped, not refused, and a field added later is optional, so a document saved before the change still parses.
+
+| Boundary | Direction | Guarded by | When it does not parse |
+| --- | --- | --- | --- |
+| `trips` row | read, `readTrips` | `tripRowSchema` (folds `cover_hue` and `cover_label` into `cover`) | The row is left out and named in `unreadable`; the other trips load |
+| `trip_details` row | read, `readTripDetails` | `itineraryDaySchema`, `bookingSchema`, `budgetLineSchema`, `packingItemSchema`, `tripDocumentSchema`, `tripSplitSchema`, applied item by item | The item is left out and named by its position, such as `bookings[1].cost`; the trip and its other items load. A column that is not a list reads as empty and is named |
+| `insights` row | read, `readInsights` | `insightRowSchema` | The row is left out and named |
+| `inbox_items` row | read, `readInboxItems`, and the Realtime payload | `inboxItemRowSchema` (renames `from_address`; a null vendor reads as empty) and `parsedInboxSchema` for the `parsed` document | The item is left out and named. A Realtime change that does not read is skipped and logged |
+| `travelers` row | read, `readTravelers` | `travelerRowSchema` | The row is left out and named |
+| Trip | write, `upsertTrip` | `tripSchema` | Refused before any network call: `{ ok: false, error: { code: 'invalid' } }` |
+| Trip detail | write, `upsertTripDetail` | `tripDetailSchema` | Refused the same way |
+| Inbox item | write, `insertInboxItem` | `inboxItemSchema` | Refused the same way |
+| Model reply in the inbox parser | read | Hand-written guards today | #41 |
+
+Because a trip's detail is saved whole, a detail that read with something left out cannot be saved back: that would overwrite the stored original with the partial copy. `AppContext` keeps those trips in a locked set (`unreadableDetailIds`) and refuses edits to them, with a warning, until the stored data is repaired.
+
+Not guarded: the ids passed to `deleteInsight` and `deleteInboxItem` (they are `string`s the type system already holds), and `seedFromFixtures`, which writes bundled fixtures and goes away with #136.
+
+The server functions cannot show a half-read picture as a whole one. The calendar feed leaves an unreadable row out of the calendar and logs it. The insights refresh stops for that user and reports the failure, because its prune step would otherwise delete the stored insights of whatever it could not read.
 
 ## Data model
 
@@ -146,7 +168,7 @@ erDiagram
 | JSON documents | `trip_details` holds six. A booking, a packing item and a document have **no id**: the app addresses them by position in the array |
 | `trips.travelers` | An array of traveler ids with no foreign key |
 | First sign-in | The app seeds the fixture trips into a new account (`seedFromFixtures`): travelers and trips first, then details, insights and inbox, with every failed write logged. If the trips fail, nothing else is written and the next sign-in tries again; a failure after the trips are in leaves the account part seeded, because the check goes by the trips (#153). #136 may remove seeding altogether |
-| Types | `lib/types.ts` is hand-written. Rows are cast to those types, not validated |
+| Types | `lib/types.ts` is inferred from the zod schemas in `lib/schemas.ts`. One definition is both the type and the check (decision 0006) |
 
 ## Server functions
 
@@ -226,7 +248,7 @@ Stack-level gaps only. Each has an issue.
 | Netlify, built on GitHub Actions; previews per pull request; release from a tag | Vercel's Git build; no preview or release workflow in the repository | #60, #123, #124 |
 | Server code in Supabase Edge Functions; scheduled jobs on Supabase Cron | Vercel Functions and Vercel Cron | #120, #121, #122 |
 | Migrations tested in CI and applied on release | Applied by hand | #115, #116 |
-| zod at every boundary | Not a dependency; rows and model output are cast | #117, #41 |
+| zod at every boundary | Rows, stored documents and writes are parsed (#117). The model's reply in `api/inbox/ingest.ts` is still checked by hand | #41 |
 | Model calls behind a provider adapter with a mock; model name from configuration | The SDK is called directly and the model name is in the handler | #121 |
 | Failures returned as data | The data layer logs and returns nothing | #118 |
 | Security headers and a Content-Security-Policy | None in the repository | #123 |

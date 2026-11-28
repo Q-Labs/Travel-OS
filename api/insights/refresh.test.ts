@@ -230,6 +230,37 @@ describe('createInsightsHandler', () => {
     expect(del).not.toHaveBeenCalled();
   });
 
+  it('aborts the user rather than pruning when a stored row cannot be read', async () => {
+    const { client, del } = makeSupabase({
+      trip_details: {
+        data: [{ ...DETAIL_ROW, packing: [{ category: 'clothing', item: 'Boots', qty: 'one', packed: false }] }],
+        error: null,
+      },
+    });
+    const handler = createInsightsHandler({ supabase: client, fetchFn: okForecast(), now });
+    const res = await handler(post(undefined, { userId: 'u1' }));
+    expect(res.status).toBe(500);
+    expect(del).not.toHaveBeenCalled();
+  });
+
+  it('aborts the user rather than pruning when a trip row cannot be read', async () => {
+    const { client, del } = makeSupabase({
+      trips: { data: [{ ...TRIP_ROW, stage: 'someday' }], error: null },
+    });
+    const handler = createInsightsHandler({ supabase: client, fetchFn: okForecast(), now });
+    expect((await handler(post(undefined, { userId: 'u1' }))).status).toBe(500);
+    expect(del).not.toHaveBeenCalled();
+  });
+
+  it('aborts the user, naming the row, when a detail row has no trip id', async () => {
+    const { trip_id: _tripId, ...noId } = DETAIL_ROW;
+    const { client, del } = makeSupabase({ trip_details: { data: [noId], error: null } });
+    const handler = createInsightsHandler({ supabase: client, fetchFn: okForecast(), now });
+    const res = await handler(post(undefined, { userId: 'u1' }));
+    expect(res.status).toBe(500);
+    expect(del).not.toHaveBeenCalled();
+  });
+
   it('tolerates a missing trip_details result', async () => {
     const { client } = makeSupabase({ trip_details: { data: null, error: null } });
     const handler = createInsightsHandler({ supabase: client, fetchFn: okForecast(), now });

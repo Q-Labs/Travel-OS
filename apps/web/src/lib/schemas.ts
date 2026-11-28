@@ -1,0 +1,250 @@
+import { z } from 'zod';
+
+/**
+ * One schema per stored row shape and per JSON document the app keeps (decision
+ * 0006). `types.ts` infers its types from these, so a type and the check that
+ * guards it cannot drift apart. The browser and the serverless functions under
+ * `api/` import this one file.
+ *
+ * Old stored documents must keep parsing: a field added later is optional here,
+ * and unknown keys are dropped rather than refused.
+ */
+
+// ── Vocabulary ───────────────────────────────────────────────────────────────
+
+/** Where a trip sits on the pipeline board. */
+export const tripStageSchema = z.enum(['dreaming', 'planning', 'booked', 'upcoming', 'archived']);
+/** What kind of trip it is. */
+export const tripCategorySchema = z.enum(['family', 'couple', 'solo', 'race', 'friends', 'work']);
+/** How a traveler relates to the account's owner. */
+export const travelerRelationshipSchema = z.enum(['self', 'spouse', 'child', 'friend']);
+/** The kind of thing booked. */
+export const bookingCategorySchema = z.enum(['flight', 'lodging', 'transport', 'activity', 'dining', 'other']);
+/** How far along a booking is. */
+export const bookingStatusSchema = z.enum(['done', 'pending', 'todo', 'parsing', 'needs_review']);
+/** Where a booking or inbox item came from. */
+export const bookingSourceSchema = z.enum(['gmail', 'email', 'manual', 'api', 'viator', 'extension']);
+/** The kinds of nudge the app can show. */
+export const insightTypeSchema = z.enum(['stage_stale', 'price_drop', 'passport_expiry', 'packing_reminder', 'weather']);
+/** How loudly an insight is shown. */
+export const insightSeveritySchema = z.enum(['info', 'warning', 'urgent']);
+/** Where a forwarded email is in the inbox. */
+export const inboxStatusSchema = z.enum(['parsed', 'parsing', 'needs_review', 'pending_trip']);
+/** The kinds of travel document a trip can hold. */
+export const documentTypeSchema = z.enum(['passport', 'visa', 'confirmation']);
+/** The groups a packing list is sorted into. */
+export const packingCategorySchema = z.enum(['clothing', 'documents', 'electronics', 'toiletries', 'other']);
+
+/** A calendar date as Postgres returns a `date` column: `YYYY-MM-DD`. */
+const isoDate = z.string().regex(/^\d{4}-\d{2}-\d{2}$/, 'Expected a date as YYYY-MM-DD');
+
+// ── Documents stored inside `trip_details` ───────────────────────────────────
+
+/** One thing planned for part of an itinerary day. */
+export const activitySchema = z.object({
+  time: z.string().optional(),
+  title: z.string(),
+  location: z.string().optional(),
+  cost: z.number().optional(),
+  duration: z.number().optional(),
+});
+
+/** One day of a trip's itinerary. */
+export const itineraryDaySchema = z.object({
+  day: z.number(),
+  date: z.string(),
+  summary: z.string(),
+  activities: z.array(activitySchema),
+});
+
+/** Something booked for a trip. */
+export const bookingSchema = z.object({
+  category: bookingCategorySchema,
+  title: z.string(),
+  vendor: z.string().optional(),
+  status: bookingStatusSchema,
+  cost: z.number(),
+  confirmation: z.string().optional(),
+  travel_date: z.string().optional(),
+  source: bookingSourceSchema.optional(),
+  notes: z.string().optional(),
+});
+
+/** One category in a trip's budget. */
+export const budgetLineSchema = z.object({
+  category: z.string(),
+  total: z.number(),
+  spent: z.number(),
+});
+
+/** One line on a trip's packing list. */
+export const packingItemSchema = z.object({
+  category: packingCategorySchema,
+  item: z.string(),
+  qty: z.number(),
+  packed: z.boolean(),
+});
+
+/** A travel document held against a trip. */
+export const tripDocumentSchema = z.object({
+  type: documentTypeSchema,
+  title: z.string(),
+  expiry: z.string().nullable().optional(),
+});
+
+/** How one traveler stands in a trip's shared costs. */
+export const tripSplitSchema = z.object({
+  travelerId: z.string(),
+  paid: z.number(),
+  share: z.number(),
+});
+
+/** Everything about a trip beyond its card, as the app holds and saves it. */
+export const tripDetailSchema = z.object({
+  itinerary: z.array(itineraryDaySchema),
+  bookings: z.array(bookingSchema),
+  budget_breakdown: z.array(budgetLineSchema),
+  packing: z.array(packingItemSchema),
+  documents: z.array(tripDocumentSchema),
+  splits: z.array(tripSplitSchema).optional(),
+});
+
+/** What Claude read out of a forwarded email, stored in `inbox_items.parsed`. */
+export const parsedInboxSchema = z.object({
+  type: bookingCategorySchema,
+  title: z.string(),
+  dates: z.string(),
+  cost: z.number(),
+  confirmation: z.string().nullable(),
+  note: z.string().optional(),
+});
+
+// ── Domain objects, as the app holds and saves them ──────────────────────────
+
+/** A trip on the pipeline. */
+export const tripSchema = z.object({
+  id: z.string(),
+  destination: z.string(),
+  region: z.string(),
+  country: z.string(),
+  stage: tripStageSchema,
+  categories: z.array(tripCategorySchema),
+  start_date: isoDate.nullable(),
+  end_date: isoDate.nullable(),
+  date_approx: z.string().nullable(),
+  budget_total: z.number(),
+  budget_spent: z.number(),
+  budget_currency: z.string(),
+  travelers: z.array(z.string()),
+  cover: z.object({ hue: z.number(), label: z.string() }),
+  notes: z.string(),
+  nights: z.number(),
+  stage_changed_at: z.string().optional(),
+  created_days_ago: z.number().optional(),
+  daysInStage: z.number().optional(),
+});
+
+/** A person who can go on a trip. */
+export const travelerSchema = z.object({
+  id: z.string(),
+  name: z.string(),
+  relationship: travelerRelationshipSchema,
+  initials: z.string(),
+});
+
+/** A nudge about a trip. */
+export const insightSchema = z.object({
+  id: z.string(),
+  trip_id: z.string(),
+  type: insightTypeSchema,
+  severity: insightSeveritySchema,
+  title: z.string(),
+  body: z.string(),
+});
+
+/** A forwarded email in the inbox, with what was parsed from it. */
+export const inboxItemSchema = z.object({
+  id: z.string(),
+  source: bookingSourceSchema,
+  vendor: z.string(),
+  subject: z.string(),
+  from: z.string(),
+  received_ago: z.string(),
+  status: inboxStatusSchema,
+  parsed: parsedInboxSchema.nullable(),
+  suggested_trip: z.string().optional(),
+  suggested_confidence: z.number().optional(),
+  note: z.string().optional(),
+});
+
+/** A service listed on the Integrations screen. Not stored; it lives in code. */
+export const integrationSchema = z.object({
+  key: z.string(),
+  name: z.string(),
+  desc: z.string(),
+  status: z.enum(['active', 'email-only', 'available']),
+  meta: z.string().nullable(),
+});
+
+// ── Rows, as Postgres returns them ───────────────────────────────────────────
+
+/** A nullable column, read as an absent value (`undefined`) when it is null. */
+const nullToUndefined = <T extends z.ZodType>(inner: T) =>
+  inner.nullish().transform((v) => v ?? undefined);
+
+/** A `trips` row. The two flat cover columns fold into `cover`; null optional columns read as absent. */
+export const tripRowSchema = z
+  .object({
+    id: z.string(),
+    destination: z.string(),
+    region: z.string(),
+    country: z.string(),
+    stage: tripStageSchema,
+    categories: z.array(tripCategorySchema),
+    start_date: isoDate.nullable(),
+    end_date: isoDate.nullable(),
+    date_approx: z.string().nullable(),
+    budget_total: z.number(),
+    budget_spent: z.number(),
+    budget_currency: z.string(),
+    travelers: z.array(z.string()),
+    cover_hue: z.number(),
+    cover_label: z.string(),
+    notes: z.string(),
+    nights: z.number(),
+    stage_changed_at: nullToUndefined(z.string()),
+    created_days_ago: nullToUndefined(z.number()),
+    days_in_stage: nullToUndefined(z.number()),
+  })
+  .transform(({ cover_hue, cover_label, days_in_stage, ...rest }) => ({
+    ...rest,
+    cover: { hue: cover_hue, label: cover_label },
+    daysInStage: days_in_stage,
+  }));
+
+/** A `travelers` row. */
+export const travelerRowSchema = travelerSchema;
+
+/** An `insights` row. Bookkeeping columns such as `user_id` and `dismissed_at` are dropped. */
+export const insightRowSchema = insightSchema;
+
+/** An `inbox_items` row. `from_address` becomes `from`; a null vendor reads as an empty one. */
+export const inboxItemRowSchema = z
+  .object({
+    id: z.string(),
+    source: bookingSourceSchema,
+    vendor: z.string().nullish(),
+    subject: z.string(),
+    from_address: z.string(),
+    received_ago: z.string(),
+    status: inboxStatusSchema,
+    parsed: parsedInboxSchema.nullable(),
+    suggested_trip: nullToUndefined(z.string()),
+    suggested_confidence: nullToUndefined(z.number()),
+    note: nullToUndefined(z.string()),
+  })
+  .transform(({ from_address, vendor, ...rest }) => ({
+    ...rest,
+    vendor: vendor ?? '',
+    from: from_address,
+  }));

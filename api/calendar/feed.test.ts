@@ -123,6 +123,21 @@ describe('createCalendarHandler', () => {
     expect(await res.text()).toContain('UID:trip-tr-lisbon@travel-os');
   });
 
+  it('serves the trips it can read and warns about a row it cannot', async () => {
+    const warn = vi.spyOn(console, 'warn').mockImplementation(() => {});
+    const { client } = makeSupabase({
+      trips: { data: [TRIP_ROW, { ...TRIP_ROW, id: 'tr-bad', stage: 'someday' }], error: null },
+    });
+    const res = await createCalendarHandler({ supabase: client, now })(get('/api/calendar/abc123'));
+    expect(res.status).toBe(200);
+    const body = await res.text();
+    expect(body).toContain('UID:trip-tr-lisbon@travel-os');
+    expect(body).not.toContain('tr-bad');
+    expect(warn).toHaveBeenCalledWith('[calendar] unreadable rows:', [
+      expect.objectContaining({ table: 'trips', id: 'tr-bad', path: 'stage' }),
+    ]);
+  });
+
   it('keeps the feed out of shared caches', async () => {
     const { client } = makeSupabase();
     const res = await createCalendarHandler({ supabase: client, now })(get('/api/calendar/abc123'));

@@ -218,14 +218,28 @@ describe('fetchTrips', () => {
       created_days_ago: 10, days_in_stage: 10,
     };
     mockFrom.mockReturnValue(makeChain({ data: [row], error: null }));
-    const trips = await fetchTrips('u1');
+    const { value: trips, unreadable } = await fetchTrips('u1');
     expect(trips[0].cover).toEqual({ hue: 30, label: 'terra' });
     expect(trips[0].destination).toBe('Rome');
+    expect(unreadable).toEqual([]);
+  });
+
+  it('leaves out a row it cannot read and reports it', async () => {
+    const row = {
+      id: 'tr-bad', destination: 'Rome', region: '', country: 'Italy',
+      stage: 'someday', categories: [], start_date: null, end_date: null,
+      date_approx: null, budget_total: 0, budget_spent: 0, budget_currency: 'USD',
+      travelers: [], cover_hue: 30, cover_label: '', notes: '', nights: 0,
+    };
+    mockFrom.mockReturnValue(makeChain({ data: [row], error: null }));
+    const { value, unreadable } = await fetchTrips('u1');
+    expect(value).toEqual([]);
+    expect(unreadable).toMatchObject([{ table: 'trips', id: 'tr-bad', path: 'stage' }]);
   });
 
   it('returns empty array on error', async () => {
     mockFrom.mockReturnValue(makeChain({ data: null, error: new Error('db error') }));
-    expect(await fetchTrips('u1')).toEqual([]);
+    expect(await fetchTrips('u1')).toEqual({ value: [], unreadable: [] });
   });
 });
 
@@ -236,9 +250,21 @@ describe('fetchTripDetails', () => {
       budget_breakdown: [], packing: [], documents: [], splits: null,
     };
     mockFrom.mockReturnValue(makeChain({ data: [row], error: null }));
-    const details = await fetchTripDetails('u1');
+    const { value: details } = await fetchTripDetails('u1');
     expect(details['tr-1']).toBeDefined();
     expect(details['tr-1'].bookings).toEqual([]);
+  });
+
+  it('loads the trip when one booking is the wrong type, and reports that booking', async () => {
+    const good = { category: 'flight', title: 'LIS', status: 'done', cost: 100 };
+    const row = {
+      trip_id: 'tr-1', itinerary: [], bookings: [good, { ...good, cost: 'lots' }],
+      budget_breakdown: [], packing: [], documents: [], splits: null,
+    };
+    mockFrom.mockReturnValue(makeChain({ data: [row], error: null }));
+    const { value, unreadable } = await fetchTripDetails('u1');
+    expect(value['tr-1'].bookings).toEqual([good]);
+    expect(unreadable).toMatchObject([{ table: 'trip_details', id: 'tr-1', path: 'bookings[1].cost' }]);
   });
 
   it('includes splits when present in DB row', async () => {
@@ -248,7 +274,7 @@ describe('fetchTripDetails', () => {
       budget_breakdown: [], packing: [], documents: [], splits,
     };
     mockFrom.mockReturnValue(makeChain({ data: [row], error: null }));
-    const details = await fetchTripDetails('u1');
+    const { value: details } = await fetchTripDetails('u1');
     expect(details['tr-1'].splits).toEqual(splits);
   });
 
@@ -258,13 +284,13 @@ describe('fetchTripDetails', () => {
       budget_breakdown: [], packing: [], documents: [], splits: null,
     };
     mockFrom.mockReturnValue(makeChain({ data: [row], error: null }));
-    const details = await fetchTripDetails('u1');
+    const { value: details } = await fetchTripDetails('u1');
     expect(details['tr-1'].splits).toBeUndefined();
   });
 
   it('returns empty object on error', async () => {
     mockFrom.mockReturnValue(makeChain({ data: null, error: new Error('db error') }));
-    expect(await fetchTripDetails('u1')).toEqual({});
+    expect(await fetchTripDetails('u1')).toEqual({ value: {}, unreadable: [] });
   });
 });
 
@@ -276,14 +302,14 @@ describe('fetchInsights', () => {
     };
     const chain = makeChain({ data: [row], error: null });
     mockFrom.mockReturnValue(chain);
-    const insights = await fetchInsights('u1');
+    const { value: insights } = await fetchInsights('u1');
     expect(insights[0].id).toBe('i1');
     expect(chain.is).toHaveBeenCalledWith('dismissed_at', null);
   });
 
   it('returns empty array on error', async () => {
     mockFrom.mockReturnValue(makeChain({ data: null, error: new Error('db error') }));
-    expect(await fetchInsights('u1')).toEqual([]);
+    expect(await fetchInsights('u1')).toEqual({ value: [], unreadable: [] });
   });
 });
 
@@ -295,14 +321,14 @@ describe('fetchInboxItems', () => {
       parsed: null, suggested_trip: null, suggested_confidence: null, note: null,
     };
     mockFrom.mockReturnValue(makeChain({ data: [row], error: null }));
-    const items = await fetchInboxItems('u1');
+    const { value: items } = await fetchInboxItems('u1');
     expect(items[0].from).toBe('aa@aa.com');
     expect(items[0].id).toBe('ib1');
   });
 
   it('returns empty array on error', async () => {
     mockFrom.mockReturnValue(makeChain({ data: null, error: new Error('db error') }));
-    expect(await fetchInboxItems('u1')).toEqual([]);
+    expect(await fetchInboxItems('u1')).toEqual({ value: [], unreadable: [] });
   });
 });
 
@@ -310,13 +336,13 @@ describe('fetchTravelers', () => {
   it('returns travelers array', async () => {
     const row: Traveler = { id: 't1', name: 'Quincy', relationship: 'self', initials: 'Q' };
     mockFrom.mockReturnValue(makeChain({ data: [row], error: null }));
-    const travelers = await fetchTravelers('u1');
+    const { value: travelers } = await fetchTravelers('u1');
     expect(travelers[0].name).toBe('Quincy');
   });
 
   it('returns empty array on error', async () => {
     mockFrom.mockReturnValue(makeChain({ data: null, error: new Error('db error') }));
-    expect(await fetchTravelers('u1')).toEqual([]);
+    expect(await fetchTravelers('u1')).toEqual({ value: [], unreadable: [] });
   });
 });
 
@@ -365,15 +391,26 @@ describe('upsertTrip', () => {
     expect(chain.upsert.mock.calls[0]?.[0]).not.toHaveProperty('stage_changed_at');
   });
 
-  it('swallows errors silently', async () => {
+  it('returns ok when the write goes through', async () => {
+    mockFrom.mockReturnValue(makeChain({ data: null, error: null }));
+    expect(await upsertTrip('u1', tripFixture)).toEqual({ ok: true, data: undefined });
+  });
+
+  it('returns a write_failed result, and logs, when the server refuses', async () => {
     mockFrom.mockReturnValue(makeChain({ data: null, error: new Error('fail') }));
-    const trip: Trip = {
-      id: 'tr-1', destination: 'X', region: '', country: '', stage: 'dreaming',
-      categories: [], start_date: null, end_date: null, date_approx: null,
-      budget_total: 0, budget_spent: 0, budget_currency: 'USD', travelers: [],
-      cover: { hue: 0, label: '' }, notes: '', nights: 0,
-    };
-    await expect(upsertTrip('u1', trip)).resolves.toBeUndefined();
+    const warn = vi.spyOn(console, 'warn').mockImplementation(() => {});
+    expect(await upsertTrip('u1', tripFixture)).toEqual({
+      ok: false, error: { code: 'write_failed', message: 'fail' },
+    });
+    expect(warn).toHaveBeenCalledWith('[db] upsertTrip:', 'fail');
+  });
+
+  it('refuses a trip with no destination before any network call', async () => {
+    const bad = { ...tripFixture, destination: undefined } as unknown as Trip;
+    expect(await upsertTrip('u1', bad)).toMatchObject({
+      ok: false, error: { code: 'invalid', message: expect.stringContaining('destination') },
+    });
+    expect(mockFrom).not.toHaveBeenCalled();
   });
 });
 
@@ -401,10 +438,30 @@ describe('upsertTripDetail', () => {
     );
   });
 
-  it('swallows errors silently', async () => {
+  it('returns a write_failed result, and logs, when the server refuses', async () => {
     mockFrom.mockReturnValue(makeChain({ data: null, error: new Error('fail') }));
+    const warn = vi.spyOn(console, 'warn').mockImplementation(() => {});
     const detail: TripDetail = { itinerary: [], bookings: [], budget_breakdown: [], packing: [], documents: [] };
-    await expect(upsertTripDetail('u1', 'tr-1', detail)).resolves.toBeUndefined();
+    expect(await upsertTripDetail('u1', 'tr-1', detail)).toEqual({
+      ok: false, error: { code: 'write_failed', message: 'fail' },
+    });
+    expect(warn).toHaveBeenCalledWith('[db] upsertTripDetail:', 'fail');
+  });
+
+  it('returns ok when the write goes through', async () => {
+    mockFrom.mockReturnValue(makeChain({ data: null, error: null }));
+    const detail: TripDetail = { itinerary: [], bookings: [], budget_breakdown: [], packing: [], documents: [] };
+    expect(await upsertTripDetail('u1', 'tr-1', detail)).toEqual({ ok: true, data: undefined });
+  });
+
+  it('refuses a booking with a missing required field before any network call', async () => {
+    const badBooking = { category: 'flight', status: 'done', cost: 10 } as unknown as TripDetail['bookings'][number];
+    const detail: TripDetail = { itinerary: [], bookings: [badBooking], budget_breakdown: [], packing: [], documents: [] };
+    expect(await upsertTripDetail('u1', 'tr-1', detail)).toMatchObject({
+      ok: false,
+      error: { code: 'invalid', message: expect.stringContaining('bookings[0].title') },
+    });
+    expect(mockFrom).not.toHaveBeenCalled();
   });
 });
 
@@ -421,9 +478,18 @@ describe('deleteInsight', () => {
     expect(chain.eq).toHaveBeenCalledWith('user_id', 'u1');
   });
 
-  it('swallows errors silently', async () => {
+  it('returns ok on success', async () => {
+    mockFrom.mockReturnValue(makeChain({ data: null, error: null }));
+    expect(await deleteInsight('u1', 'i1')).toEqual({ ok: true, data: undefined });
+  });
+
+  it('returns a write_failed result, and logs, when the server refuses', async () => {
     mockFrom.mockReturnValue(makeChain({ data: null, error: new Error('fail') }));
-    await expect(deleteInsight('u1', 'i1')).resolves.toBeUndefined();
+    const warn = vi.spyOn(console, 'warn').mockImplementation(() => {});
+    expect(await deleteInsight('u1', 'i1')).toEqual({
+      ok: false, error: { code: 'write_failed', message: 'fail' },
+    });
+    expect(warn).toHaveBeenCalledWith('[db] deleteInsight:', 'fail');
   });
 });
 
@@ -437,9 +503,18 @@ describe('deleteInboxItem', () => {
     expect(chain.eq).toHaveBeenCalledWith('user_id', 'u1');
   });
 
-  it('swallows errors silently', async () => {
+  it('returns ok on success', async () => {
+    mockFrom.mockReturnValue(makeChain({ data: null, error: null }));
+    expect(await deleteInboxItem('u1', 'ib1')).toEqual({ ok: true, data: undefined });
+  });
+
+  it('returns a write_failed result, and logs, when the server refuses', async () => {
     mockFrom.mockReturnValue(makeChain({ data: null, error: new Error('fail') }));
-    await expect(deleteInboxItem('u1', 'ib1')).resolves.toBeUndefined();
+    const warn = vi.spyOn(console, 'warn').mockImplementation(() => {});
+    expect(await deleteInboxItem('u1', 'ib1')).toEqual({
+      ok: false, error: { code: 'write_failed', message: 'fail' },
+    });
+    expect(warn).toHaveBeenCalledWith('[db] deleteInboxItem:', 'fail');
   });
 });
 
@@ -457,16 +532,34 @@ describe('insertInboxItem', () => {
     );
   });
 
-  it('logs a warning on error', async () => {
+  it('returns ok on success', async () => {
+    mockFrom.mockReturnValue(makeChain({ data: null, error: null }));
+    const item: InboxItem = {
+      id: 'ib-ok', source: 'email', vendor: 'X', subject: 'X',
+      from: 'x@x.com', received_ago: '1h', status: 'parsing', parsed: null,
+    };
+    expect(await insertInboxItem('u1', item)).toEqual({ ok: true, data: undefined });
+  });
+
+  it('returns a write_failed result, and logs a warning, on error', async () => {
     mockFrom.mockReturnValue(makeChain({ data: null, error: new Error('fail') }));
     const warnSpy = vi.spyOn(console, 'warn').mockImplementation(() => {});
     const item: InboxItem = {
       id: 'ib-x', source: 'email', vendor: 'X', subject: 'X',
       from: 'x@x.com', received_ago: '1h', status: 'parsing', parsed: null,
     };
-    await insertInboxItem('u1', item);
+    expect(await insertInboxItem('u1', item)).toEqual({
+      ok: false, error: { code: 'write_failed', message: 'fail' },
+    });
     expect(warnSpy).toHaveBeenCalledWith('[db] insertInboxItem:', 'fail');
-    warnSpy.mockRestore();
+  });
+
+  it('refuses an item with no subject before any network call', async () => {
+    const bad = { id: 'ib-bad', source: 'email', vendor: 'X', from: 'x@x.com', received_ago: '1h', status: 'parsing', parsed: null } as unknown as InboxItem;
+    expect(await insertInboxItem('u1', bad)).toMatchObject({
+      ok: false, error: { code: 'invalid', message: expect.stringContaining('subject') },
+    });
+    expect(mockFrom).not.toHaveBeenCalled();
   });
 });
 
@@ -535,6 +628,17 @@ describe('subscribeInbox', () => {
       eventType: 'UPDATE',
       item: expect.objectContaining({ id: 'ib2', from: 'ua@ua.com', status: 'needs_review' }),
     });
+  });
+
+  it('skips a change whose row it cannot read, and says so', () => {
+    const { channelObj, getCapturedCb } = makeChannelObj();
+    mockSupabase.channel.mockReturnValue(channelObj);
+    const handler = vi.fn();
+    const warn = vi.spyOn(console, 'warn').mockImplementation(() => {});
+    subscribeInbox('u1', handler);
+    getCapturedCb()!({ eventType: 'INSERT', new: { id: 'ib9', status: 'garbled' }, old: {} });
+    expect(handler).not.toHaveBeenCalled();
+    expect(warn).toHaveBeenCalledWith('[db] unreadable inbox change:', expect.objectContaining({ id: 'ib9' }));
   });
 
   it('maps DELETE payload to id-only change and calls onChange', () => {

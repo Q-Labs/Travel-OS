@@ -15,6 +15,7 @@ import {
   upsertTrip,
   upsertTripDetail,
 } from '../lib/db';
+import { unreadableDetailIds } from '../lib/rows';
 import type { AccentKey } from '../lib/accents';
 import type { InboxItem, Insight, Trip, TripDetail, TripStage } from '../lib/types';
 
@@ -86,6 +87,9 @@ export function AppProvider({ children, initial }: { children: React.ReactNode; 
   const [showModal, setShowModal] = useState(false);
   const [showIntegrations, setShowIntegrations] = useState(false);
   const [userId, setUserId] = useState<string | null>(null);
+  // Trips whose stored detail had something left out when it was read. Saving
+  // one would overwrite the original with the partial copy, so edits are refused.
+  const [lockedDetails, setLockedDetails] = useState<Set<string>>(new Set());
   const [inboxToken, setInboxToken] = useState<string | null>(initial?.inboxToken ?? null);
 
   useEffect(() => { document.documentElement.setAttribute('data-theme', theme); }, [theme]);
@@ -106,6 +110,7 @@ export function AppProvider({ children, initial }: { children: React.ReactNode; 
         setInboxToken(null);
         setTrips([]);
         setTripDetails({});
+        setLockedDetails(new Set());
         setInsights([]);
         setInbox([]);
         return;
@@ -120,10 +125,15 @@ export function AppProvider({ children, initial }: { children: React.ReactNode; 
         fetchTrips(uid), fetchTripDetails(uid), fetchInsights(uid), fetchInboxItems(uid),
         fetchInboxToken(uid),
       ]);
-      setTrips(ts);
-      setTripDetails(ds);
-      setInsights(ins);
-      setInbox(inb);
+      // Rows that did not match their schema are left out, not fatal. The screen
+      // for saying so lands with the read results in #118; until then they are logged.
+      const unreadable = [...ts.unreadable, ...ds.unreadable, ...ins.unreadable, ...inb.unreadable];
+      if (unreadable.length > 0) console.warn('[app] unreadable rows:', unreadable);
+      setTrips(ts.value);
+      setTripDetails(ds.value);
+      setLockedDetails(unreadableDetailIds(ds.unreadable));
+      setInsights(ins.value);
+      setInbox(inb.value);
       setInboxToken(tok);
       inboxSub = subscribeInbox(uid, (change) => {
         if (change.eventType === 'DELETE') {
@@ -181,8 +191,16 @@ export function AppProvider({ children, initial }: { children: React.ReactNode; 
     });
   };
 
+  /** True, and says so, when a trip's detail cannot be edited because part of it could not be read. */
+  const detailLocked = (tripId: string): boolean => {
+    if (!lockedDetails.has(tripId)) return false;
+    console.warn(`[app] not editing ${tripId}: part of its stored detail could not be read, and saving would overwrite it`);
+    return true;
+  };
+
   const togglePacked = (tripId: string, idx: number) =>
     setTripDetails((d) => {
+      if (detailLocked(tripId)) return d;
       const next = {
         ...d,
         [tripId]: {
@@ -196,6 +214,7 @@ export function AppProvider({ children, initial }: { children: React.ReactNode; 
 
   const toggleBookingStatus = (tripId: string, idx: number, status: string) =>
     setTripDetails((d) => {
+      if (detailLocked(tripId)) return d;
       const next = {
         ...d,
         [tripId]: {
