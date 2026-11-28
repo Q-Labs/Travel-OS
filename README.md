@@ -318,8 +318,9 @@ apps/web/
                                 Login, plus AppLayout
     storybook/   — helpers the stories share: fixture lookups and a fetch stub (not part of the app)
     lib/         — types.ts (inferred from the schemas), schemas.ts (zod schema for every stored row
-                   and JSON document), db.ts (Supabase CRUD + Realtime), result.ts (the result a write
-                   returns), data.ts (fixtures), utils.ts,
+                   and JSON document), db.ts (auth, plus the data functions as the Supabase port),
+                   dataPort.ts (the DataPort type), supabasePort.ts and memoryPort.ts (its two
+                   adapters), result.ts (the result every data call returns), data.ts (fixtures), utils.ts,
                    rows.ts (row → domain readers; a row that does not parse is reported, not thrown),
                    insights.ts (pure insight rules),
                    inboundEmail.ts (provider webhook adapters), ical.ts (RFC 5545 writer),
@@ -343,7 +344,7 @@ supabase/
 .storybook/      — Storybook's config: how stories are found, and the providers each one runs inside
 ```
 
-Every row read from Supabase is parsed with a zod schema from `lib/schemas.ts`, and every write is parsed before it is sent. A row or a stored document item that does not match is left out and named in the `unreadable` list the fetch returns; the rest of the trip still loads. A write that does not match is refused before any network call and comes back as `{ ok: false, error: { code: 'invalid', … } }`. The serverless functions under `api/` import the same schemas.
+Every row read from Supabase is parsed with a zod schema from `lib/schemas.ts`, and every write is parsed before it is sent. A row or a stored document item that does not match is left out and named in the `unreadable` list the fetch returns; the rest of the trip still loads. A write that does not match is refused before any network call and comes back as `{ ok: false, error: { code: 'invalid', … } }`. Every data call returns a `Result` (`{ ok: true, data }` or `{ ok: false, error: { code, message } }`) and nothing throws: a read that fails is `read_failed`, not an empty list. The calls sit behind one `DataPort` with two adapters, Supabase and in-memory (`createMemoryPort`, for tests and demo mode). The serverless functions under `api/` import the same schemas.
 
 All state lives in `AppContext`. Every mutation flows through `AppContext` actions → `lib/db.ts` → Supabase. Components read state via the `useApp()` hook and never manage trip data locally.
 

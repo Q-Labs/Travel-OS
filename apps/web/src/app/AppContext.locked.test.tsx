@@ -28,8 +28,13 @@ const detail: TripDetail = {
   packing: [{ category: 'clothing', item: 'Boots', qty: 1, packed: false }],
 };
 const trip = (id: string): Trip => ({ ...TRIPS[0], id });
-const read = <T,>(value: T, unreadable: Awaited<ReturnType<typeof db.fetchTrips>>['unreadable'] = []) =>
-  ({ value, unreadable });
+type Unreadable = { table: string; id: string | null; path: string; message: string };
+const read = <T,>(value: T, unreadable: Unreadable[] = []) => ({ ok: true as const, data: { value, unreadable } });
+
+function LoadError() {
+  const { loadError, trips } = useApp();
+  return <p>{loadError ? `${loadError.code}: ${loadError.message}` : `loaded ${trips.length}`}</p>;
+}
 
 function PackedToggle({ tripId }: { tripId: string }) {
   const { tripDetails, togglePacked } = useApp();
@@ -40,13 +45,19 @@ function PackedToggle({ tripId }: { tripId: string }) {
   );
 }
 
-async function signIn(unreadable: Parameters<typeof read>[1]) {
+async function signIn(unreadable: Unreadable[], opts: { tripsFail?: boolean } = {}) {
   // The provider only listens for sign-in when a Supabase project is configured.
   vi.stubEnv('VITE_SUPABASE_URL', 'https://example.supabase.co');
-  vi.mocked(db.fetchTrips).mockResolvedValue(read([trip('tr-a'), trip('tr-b')]));
+  vi.mocked(db.fetchTrips).mockResolvedValue(
+    opts.tripsFail
+      ? { ok: false, error: { code: 'read_failed', message: 'offline' } }
+      : read([trip('tr-a'), trip('tr-b')]),
+  );
   vi.mocked(db.fetchTripDetails).mockResolvedValue(read({ 'tr-a': detail, 'tr-b': detail }, unreadable));
   vi.mocked(db.fetchInsights).mockResolvedValue(read([]));
   vi.mocked(db.fetchInboxItems).mockResolvedValue(read([]));
+  vi.mocked(db.hasSeededData).mockResolvedValue({ ok: true, data: true });
+  vi.mocked(db.fetchInboxToken).mockResolvedValue({ ok: true, data: null });
   vi.mocked(db.upsertTripDetail).mockResolvedValue({ ok: true, data: undefined });
   let onAuth: (s: { user: { id: string } } | null) => Promise<void> = async () => {};
   vi.mocked(db.subscribeAuthChange).mockImplementation((cb) => {
@@ -57,10 +68,16 @@ async function signIn(unreadable: Parameters<typeof read>[1]) {
     <AppProvider initial={{ trips: [], tripDetails: {} }}>
       <PackedToggle tripId="tr-a" />
       <PackedToggle tripId="tr-b" />
+      <LoadError />
     </AppProvider>,
   );
   await act(async () => { await onAuth({ user: { id: 'u1' } }); });
   await waitFor(() => expect(screen.getByText('tr-a: false')).toBeInTheDocument());
+}
+
+/** Signs in when the trips read fails, so there is nothing to wait for but the error. */
+async function signInWithFailedRead() {
+  await signIn([], { tripsFail: true });
 }
 
 describe('editing a trip whose stored detail had something left out', () => {
@@ -81,5 +98,20 @@ describe('editing a trip whose stored detail had something left out', () => {
     await userEvent.click(screen.getByText('tr-b: false'));
     expect(screen.getByText('tr-b: true')).toBeInTheDocument();
     expect(db.upsertTripDetail).toHaveBeenCalledWith('u1', 'tr-b', expect.anything());
+  });
+});
+
+describe('signing in when a read fails', () => {
+  afterEach(() => vi.unstubAllEnvs());
+
+  it('keeps why, instead of passing for an empty account', async () => {
+    vi.spyOn(console, 'warn').mockImplementation(() => {});
+    await signInWithFailedRead();
+    expect(screen.getByText('read_failed: offline')).toBeInTheDocument();
+  });
+
+  it('has no error when every read works', async () => {
+    await signIn([]);
+    expect(screen.getByText('loaded 2')).toBeInTheDocument();
   });
 });
