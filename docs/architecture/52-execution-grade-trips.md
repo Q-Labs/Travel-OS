@@ -279,6 +279,6 @@ Workstream 3 (the ledger) needs only waves 0 to 2. It can start while waves 3 an
 | What a hibernating free-tier project does with a scheduled job and an inbound call | If it sleeps through them, the daily job and the calendar feed are unreliable on the free plan | #122 |
 | Netlify proxying `/api/calendar/<token>` to a Supabase function address, with private caching intact | If it cannot, the feed is a Netlify Function instead (the handbook's stated exception) | #120, #123 |
 | Frankfurter's dated-rate endpoint and how far back it goes | Decides the "rate unavailable" state in #96 | #96 |
-| The live schema | Unknown until read | #115 |
+| The live schema | Read on 28 Nov 2026: the live project is empty, so reconciling means applying the files once with `supabase db push`. See [`architecture.md`](../architecture.md#production-today) | #115 |
 | Two devices on one account editing the same trip's bookings | Reduced, not removed: a write now sends one column, not six. [0004](../decisions/0004-tables-for-new-data-one-action-one-row.md) says what would move bookings to a table | Watch |
 | The standalone work is large next to the features it supports | Eight M-sized stories and one L before or beside the first feature | The owner's call on order; wave 2 is the only hard gate |

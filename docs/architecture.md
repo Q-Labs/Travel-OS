@@ -267,6 +267,8 @@ Coverage is measured over `app/`, `components/`, `lib/` and `api/`. Five files a
 | There is no custom domain, and deployment protection covers every address the project has | Vercel project record. An email provider or a calendar app could not reach the functions as it stands |
 | No Edge Functions exist in the Supabase project | Supabase project record |
 | The database reported itself as hibernated and did not answer schema queries | Supabase, 27 Nov 2026 |
+| On 28 Nov 2026 the project (`travel-os`, Postgres 17) was `ACTIVE_HEALTHY` and **empty**: no tables in `public`, no users in `auth`, no migration history (no `supabase_migrations` schema). None of the migration files has ever run on it. Its API logs begin on 28 Nov at wake-up and show no application traffic | Supabase connector: `list_tables`, `list_migrations`, a read-only catalogue query and `query_logs` (#115). The owner confirmed this is the live project |
+| One function exists in `public`: `rls_auto_enable()`, `SECURITY DEFINER`, which Supabase provisions to switch on row-level security for new tables. It was executable by `anon` and `authenticated` over `/rest/v1/rpc`, and the two helper functions in our own migrations would have been too once applied | Supabase security advisor (lints 0028, 0029) and `pg_proc`. Fixed by `20261128000000_revoke_function_execute.sql`, which has not been applied to the live project |
 
 In short: the app on `main` has not been in front of a user since April. That removes one constraint from the target: there is no live traffic, subscribed calendar or webhook to keep working during a move.
 
@@ -289,7 +291,8 @@ Stack-level gaps only. Each has an issue.
 
 | What | Why not | What would settle it |
 | --- | --- | --- |
-| Which migration files the live database has run, and whether its schema matches them | The project did not answer on 27 Nov 2026 | #115 |
+| That the live site's build is configured with this Supabase project | Vercel refused to list the project's environment variables (403) | The owner; `VITE_SUPABASE_URL` in the Vercel project settings |
+| That `supabase db push` brings the live project's history in line with the files | Not run: it needs the owner's database password or access token, and the connector's `apply_migration` stamps its own versions, which would leave remote-only entries | #115, run once by the owner, then `supabase migration list` |
 | Why Vercel stopped deploying | Read from one field of the deployment record | The Vercel project's Git settings |
 | Whether any email provider is pointed at an ingest address | Not recorded in the repository | The owner |
 | GitHub Actions secrets, variables and environments | Not readable from the session that wrote this page | Repository settings |

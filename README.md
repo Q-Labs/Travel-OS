@@ -86,7 +86,15 @@ Supabase provides the database, authentication, and real-time subscriptions.
    - **Project URL** → `VITE_SUPABASE_URL` and `SUPABASE_URL`
    - **anon / public key** → `VITE_SUPABASE_ANON_KEY`
    - **service_role key** → `SUPABASE_SERVICE_ROLE_KEY` (keep this secret — it bypasses row-level security)
-4. Run the database migrations in `supabase/migrations/` against your project (via the Supabase CLI or the SQL editor in the dashboard). These create the `trips`, `trip_details`, `travelers`, `insights` and `inbox_items` tables, their row-level-security policies, and the Realtime publication.
+4. Apply the database migrations in `supabase/migrations/` with the Supabase CLI:
+
+   ```bash
+   supabase login
+   supabase link --project-ref <your-project-ref>
+   supabase db push
+   ```
+
+   They create the `trips`, `trip_details`, `travelers`, `insights`, `inbox_items` and `user_inbox_tokens` tables, their row-level-security policies and the Realtime publication, and take `EXECUTE` away from the helper functions so they are not callable from the API. Do not paste the files into the dashboard's SQL editor: that runs them but does not record them, so the project's migration history stops matching the files. Check with `supabase migration list`: every local file should show as applied, with no remote-only entries. #116 moves this into CI and the release.
 5. In **Realtime → Tables**, make sure `inbox_items` is enabled for broadcasts so the UI receives live updates.
 
 ### 2. Anthropic
