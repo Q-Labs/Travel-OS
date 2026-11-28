@@ -72,15 +72,18 @@ export function createSupabasePort(client: SupabaseClient): DataPort {
     return ok(read(data));
   }
 
+  /** Whether the user already has any trips. A plain function, not a method, so callers can hold it without its object. */
+  async function hasSeededData(userId: string): Promise<Result<boolean>> {
+    const { count, error } = await client
+      .from('trips')
+      .select('id', { count: 'exact', head: true })
+      .eq('user_id', userId);
+    if (error) return fail('read_failed', error.message);
+    return ok((count ?? 0) > 0);
+  }
+
   return {
-    async hasSeededData(userId) {
-      const { count, error } = await client
-        .from('trips')
-        .select('id', { count: 'exact', head: true })
-        .eq('user_id', userId);
-      if (error) return fail('read_failed', error.message);
-      return ok((count ?? 0) > 0);
-    },
+    hasSeededData,
 
     fetchTrips: (userId) =>
       readList(() => client.from('trips').select('*').eq('user_id', userId).order('created_at'), readTrips),
@@ -191,7 +194,7 @@ export function createSupabasePort(client: SupabaseClient): DataPort {
      * logged and named in the result.
      */
     async seedFromFixtures(userId, data) {
-      const seeded = await this.hasSeededData(userId);
+      const seeded = await hasSeededData(userId);
       if (!seeded.ok) return seeded;
       if (seeded.data) return ok(undefined);
 

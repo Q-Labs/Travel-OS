@@ -623,6 +623,12 @@ describe('seedFromFixtures writes and failures', () => {
     return events;
   }
 
+  it('works when called as a bare function, as db.ts and its callers do', async () => {
+    seedingClient();
+    const { seedFromFixtures } = port;
+    expect(await seedFromFixtures('u1', data)).toEqual({ ok: true, data: undefined });
+  });
+
   it('writes the trips before the details that point at them', async () => {
     // trip_details has a foreign key to trips, so a details write that starts
     // before the trips are in can be rejected.
