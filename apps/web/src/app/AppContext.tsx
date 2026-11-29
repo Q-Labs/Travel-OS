@@ -15,6 +15,7 @@ import {
   upsertTrip,
   upsertTripDetail,
 } from '../lib/db';
+import { DEMO } from '../lib/demo';
 import type { DataError } from '../lib/result';
 import type { AccentKey } from '../lib/accents';
 import type { InboxItem, Insight, Trip, TripDetail, TripStage } from '../lib/types';
@@ -145,7 +146,7 @@ export function AppProvider({ children, initial }: { children: React.ReactNode; 
 
   useEffect(() => {
     /* v8 ignore next -- Supabase env vars are absent in the test environment */
-    if (!import.meta.env['VITE_SUPABASE_URL']) return;
+    if (!DEMO && !import.meta.env['VITE_SUPABASE_URL']) return;
     const sub = subscribeAuthChange((session) => setUserId(session ? session.user.id : null));
     return () => sub.unsubscribe();
   }, []);

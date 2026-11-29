@@ -126,6 +126,17 @@ sequenceDiagram
 
 The account is held in React state, seeded by the query, rather than read straight from the query cache. That keeps the no-sign-in mode synchronous. #119 can move it into the cache when that mode goes. `AppContext.tsx` is still excluded from the coverage requirement; what moved out of it is covered.
 
+## Demo mode
+
+A build made with `VITE_DEMO=true` (`lib/demo.ts`) runs the whole app on the bundled sample data with no credentials. `lib/db.ts` is the one place that switches: it answers `getSession` with a fixed demo user, tells a listener it is signed in, turns every sign-in call into "Sign-in is turned off in the demo", and serves data from the in-memory port instead of Supabase. The app above it runs its normal signed-in path, so the screens, the saves and the error states behave as they do for a real account. `lib/supabase.ts` creates no client, so nothing can reach Supabase. `CobaltRoot` puts a "Demo data" label on every screen.
+
+| Property | Where |
+| --- | --- |
+| Nothing is written anywhere; a reload puts the sample data back | the memory port lives in the page |
+| A demo build makes no request to Supabase | `e2e/integration/demo.spec.ts` |
+| The end-to-end suite runs on the built demo app, with no dev-only bypass | `playwright.config.ts` |
+| A release build must not set `VITE_DEMO` | **Not enforced yet.** `release.yml` does not exist (#60); it must stop with a clear message when the variable is set |
+
 ## The data port
 
 Every read and write goes through one `DataPort` (`lib/dataPort.ts`), and every call returns a `Result`: `{ ok: true, data }` or `{ ok: false, error: { code, message } }`, with codes `invalid` (refused before any network call), `write_failed` and `read_failed`. Nothing throws. There are two adapters:
@@ -228,7 +239,7 @@ flowchart LR
 | pre-commit hook | Locally | `lint-staged`: ESLint with `--fix` on the staged files under `apps/web/src` |
 | pre-push hook | Locally | `npm run typecheck && npm run test:coverage` |
 | CI `check` | Every push and pull request, on the Node in `.nvmrc` | Lint, typecheck, unit tests with 100% coverage on all four measures, build, Storybook build |
-| CI `playwright` | After `check` | Integration specs and nine visual snapshots, Chromium, 1280 × 800, against the dev server with a dev-only sign-in bypass |
+| CI `playwright` | After `check` | Integration specs and nine visual snapshots, Chromium, 1280 × 800, against the built app in demo mode (`VITE_DEMO=true`, served by `npm run preview`) |
 | Deploy | Outside the repository | Vercel's own build. CI does not gate it |
 | Migrations | Nowhere | No job applies or tests them |
 
@@ -268,9 +279,8 @@ Stack-level gaps only. Each has an issue.
 | Migrations tested in CI and applied on release | Applied by hand | #115, #116 |
 | zod at every boundary | Rows, stored documents and writes are parsed (#117). The model's reply in `api/inbox/ingest.ts` is still checked by hand | #41 |
 | Model calls behind a provider adapter with a mock; model name from configuration | The SDK is called directly and the model name is in the handler | #121 |
-| Failures returned as data | The data layer logs and returns nothing | #118 |
 | Security headers and a Content-Security-Policy | None in the repository | #123 |
-| End-to-end tests against the built output | Against the dev server | #119, #106 |
+| End-to-end tests against the built output | Built app in demo mode, desktop only. A phone project is still to come | #106 |
 | `docs/architecture.md` | This page | #114 |
 
 ## Not verified

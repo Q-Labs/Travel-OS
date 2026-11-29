@@ -9,6 +9,7 @@
   "scripts": {
     "dev": "vite",
     "build": "tsc -b && vite build",
+    "preview": "vite preview",
     "lint": "eslint apps/web/src --max-warnings 0",
     "typecheck": "tsc -p tsconfig.app.json --noEmit",
     "test": "vitest run",

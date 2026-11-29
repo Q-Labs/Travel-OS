@@ -1,10 +1,20 @@
+import type { Session } from '@supabase/supabase-js';
 import { supabase } from './supabase';
+import { INBOX, INSIGHTS, TRAVELERS, TRIPS, TRIP_DETAILS } from './data';
+import { DEMO } from './demo';
+import { createMemoryPort } from './memoryPort';
 import { createSupabasePort } from './supabasePort';
+
+/** The one user a demo build is signed in as. Only its `user.id` is ever read. */
+const DEMO_SESSION = { user: { id: 'demo-user' } } as unknown as Session;
+/** Why signing in does nothing in a demo build. */
+const DEMO_SIGN_IN_OFF = 'Sign-in is turned off in the demo. Every screen is open and runs on sample data.';
 
 // ── Auth ──────────────────────────────────────────────────────────────────────
 
 /** The current Supabase session, or null when nobody is signed in. */
 export async function getSession() {
+  if (DEMO) return DEMO_SESSION;
   const { data } = await supabase.auth.getSession();
   return data.session;
 }
@@ -18,6 +28,7 @@ const appUrl = () => `${window.location.origin}/app/pipeline`;
  * error is handed back, not thrown, so the form can show it.
  */
 export async function signInWithMagicLink(email: string): Promise<{ error: Error | null }> {
+  if (DEMO) return { error: new Error(DEMO_SIGN_IN_OFF) };
   const { error } = await supabase.auth.signInWithOtp({
     email,
     options: { emailRedirectTo: appUrl() },
@@ -27,6 +38,7 @@ export async function signInWithMagicLink(email: string): Promise<{ error: Error
 
 /** Signs in with an email and password. The error is handed back, not thrown, so the form can show it. */
 export async function signInWithPassword(email: string, password: string): Promise<{ error: Error | null }> {
+  if (DEMO) return { error: new Error(DEMO_SIGN_IN_OFF) };
   const { error } = await supabase.auth.signInWithPassword({ email, password });
   return { error: error as Error | null };
 }
@@ -37,6 +49,7 @@ export async function signInWithPassword(email: string, password: string): Promi
  * (for example the provider is disabled).
  */
 export async function signInWithOAuth(provider: 'google' | 'apple'): Promise<{ error: Error | null }> {
+  if (DEMO) return { error: new Error(DEMO_SIGN_IN_OFF) };
   const { error } = await supabase.auth.signInWithOAuth({
     provider,
     options: { redirectTo: appUrl() },
@@ -46,6 +59,7 @@ export async function signInWithOAuth(provider: 'google' | 'apple'): Promise<{ e
 
 /** Signs the current user out. */
 export async function signOut(): Promise<void> {
+  if (DEMO) return;
   await supabase.auth.signOut();
 }
 
@@ -55,6 +69,11 @@ type AuthSession = Awaited<ReturnType<typeof getSession>>;
 export function subscribeAuthChange(
   callback: (session: AuthSession) => void,
 ): { unsubscribe: () => void } {
+  if (DEMO) {
+    // Signed in from the start: tell the listener once the caller has finished setting up.
+    const timer = setTimeout(() => callback(DEMO_SESSION), 0);
+    return { unsubscribe: () => clearTimeout(timer) };
+  }
   const { data: { subscription } } = supabase.auth.onAuthStateChange(
     (_event, session) => callback(session),
   );
@@ -64,10 +83,15 @@ export function subscribeAuthChange(
 // ── Data ──────────────────────────────────────────────────────────────────────
 
 /**
- * The app's data port: Supabase in the browser. Tests and demo mode (#119) use
- * the in-memory port from `memoryPort.ts` instead.
+ * The app's data port: Supabase in the browser, or in a demo build the in-memory
+ * port holding the sample data, which a reload puts back as it was.
  */
-const port = createSupabasePort(supabase);
+const port = DEMO
+  ? createMemoryPort({
+      trips: TRIPS, tripDetails: TRIP_DETAILS, insights: INSIGHTS, inbox: INBOX, travelers: TRAVELERS,
+      inboxToken: 'demo-token',
+    })
+  : createSupabasePort(supabase);
 
 /** Whether the user already has any trips. First sign-in uses this to decide whether to load the fixture data. */
 export const hasSeededData = port.hasSeededData;

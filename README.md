@@ -213,6 +213,17 @@ On first login the app seeds fixture trips, bookings, and inbox items so you hav
 
 Both values are available in your Supabase project under **Settings → API**.
 
+### Demo mode (Vite, build-time)
+
+| Variable | Description |
+|---|---|
+| `VITE_DEMO` | `true` builds the app in demo mode: it runs on the bundled sample trips held in memory, creates **no Supabase client**, writes nothing anywhere, shows a "Demo data" label on every screen, and is always signed in as a demo user. A reload puts the sample data back as it was. Off unless it is exactly `true`. Needs no credentials, so it is what pull-request previews, local runs and the end-to-end tests use. **Never set it on a release build.** |
+
+```bash
+VITE_DEMO=true npm run dev                          # try the app with no setup
+VITE_DEMO=true npm run build && npm run preview     # the built app, as the end-to-end tests run it
+```
+
 ### Feature flags (Vite, build-time)
 
 Code outside the MVP sits behind a flag or is removed. Each flag is a `VITE_FLAG_<NAME>` variable that is **off unless it is exactly `true`** (`TRUE`, `1` and `yes` do not count). Vite fixes the value when it builds, so turning a flag on means a rebuild and a redeploy. Once something reads a flag, a build with it off leaves the code behind it out of the production bundle (that is why each flag is written the way `lib/flags.ts` explains).
@@ -244,12 +255,13 @@ Components import the flag from `lib/flags.ts` and never read the variable; `fla
 |---|---|
 | `npm run dev` | Vite dev server with hot reload |
 | `npm run build` | TypeScript check + Vite build → `dist/` |
+| `npm run preview` | Serve the built `dist/` locally (`VITE_DEMO=true` at build time makes it run with no credentials) |
 | `npm run lint` | ESLint over `apps/web/src`: no warnings allowed, and a JSDoc comment on every export |
 | `npm run typecheck` | `tsc --noEmit` over the app, tests and `api/` |
 | `npm test` | Vitest, one run, no coverage (the fast loop) |
 | `npm run test:coverage` | Vitest with v8 coverage (100% required; the gate that the pre-push hook and CI run) |
 | `npm run test:watch` | Vitest in watch mode |
-| `npm run test:e2e` | Playwright integration + visual tests (Chromium) |
+| `npm run test:e2e` | Playwright integration + visual tests (Chromium), against the built app in demo mode |
 | `npm run test:e2e:ui` | Playwright in interactive UI mode |
 | `npm run storybook` | Storybook on http://localhost:6006: every component in each of its states |
 | `npm run build-storybook` | Build Storybook into `storybook-static/`; CI runs it |
@@ -276,7 +288,7 @@ npx playwright test --update-snapshots e2e/visual/
 
 Commit the updated PNGs in `e2e/__snapshots__/` as part of the same PR.
 
-> **Note:** `VITE_E2E_BYPASS_AUTH=true` is injected automatically by the Playwright `webServer` config so tests can reach app routes without Supabase credentials. This variable is gated by `import.meta.env.DEV` and is dead-code eliminated in production builds — it cannot exist in a deployed bundle.
+> **Note:** the Playwright `webServer` builds the app with `VITE_DEMO=true` and serves it with `npm run preview`, so the tests run against the built output with no Supabase credentials and no sign-in. The sample data lives in memory, so every test starts from it.
 
 ## Architecture
 
