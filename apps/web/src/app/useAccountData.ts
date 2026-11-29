@@ -118,6 +118,15 @@ export function useAccountData({ userId, port, initial, seed }: {
     [userId, current],
   );
 
+  // Who is signed in now, for a save that finishes after the user has changed.
+  const latestUser = useRef(userId);
+  useEffect(() => { latestUser.current = userId; }, [userId]);
+  // An account's cached read is dropped when its user signs out, so signing back
+  // in reads it afresh instead of restoring a snapshot older than their saves.
+  useEffect(() => () => {
+    if (userId !== null) client.removeQueries({ queryKey: ['account', userId] });
+  }, [userId, client]);
+
   const query = useQuery<Account, DataError>(
     {
       queryKey: ['account', userId],
@@ -151,6 +160,9 @@ export function useAccountData({ userId, port, initial, seed }: {
         if (!change) return;
         const saved = await change.run(uid);
         if (!saved.ok) throw saved.error;
+        // The save went through, but if someone else is signed in by now it is
+        // not part of their account.
+        if (latestUser.current !== userId) return;
         update(change.apply);
       },
     },

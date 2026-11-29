@@ -220,6 +220,31 @@ describe('the inbox stays live', () => {
   });
 });
 
+describe('signing out and back in', () => {
+  it('reads the account again, so a change saved earlier is still there', async () => {
+    const { result, rerender } = signedIn();
+    await waitFor(() => expect(result.current.account.trips).toEqual(TRIPS));
+    await act(async () => { await result.current.commit(rename(TRIPS[0].id, 'Elsewhere')); });
+    rerender({ userId: null });
+    rerender({ userId: 'u1' });
+    await waitFor(() => expect(result.current.account.trips[0]?.destination).toBe('Elsewhere'));
+  });
+
+  it('is not changed by a save that was still running for the user who signed out', async () => {
+    let release!: (r: Result<void>) => void;
+    const { result, rerender } = signedIn();
+    await waitFor(() => expect(result.current.account.trips).toEqual(TRIPS));
+    upsert = () => new Promise((resolve) => { release = resolve; });
+    let pending!: Promise<Result<void>>;
+    act(() => { pending = result.current.commit(rename(TRIPS[0].id, 'Elsewhere')); });
+    await waitFor(() => expect(release).toBeDefined());
+    rerender({ userId: 'u2' });
+    await waitFor(() => expect(result.current.account.trips).toEqual(TRIPS));
+    await act(async () => { release(ok(undefined)); await pending; });
+    expect(result.current.account.trips).toEqual(TRIPS);
+  });
+});
+
 describe('signing out', () => {
   it('lets a change made afterwards start from an empty account, not the last user\'s', async () => {
     const { result, rerender } = signedIn();
