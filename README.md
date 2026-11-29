@@ -86,15 +86,13 @@ Supabase provides the database, authentication, and real-time subscriptions.
    - **Project URL** → `VITE_SUPABASE_URL` and `SUPABASE_URL`
    - **anon / public key** → `VITE_SUPABASE_ANON_KEY`
    - **service_role key** → `SUPABASE_SERVICE_ROLE_KEY` (keep this secret — it bypasses row-level security)
-4. Apply the database migrations in `supabase/migrations/` with the Supabase CLI:
+4. Apply the database migrations in `supabase/migrations/`. **The release does this for you** (see "Deployment on Netlify" below): every merge to `main` that passes CI applies the pending migrations before it deploys. To apply them by hand, to a fresh project or a local database:
 
    ```bash
-   supabase login
-   supabase link --project-ref <your-project-ref>
-   supabase db push
+   DIRECT_URL='<session pooler connection string>' npm run db:migrate
    ```
 
-   They create the `trips`, `trip_details`, `travelers`, `insights`, `inbox_items` and `user_inbox_tokens` tables, their row-level-security policies and the Realtime publication, and take `EXECUTE` away from the helper functions so they are not callable from the API. Do not paste the files into the dashboard's SQL editor: that runs them but does not record them, so the project's migration history stops matching the files. Check with `supabase migration list`: every local file should show as applied, with no remote-only entries. #116 moves this into CI and the release.
+   `db:migrate` runs the pinned Supabase CLI (`supabase db push`) against `DIRECT_URL`, which is the **session pooler** string from Supabase's **Connect** dialog (the direct connection is IPv6-only, and GitHub's runners are IPv4-only). The CLI asks before it changes the database; the workflows pass `-- --yes`. The files create the `trips`, `trip_details`, `travelers`, `insights`, `inbox_items` and `user_inbox_tokens` tables, their row-level-security policies and the Realtime publication, and take `EXECUTE` away from the helper functions so they are not callable from the API. Do not paste the files into the dashboard's SQL editor: that runs them but does not record them, so the project's migration history stops matching the files. After a run, `supabase migration list` should show every local file as applied, with no remote-only entries.
 5. In **Realtime → Tables**, make sure `inbox_items` is enabled for broadcasts so the UI receives live updates.
 
 ### 2. Anthropic
@@ -126,15 +124,15 @@ The repository carries the Netlify pipeline from the Engineering Handbook (#60):
 | When | What happens |
 |---|---|
 | A pull request is opened or pushed | `ci.yml` runs, and its Playwright job leaves a build made with `VITE_DEMO=true` as the `preview` artifact. `deploy-preview.yml` (always main's copy, never the PR's) uploads it to `https://pr-<number>--<site>.netlify.app` and keeps one comment on the PR with the link. A preview runs on sample data and needs no database. |
-| A merge to `main` and CI passes | `release.yml` tags the commit (`v<version>`, or `v<version>+<n>` when the version was not bumped), builds it with the real Supabase variables, and runs `netlify deploy --prod`. Production only ever runs a tagged commit. |
-| Something is wrong in production | Actions → **Release & Deploy** → **Run workflow**, with an earlier tag such as `v0.1.0+3`. It redeploys that tag. A rollback never touches the database. |
+| A merge to `main` and CI passes | `release.yml` tags the commit (`v<version>`, or `v<version>+<n>` when the version was not bumped), **applies the pending database migrations**, builds with the real Supabase variables, and runs `netlify deploy --prod`. A failed migration stops the deploy, so the live site keeps running. Production only ever runs a tagged commit. |
+| Something is wrong in production | Actions → **Release & Deploy** → **Run workflow**, with an earlier tag such as `v0.1.0+3`. It redeploys that tag. A rollback never touches the database: it skips the migrate step. |
 
 Bump `package.json`'s version (`npm version <patch|minor|major> --no-git-tag-version`) in a pull request when a change is user-facing; nothing commits back to `main`.
 
-**One-time setup, by the owner.** Until it is done the previews skip with a notice, and the release tags the commit and then fails at "Check deploy secrets".
+**One-time setup, by the owner.** Until it is done the previews skip with a notice, and the release tags the commit and then fails at "Check deploy secrets" (this is what a merge to `main` shows today).
 
 1. Create the Netlify site, and stop Netlify building it (turn builds off in the Netlify project, or leave it unlinked from Git).
-2. Repository **secrets**: `NETLIFY_AUTH_TOKEN` and `NETLIFY_SITE_ID`. `COBALT_PACKAGES_TOKEN` is optional (the built-in token reads `@q-labs/cobalt`, #152).
+2. Repository **secrets**: `NETLIFY_AUTH_TOKEN` and `NETLIFY_SITE_ID`, and `DIRECT_URL`, the Supabase session pooler connection string, which only the release's migrate step ever sees. `COBALT_PACKAGES_TOKEN` is optional (the built-in token reads `@q-labs/cobalt`, #152).
 3. Repository **variables** (public values, they end up in the bundle): `VITE_SUPABASE_URL` and `VITE_SUPABASE_ANON_KEY`.
 4. Optional: add required reviewers to the `production` environment (Settings → Environments) to put a click in front of every production deploy.
 
@@ -286,6 +284,7 @@ Components import the flag from `lib/flags.ts` and never read the variable; `fla
 |---|---|
 | `npm run dev` | Vite dev server with hot reload |
 | `npm run build` | TypeScript check + Vite build → `dist/` |
+| `npm run db:migrate` | Apply pending `supabase/migrations/` to the database in `DIRECT_URL` (the Supabase CLI, pinned; it asks first) |
 | `npm run preview` | Serve the built `dist/` locally (`VITE_DEMO=true` at build time makes it run with no credentials) |
 | `npm run lint` | ESLint over `apps/web/src`: no warnings allowed, and a JSDoc comment on every export |
 | `npm run typecheck` | `tsc --noEmit` over the app, tests and `api/` |
