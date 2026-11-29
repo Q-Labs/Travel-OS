@@ -93,8 +93,6 @@ const port = DEMO
     })
   : createSupabasePort(supabase);
 
-/** Whether the user already has any trips. First sign-in uses this to decide whether to load the fixture data. */
-export const hasSeededData = port.hasSeededData;
 /** Loads the user's trips, oldest first, as a result. See `DataPort`. */
 export const fetchTrips = port.fetchTrips;
 /** Loads each of the user's trip details, keyed by trip id, as a result. */
@@ -119,5 +117,3 @@ export const deleteInboxItem = port.deleteInboxItem;
 export const insertInboxItem = port.insertInboxItem;
 /** Calls back whenever the user's inbox changes in the database. Returns a handle to stop listening. */
 export const subscribeInbox = port.subscribeInbox;
-/** Loads the sample data into an empty account (#136 removes this). */
-export const seedFromFixtures = port.seedFromFixtures;

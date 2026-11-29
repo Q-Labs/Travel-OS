@@ -1,5 +1,5 @@
 import { createContext, useContext, useEffect, useMemo, useState } from 'react';
-import { INBOX, INSIGHTS, TRIP_DETAILS, TRAVELERS, TRIPS } from '../lib/data';
+import { INBOX, INSIGHTS, TRIP_DETAILS, TRIPS } from '../lib/data';
 import {
   deleteInboxItem,
   deleteInsight,
@@ -8,8 +8,6 @@ import {
   fetchInsights,
   fetchTripDetails,
   fetchTrips,
-  hasSeededData,
-  seedFromFixtures,
   subscribeAuthChange,
   subscribeInbox,
   upsertTrip,
@@ -27,8 +25,6 @@ import { useAccountData, type Account, type AccountPort, type Op } from './useAc
  * loads.
  */
 const dbPort: AccountPort = {
-  hasSeededData: (u) => hasSeededData(u),
-  seedFromFixtures: (u, d) => seedFromFixtures(u, d),
   fetchTrips: (u) => fetchTrips(u),
   fetchTripDetails: (u) => fetchTripDetails(u),
   fetchInsights: (u) => fetchInsights(u),
@@ -36,9 +32,6 @@ const dbPort: AccountPort = {
   fetchInboxToken: (u) => fetchInboxToken(u),
   subscribeInbox: (u, onChange) => subscribeInbox(u, onChange),
 };
-
-/** The sample data a first sign-in loads into an empty account (#136 removes this). */
-const SEED = { trips: TRIPS, tripDetails: TRIP_DETAILS, insights: INSIGHTS, inbox: INBOX, travelers: TRAVELERS };
 
 type DensityKey = 'compact' | 'normal' | 'roomy';
 
@@ -119,15 +112,22 @@ export function AppProvider({ children, initial }: { children: React.ReactNode; 
   const [showModal, setShowModal] = useState(false);
   const [showIntegrations, setShowIntegrations] = useState(false);
   const [userId, setUserId] = useState<string | null>(null);
-  const [startingAccount] = useState<Account>(() => ({
-    trips: initial?.trips ?? TRIPS,
-    tripDetails: initial?.tripDetails ?? TRIP_DETAILS,
-    insights: initial?.insights ?? INSIGHTS,
-    inbox: initial?.inbox ?? INBOX,
-    inboxToken: initial?.inboxToken ?? null,
-    lockedDetails: [],
-  }));
-  const data = useAccountData({ userId, port: dbPort, initial: startingAccount, seed: SEED });
+  // With a Supabase project configured the account is the user's own: it starts
+  // empty, so no sample trip shows before it has loaded, and nothing is ever
+  // written into it (#136). Without one, or in a demo build, the app runs on the
+  // sample data.
+  const [startingAccount] = useState<Account>(() => {
+    const sample = DEMO || !import.meta.env['VITE_SUPABASE_URL'];
+    return {
+      trips: initial?.trips ?? (sample ? TRIPS : []),
+      tripDetails: initial?.tripDetails ?? (sample ? TRIP_DETAILS : {}),
+      insights: initial?.insights ?? (sample ? INSIGHTS : []),
+      inbox: initial?.inbox ?? (sample ? INBOX : []),
+      inboxToken: initial?.inboxToken ?? null,
+      lockedDetails: [],
+    };
+  });
+  const data = useAccountData({ userId, port: dbPort, initial: startingAccount });
   const { account, loading, commit, reload } = data;
   const [shownSaveError, setShownSaveError] = useState<DataError | null>(initial?.saveError ?? null);
   const loadError = data.loadError ?? initial?.loadError ?? null;

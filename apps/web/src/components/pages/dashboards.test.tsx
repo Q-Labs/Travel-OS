@@ -6,8 +6,6 @@ vi.mock('../../lib/db', () => ({
   getSession: vi.fn(),
   signInWithMagicLink: vi.fn(),
   subscribeAuthChange: vi.fn().mockReturnValue({ unsubscribe: vi.fn() }),
-  hasSeededData: vi.fn(),
-  seedFromFixtures: vi.fn(),
   fetchTrips: vi.fn(),
   fetchTripDetails: vi.fn(),
   fetchInsights: vi.fn(),

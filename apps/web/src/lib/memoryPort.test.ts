@@ -25,7 +25,6 @@ describe('the in-memory port reads what it was given', () => {
     expect(unwrap(await port.fetchInboxItems('u1')).value).toEqual([]);
     expect(unwrap(await port.fetchTravelers('u1')).value).toEqual([]);
     expect(await port.fetchInboxToken('u1')).toEqual({ ok: true, data: null });
-    expect(await port.hasSeededData('u1')).toEqual({ ok: true, data: false });
   });
 
   it('serves a starting seed, without any unreadable rows', async () => {
@@ -36,7 +35,6 @@ describe('the in-memory port reads what it was given', () => {
     expect(unwrap(await port.fetchTripDetails('u1')).value).toEqual(TRIP_DETAILS);
     expect(unwrap(await port.fetchTravelers('u1')).value).toEqual(TRAVELERS);
     expect(await port.fetchInboxToken('u1')).toEqual({ ok: true, data: 'tok' });
-    expect(await port.hasSeededData('u1')).toEqual({ ok: true, data: true });
   });
 
   it('does not let a caller change what it holds by changing what it got', async () => {
@@ -95,14 +93,6 @@ describe('the in-memory port writes', () => {
       ok: false, error: { code: 'invalid' },
     });
   });
-
-  it('seeds an empty account once, and leaves a seeded one alone', async () => {
-    const port = createMemoryPort();
-    expect(await port.seedFromFixtures('u1', seed)).toEqual({ ok: true, data: undefined });
-    expect(unwrap(await port.fetchTrips('u1')).value).toEqual(TRIPS);
-    await port.seedFromFixtures('u1', { ...seed, trips: [] });
-    expect(unwrap(await port.fetchTrips('u1')).value).toEqual(TRIPS);
-  });
 });
 
 describe('the in-memory port tells a listener what changes in the inbox', () => {
@@ -133,7 +123,6 @@ describe('the in-memory port can be told to fail, so a screen can show its error
   it('fails reads and writes with the code and message it is given', async () => {
     const port = createMemoryPort({ ...seed, failWith: { code: 'read_failed', message: 'offline' } });
     expect(await port.fetchTrips('u1')).toEqual({ ok: false, error: { code: 'read_failed', message: 'offline' } });
-    expect(await port.hasSeededData('u1')).toMatchObject({ ok: false });
     expect(await port.fetchInboxToken('u1')).toMatchObject({ ok: false });
     expect(await port.upsertTrip('u1', TRIPS[0])).toMatchObject({ ok: false, error: { message: 'offline' } });
   });
@@ -145,7 +134,7 @@ describe('the in-memory port can be told to fail, so a screen can show its error
       failing.fetchTravelers('u1'),
       failing.upsertTripDetail('u1', 'tr-1', TRIP_DETAILS['tr-lisbon']),
       failing.deleteInsight('u1', 'i'), failing.deleteInboxItem('u1', 'in-new'),
-      failing.insertInboxItem('u1', newItem), failing.seedFromFixtures('u1', seed),
+      failing.insertInboxItem('u1', newItem),
     ]);
     for (const result of calls) expect(result).toEqual({ ok: false, error: { code: 'write_failed', message: 'offline' } });
   });

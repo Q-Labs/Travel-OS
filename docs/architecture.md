@@ -166,7 +166,7 @@ Every place data enters or leaves the app's own code is guarded by a schema in `
 
 Because a trip's detail is saved whole, a detail that read with something left out cannot be saved back: that would overwrite the stored original with the partial copy. `AppContext` keeps those trips in a locked set (`unreadableDetailIds`) and refuses edits to them, with a warning, until the stored data is repaired.
 
-Not guarded: the ids passed to `deleteInsight` and `deleteInboxItem` (they are `string`s the type system already holds), and `seedFromFixtures`, which writes bundled fixtures and goes away with #136.
+Not guarded: the ids passed to `deleteInsight` and `deleteInboxItem`, which are `string`s the type system already holds.
 
 The server functions cannot show a half-read picture as a whole one. The calendar feed leaves an unreadable row out of the calendar and logs it. The insights refresh stops for that user and reports the failure, because its prune step would otherwise delete the stored insights of whatever it could not read.
 
@@ -196,7 +196,7 @@ erDiagram
 | Realtime | `inbox_items` is in the Realtime publication, so a parsed email appears without a reload |
 | JSON documents | `trip_details` holds six. A booking, a packing item and a document have **no id**: the app addresses them by position in the array |
 | `trips.travelers` | An array of traveler ids with no foreign key |
-| First sign-in | The app seeds the fixture trips into a new account (`seedFromFixtures`): travelers and trips first, then details, insights and inbox, with every failed write logged. If the trips fail, nothing else is written and the next sign-in tries again; a failure after the trips are in leaves the account part seeded, because the check goes by the trips (#153). #136 may remove seeding altogether |
+| First sign-in | A new account is empty. Nothing is written into an account that the user did not put there, and with a Supabase project configured the app starts empty, so no sample trip shows while the account loads (#136). The sample data exists only in demo mode and, with no Supabase project configured, as the app's starting data. Accounts seeded by an earlier version keep their trips; nothing removes them |
 | Types | `lib/types.ts` is inferred from the zod schemas in `lib/schemas.ts`. One definition is both the type and the check (decision 0006) |
 
 ## Server functions

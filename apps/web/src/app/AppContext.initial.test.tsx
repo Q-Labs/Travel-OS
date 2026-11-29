@@ -1,11 +1,9 @@
 import { render, screen } from '@testing-library/react';
-import { describe, expect, it, vi } from 'vitest';
+import { afterEach, describe, expect, it, vi } from 'vitest';
 
 vi.mock('../lib/db', () => ({
   subscribeAuthChange: vi.fn().mockReturnValue({ unsubscribe: vi.fn() }),
   subscribeInbox: vi.fn(),
-  hasSeededData: vi.fn(),
-  seedFromFixtures: vi.fn(),
   fetchTrips: vi.fn(),
   fetchTripDetails: vi.fn(),
   fetchInsights: vi.fn(),
@@ -53,5 +51,29 @@ describe('AppProvider starting state', () => {
     );
     const counts = [TRIPS.length, Object.keys(TRIP_DETAILS).length, INSIGHTS.length, 0, 'none'].join(' / ');
     expect(screen.getByText(counts)).toBeInTheDocument();
+  });
+});
+
+describe('AppProvider when a Supabase project is configured', () => {
+  afterEach(() => vi.unstubAllEnvs());
+
+  it('starts empty, so no sample trip shows before the account has loaded', () => {
+    vi.stubEnv('VITE_SUPABASE_URL', 'https://example.supabase.co');
+    render(
+      <AppProvider>
+        <Counts />
+      </AppProvider>,
+    );
+    expect(screen.getByText('0 / 0 / 0 / 0 / none')).toBeInTheDocument();
+  });
+
+  it('still starts on what it is given', () => {
+    vi.stubEnv('VITE_SUPABASE_URL', 'https://example.supabase.co');
+    render(
+      <AppProvider initial={{ trips: TRIPS }}>
+        <Counts />
+      </AppProvider>,
+    );
+    expect(screen.getByText(`${TRIPS.length} / 0 / 0 / 0 / none`)).toBeInTheDocument();
   });
 });

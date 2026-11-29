@@ -26,7 +26,7 @@ const signedIn = (overrides: Partial<AccountPort> = {}, userId: string | null = 
   upsert = (uid, trip) => port.upsertTrip(uid, trip);
   return renderHook(
     (props: { userId: string | null }) =>
-      useAccountData({ userId: props.userId, port: { ...port, ...overrides } as AccountPort, initial: local, seed }),
+      useAccountData({ userId: props.userId, port: { ...port, ...overrides } as AccountPort, initial: local }),
     { initialProps: { userId } },
   );
 };
@@ -108,30 +108,14 @@ describe('signing in', () => {
     expect(warn).toHaveBeenCalledWith('[app] unreadable rows:', expect.any(Array));
   });
 
-  it('seeds an account known to be empty, but not one it could not check', async () => {
-    const seeding = vi.spyOn(createMemoryPort(), 'seedFromFixtures');
+  it('leaves an empty account empty, and writes nothing into it', async () => {
     const empty = createMemoryPort();
-    const spy = vi.spyOn(empty, 'seedFromFixtures');
-    renderHook(() => useAccountData({ userId: 'u1', port: empty as AccountPort, initial: local, seed }));
-    await waitFor(() => expect(spy).toHaveBeenCalledTimes(1));
-    expect(seeding).not.toHaveBeenCalled();
-
-    const unknown = createMemoryPort();
-    const spy2 = vi.spyOn(unknown, 'seedFromFixtures');
-    const { result } = renderHook(() =>
-      useAccountData({ userId: 'u1', port: { ...unknown, hasSeededData: async () => ({ ok: false, error: { code: 'read_failed', message: 'x' } }) } as AccountPort, initial: local, seed }),
-    );
+    const { result } = renderHook(() => useAccountData({ userId: 'u1', port: empty as AccountPort, initial: local }));
     await waitFor(() => expect(result.current.loading).toBe(false));
-    expect(spy2).not.toHaveBeenCalled();
-  });
-
-  it('warns when seeding fails, and loads what is there', async () => {
-    const warn = vi.spyOn(console, 'warn').mockImplementation(() => {});
-    const empty = createMemoryPort();
-    renderHook(() =>
-      useAccountData({ userId: 'u1', port: { ...empty, seedFromFixtures: async () => ({ ok: false, error: { code: 'write_failed', message: 'nope' } }) } as AccountPort, initial: local, seed }),
-    );
-    await waitFor(() => expect(warn).toHaveBeenCalledWith('[app] seeding failed:', { code: 'write_failed', message: 'nope' }));
+    expect(result.current.account.trips).toEqual([]);
+    expect(result.current.loadError).toBeNull();
+    const stored = await empty.fetchTrips('u1');
+    expect(stored.ok && stored.data.value).toEqual([]);
   });
 });
 
