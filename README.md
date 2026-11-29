@@ -200,7 +200,7 @@ npm run dev
 
 Open [http://localhost:5173](http://localhost:5173) and sign in with a magic link, email + password, Google or Apple.
 
-On first login the app seeds fixture trips, bookings, and inbox items so you have something to explore immediately.
+A new account starts empty: nothing is written into it that you did not put there, and the sample trips never show on a real account. To explore the app with sample data, run it in demo mode (`VITE_DEMO=true`, see below). Accounts that were seeded by an earlier version keep their trips; nothing removes them.
 
 ## Environment variables
 

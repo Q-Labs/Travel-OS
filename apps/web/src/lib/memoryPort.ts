@@ -1,11 +1,16 @@
-import type { DataPort, InboxChange, SeedData } from './dataPort';
+import type { DataPort, InboxChange } from './dataPort';
 import { fail, ok, type DataError, type Result } from './result';
 import { describeError } from './rows';
 import { inboxItemSchema, tripDetailSchema, tripSchema } from './schemas';
 import type { InboxItem, Insight, Traveler, Trip, TripDetail } from './types';
 
 /** What the in-memory port starts with. Anything left out starts empty. `failWith` makes every call fail, so a test or story can show the error state. */
-export type MemorySeed = Partial<SeedData> & {
+export type MemorySeed = {
+  trips?: Trip[];
+  tripDetails?: Record<string, TripDetail>;
+  insights?: Insight[];
+  inbox?: InboxItem[];
+  travelers?: Traveler[];
   inboxToken?: string | null;
   failWith?: DataError;
 };
@@ -24,7 +29,7 @@ function copy<T>(value: T): T {
 export function createMemoryPort(seed: MemorySeed = {}): DataPort {
   let trips: Trip[] = copy(seed.trips ?? []);
   let details: Record<string, TripDetail> = copy(seed.tripDetails ?? {});
-  let insights: Insight[] = copy(seed.insights ?? []);
+  const insights: Insight[] = copy(seed.insights ?? []);
   let inbox: InboxItem[] = copy(seed.inbox ?? []);
   const travelers: Traveler[] = copy(seed.travelers ?? []);
   const inboxToken = seed.inboxToken ?? null;
@@ -37,10 +42,6 @@ export function createMemoryPort(seed: MemorySeed = {}): DataPort {
   const read = <T>(value: T): Result<{ value: T; unreadable: [] }> => ok({ value: copy(value), unreadable: [] });
 
   return {
-    async hasSeededData() {
-      return failure() ?? ok(trips.length > 0);
-    },
-
     async fetchTrips() {
       return failure() ?? read(trips);
     },
@@ -116,18 +117,6 @@ export function createMemoryPort(seed: MemorySeed = {}): DataPort {
     subscribeInbox(_userId, onChange) {
       listeners.add(onChange);
       return { unsubscribe: () => listeners.delete(onChange) };
-    },
-
-    async seedFromFixtures(_userId, data) {
-      const blocked = failure();
-      if (blocked) return blocked;
-      if (trips.length > 0) return ok(undefined);
-      trips = copy(data.trips);
-      details = copy(data.tripDetails);
-      insights = copy(data.insights);
-      inbox = copy(data.inbox);
-      travelers.splice(0, travelers.length, ...copy(data.travelers));
-      return ok(undefined);
-    },
+    }
   };
 }

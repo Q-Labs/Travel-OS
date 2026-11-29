@@ -42,25 +42,6 @@ function unwrap<T>(r: Result<T>): T {
 
 beforeEach(() => vi.clearAllMocks());
 
-// ── Seed detection ────────────────────────────────────────────────────────────
-
-describe('hasSeededData', () => {
-  it('returns true when trips exist', async () => {
-    mockFrom.mockReturnValue(makeChain({ data: null, error: null, count: 3 }));
-    expect(await port.hasSeededData('u1')).toEqual({ ok: true, data: true });
-  });
-
-  it('returns false when no trips', async () => {
-    mockFrom.mockReturnValue(makeChain({ data: null, error: null, count: 0 }));
-    expect(await port.hasSeededData('u1')).toEqual({ ok: true, data: false });
-  });
-
-  it('returns false when count is null (nullish coalescing fallback)', async () => {
-    mockFrom.mockReturnValue(makeChain({ data: null, error: null, count: undefined }));
-    expect(await port.hasSeededData('u1')).toEqual({ ok: true, data: false });
-  });
-});
-
 // ── Fetch ─────────────────────────────────────────────────────────────────────
 
 describe('a read that comes back with neither rows nor an error', () => {
@@ -69,19 +50,6 @@ describe('a read that comes back with neither rows nor an error', () => {
     expect(await port.fetchTrips('u1')).toEqual({
       ok: false, error: { code: 'read_failed', message: 'No data came back' },
     });
-  });
-});
-
-describe('hasSeededData failing', () => {
-  it('returns read_failed rather than saying the account is empty', async () => {
-    mockFrom.mockReturnValue(makeChain({ data: null, error: { message: 'down' }, count: undefined }));
-    expect(await port.hasSeededData('u1')).toEqual({ ok: false, error: { code: 'read_failed', message: 'down' } });
-  });
-
-  it('stops seeding and passes the failure on', async () => {
-    mockFrom.mockReturnValue(makeChain({ data: null, error: { message: 'down' }, count: undefined }));
-    const seed = { trips: [], tripDetails: {}, insights: [], inbox: [], travelers: [] };
-    expect(await port.seedFromFixtures('u1', seed)).toEqual({ ok: false, error: { code: 'read_failed', message: 'down' } });
   });
 });
 
@@ -525,157 +493,6 @@ describe('subscribeInbox', () => {
     port.subscribeInbox('u1', handler);
     getCapturedCb()!({ eventType: 'DELETE', new: {}, old: { id: 'ib3' } });
     expect(handler).toHaveBeenCalledWith({ eventType: 'DELETE', id: 'ib3' });
-  });
-});
-
-// ── Seed ──────────────────────────────────────────────────────────────────────
-
-describe('seedFromFixtures', () => {
-  const sampleTrip: Trip = {
-    id: 'tr-1', destination: 'Rome', region: 'Lazio', country: 'Italy',
-    stage: 'dreaming', categories: ['couple'], start_date: null, end_date: null,
-    date_approx: null, budget_total: 5000, budget_spent: 0, budget_currency: 'USD',
-    travelers: ['t1'], cover: { hue: 30, label: 'terra' }, notes: '', nights: 7,
-  };
-  const sampleDetail: TripDetail = {
-    itinerary: [], bookings: [], budget_breakdown: [], packing: [], documents: [],
-  };
-  const sampleInsight: Insight = {
-    id: 'i1', trip_id: 'tr-1', type: 'weather', severity: 'info', title: 'Rain', body: 'Pack coat',
-  };
-  const sampleInboxItem: InboxItem = {
-    id: 'ib1', source: 'email', vendor: 'AA', subject: 'Flight', from: 'aa@aa.com',
-    received_ago: '1h', status: 'parsed', parsed: null,
-    suggested_trip: 'tr-1', suggested_confidence: 0.9, note: 'auto-parsed',
-  };
-  const sampleTraveler: Traveler = { id: 't1', name: 'Quincy', relationship: 'self', initials: 'Q' };
-
-  const seedData = {
-    trips: [sampleTrip],
-    tripDetails: { 'tr-1': sampleDetail },
-    insights: [sampleInsight],
-    inbox: [sampleInboxItem],
-    travelers: [sampleTraveler],
-  };
-
-  it('upserts all tables when no seed data exists', async () => {
-    // hasSeededData returns false (count=0), then upserts succeed
-    const chain = makeChain({ data: null, error: null, count: 0 });
-    mockFrom.mockReturnValue(chain);
-    await port.seedFromFixtures('u1', seedData);
-    // from() called multiple times: once for hasSeededData check + once per table
-    expect(mockFrom).toHaveBeenCalled();
-    expect(chain.upsert).toHaveBeenCalled();
-  });
-
-  it('skips upserts when data already seeded', async () => {
-    // hasSeededData returns true (count=3)
-    const chain = makeChain({ data: null, error: null, count: 3 });
-    mockFrom.mockReturnValue(chain);
-    await port.seedFromFixtures('u1', seedData);
-    // from() only called once (the hasSeededData check) — no upserts
-    expect(mockFrom).toHaveBeenCalledTimes(1);
-  });
-
-  it('seeds splits when present in tripDetails', async () => {
-    const chain = makeChain({ data: null, error: null, count: 0 });
-    mockFrom.mockReturnValue(chain);
-    const splits = [{ travelerId: 't1', paid: 1200, share: 710 }];
-    const detailWithSplits: TripDetail = { itinerary: [], bookings: [], budget_breakdown: [], packing: [], documents: [], splits };
-    await port.seedFromFixtures('u1', { ...seedData, tripDetails: { 'tr-1': detailWithSplits } });
-    expect(chain.upsert).toHaveBeenCalledWith(
-      expect.arrayContaining([expect.objectContaining({ splits })]),
-      expect.any(Object),
-    );
-  });
-});
-
-describe('seedFromFixtures writes and failures', () => {
-  const trip: Trip = {
-    id: 'tr-1', destination: 'Rome', region: 'Lazio', country: 'Italy',
-    stage: 'dreaming', categories: ['couple'], start_date: null, end_date: null,
-    date_approx: null, budget_total: 5000, budget_spent: 0, budget_currency: 'USD',
-    travelers: ['t1'], cover: { hue: 30, label: 'terra' }, notes: '', nights: 7,
-  };
-  const data = {
-    trips: [trip],
-    tripDetails: { 'tr-1': { itinerary: [], bookings: [], budget_breakdown: [], packing: [], documents: [] } as TripDetail },
-    insights: [] as Insight[],
-    inbox: [] as InboxItem[],
-    travelers: [{ id: 't1', name: 'Quincy', relationship: 'self', initials: 'Q' }] as Traveler[],
-  };
-
-  // A client for a user with no trips. Each upsert takes a moment and records
-  // when it starts and finishes, so the order of the writes can be checked, and
-  // a table named in `failures` answers with that error.
-  function seedingClient(failures: Record<string, string> = {}) {
-    const events: string[] = [];
-    mockFrom.mockImplementation((table: string) => ({
-      select: () => ({ eq: () => Promise.resolve({ count: 0 }) }),
-      upsert: async () => {
-        events.push(`start:${table}`);
-        await new Promise((resolve) => setTimeout(resolve, 5));
-        events.push(`done:${table}`);
-        const message = failures[table];
-        return { error: message ? { message } : null };
-      },
-    }));
-    return events;
-  }
-
-  it('works when called as a bare function, as db.ts and its callers do', async () => {
-    seedingClient();
-    const { seedFromFixtures } = port;
-    expect(await seedFromFixtures('u1', data)).toEqual({ ok: true, data: undefined });
-  });
-
-  it('writes the trips before the details that point at them', async () => {
-    // trip_details has a foreign key to trips, so a details write that starts
-    // before the trips are in can be rejected.
-    const events = seedingClient();
-    await port.seedFromFixtures('u1', data);
-    expect(events.indexOf('done:trips')).toBeGreaterThanOrEqual(0);
-    expect(events.indexOf('done:trips')).toBeLessThan(events.indexOf('start:trip_details'));
-  });
-
-  it('writes every table when nothing fails', async () => {
-    const events = seedingClient();
-    const warn = vi.spyOn(console, 'warn').mockImplementation(() => undefined);
-    expect(await port.seedFromFixtures('u1', data)).toEqual({ ok: true, data: undefined });
-    expect(events.filter((e) => e.startsWith('done:')).sort()).toEqual(
-      ['done:inbox_items', 'done:insights', 'done:travelers', 'done:trip_details', 'done:trips'],
-    );
-    expect(warn).not.toHaveBeenCalled();
-  });
-
-  it('reports a failed write, naming the table and the message', async () => {
-    seedingClient({ trip_details: 'violates foreign key constraint' });
-    const warn = vi.spyOn(console, 'warn').mockImplementation(() => undefined);
-    expect(await port.seedFromFixtures('u1', data)).toEqual({
-      ok: false, error: { code: 'write_failed', message: 'trip_details: violates foreign key constraint' },
-    });
-    expect(warn).toHaveBeenCalledWith('[db] seedFromFixtures trip_details:', 'violates foreign key constraint');
-    expect(warn).toHaveBeenCalledTimes(1);
-  });
-
-  it('reports every failed write, not just the first', async () => {
-    seedingClient({ insights: 'denied by policy', inbox_items: 'timeout' });
-    const warn = vi.spyOn(console, 'warn').mockImplementation(() => undefined);
-    const result = await port.seedFromFixtures('u1', data);
-    expect(result).toMatchObject({ ok: false, error: { message: expect.stringContaining('insights: denied by policy') } });
-    expect(result).toMatchObject({ ok: false, error: { message: expect.stringContaining('inbox_items: timeout') } });
-    expect(warn).toHaveBeenCalledWith('[db] seedFromFixtures insights:', 'denied by policy');
-    expect(warn).toHaveBeenCalledWith('[db] seedFromFixtures inbox_items:', 'timeout');
-  });
-
-  it('stops after a failed trips write, so nothing is left pointing at trips that are not there', async () => {
-    const events = seedingClient({ trips: 'connection reset' });
-    const warn = vi.spyOn(console, 'warn').mockImplementation(() => undefined);
-    await port.seedFromFixtures('u1', data);
-    expect(warn).toHaveBeenCalledWith('[db] seedFromFixtures trips:', 'connection reset');
-    expect(events).not.toContain('start:trip_details');
-    expect(events).not.toContain('start:insights');
-    expect(events).not.toContain('start:inbox_items');
   });
 });
 

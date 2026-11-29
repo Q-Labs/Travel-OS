@@ -7,15 +7,6 @@ export type InboxChange =
   | { eventType: 'INSERT' | 'UPDATE'; item: InboxItem }
   | { eventType: 'DELETE'; id: string };
 
-/** What a first sign-in loads into an empty account (#136 removes this). */
-export type SeedData = {
-  trips: Trip[];
-  tripDetails: Record<string, TripDetail>;
-  insights: Insight[];
-  inbox: InboxItem[];
-  travelers: Traveler[];
-};
-
 /**
  * Everything the app reads and writes, in one place. There are two adapters:
  * Supabase (`supabasePort.ts`) and an in-memory one (`memoryPort.ts`) for
@@ -23,8 +14,6 @@ export type SeedData = {
  * nothing is logged and swallowed (decision 0005).
  */
 export type DataPort = {
-  /** Whether the user already has any trips. */
-  hasSeededData: (userId: string) => Promise<Result<boolean>>;
   /** The user's trips, oldest first. Rows that do not read are named in `unreadable`. */
   fetchTrips: (userId: string) => Promise<Result<Read<Trip[]>>>;
   /** The user's trip details, keyed by trip id. */
@@ -49,6 +38,4 @@ export type DataPort = {
   insertInboxItem: (userId: string, item: InboxItem) => Promise<Result<void>>;
   /** Calls back whenever the user's inbox changes. Returns a handle to stop listening. */
   subscribeInbox: (userId: string, onChange: (change: InboxChange) => void) => { unsubscribe: () => void };
-  /** Loads the sample data into an empty account (#136 removes this). */
-  seedFromFixtures: (userId: string, data: SeedData) => Promise<Result<void>>;
 };

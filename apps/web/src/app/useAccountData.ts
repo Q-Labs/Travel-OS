@@ -1,6 +1,6 @@
 import { QueryClient, useMutation, useQuery } from '@tanstack/react-query';
 import { useCallback, useEffect, useRef, useState } from 'react';
-import type { DataPort, InboxChange, SeedData } from '../lib/dataPort';
+import type { DataPort, InboxChange } from '../lib/dataPort';
 import { fail, ok, type DataError, type Result } from '../lib/result';
 import { unreadableDetailIds } from '../lib/rows';
 import type { InboxItem, Insight, Trip, TripDetail } from '../lib/types';
@@ -18,8 +18,7 @@ export type Account = {
 /** The parts of the data port the account needs. */
 export type AccountPort = Pick<
   DataPort,
-  | 'hasSeededData' | 'seedFromFixtures' | 'fetchTrips' | 'fetchTripDetails' | 'fetchInsights'
-  | 'fetchInboxItems' | 'fetchInboxToken' | 'subscribeInbox'
+  | 'fetchTrips' | 'fetchTripDetails' | 'fetchInsights' | 'fetchInboxItems' | 'fetchInboxToken' | 'subscribeInbox'
 >;
 
 /** One change to the account: how to save it, and what it does to the account once saved. */
@@ -34,19 +33,13 @@ export type Op = (account: Account) => Change | null;
 const EMPTY: Account = { trips: [], tripDetails: {}, insights: [], inbox: [], inboxToken: null, lockedDetails: [] };
 
 /**
- * Loads one user's account through the port. An account known to be empty is
- * seeded first (#136 removes that). If any read fails the whole load fails with
- * that error: a screen must say "could not load", not show a partial account.
- * Rows that did not match their schema are left out and logged.
+ * Loads one user's account through the port. A new account is empty: nothing is
+ * ever written into it that the user did not put there (#136). If any read
+ * fails the whole load fails with that error: a screen must say "could not
+ * load", not show a partial account. Rows that did not match their schema are
+ * left out and logged.
  */
-async function loadAccount(port: AccountPort, userId: string, seed: SeedData): Promise<Result<Account>> {
-  // Only seed an account known to be empty: if the check itself failed, the
-  // account may have data, and the loads below will say what went wrong.
-  const seeded = await port.hasSeededData(userId);
-  if (seeded.ok && !seeded.data) {
-    const seeding = await port.seedFromFixtures(userId, seed);
-    if (!seeding.ok) console.warn('[app] seeding failed:', seeding.error);
-  }
+async function loadAccount(port: AccountPort, userId: string): Promise<Result<Account>> {
   const [trips, details, insights, inbox, token] = await Promise.all([
     port.fetchTrips(userId), port.fetchTripDetails(userId), port.fetchInsights(userId),
     port.fetchInboxItems(userId), port.fetchInboxToken(userId),
@@ -90,11 +83,10 @@ function applyInboxChange(account: Account, change: InboxChange): Account {
  * With nobody signed in the change applies at once and nothing is sent, which
  * is how the app runs on sample data. The inbox stays live through the port.
  */
-export function useAccountData({ userId, port, initial, seed }: {
+export function useAccountData({ userId, port, initial }: {
   userId: string | null;
   port: AccountPort;
   initial: Account;
-  seed: SeedData;
 }) {
   // The queries and saves below only run for a signed-in user; this stands in
   // for the id when there is none, so they need no check of their own.
@@ -141,7 +133,7 @@ export function useAccountData({ userId, port, initial, seed }: {
       queryKey: ['account', userId],
       enabled: userId !== null,
       queryFn: async () => {
-        const loaded = await loadAccount(port, uid, seed);
+        const loaded = await loadAccount(port, uid);
         if (!loaded.ok) throw loaded.error;
         return loaded.data;
       },

@@ -5,8 +5,6 @@ import { afterEach, describe, expect, it, vi } from 'vitest';
 vi.mock('../lib/db', () => ({
   subscribeAuthChange: vi.fn(),
   subscribeInbox: vi.fn().mockReturnValue({ unsubscribe: vi.fn() }),
-  hasSeededData: vi.fn().mockResolvedValue(true),
-  seedFromFixtures: vi.fn(),
   fetchTrips: vi.fn(),
   fetchTripDetails: vi.fn(),
   fetchInsights: vi.fn(),
@@ -56,7 +54,6 @@ async function signIn(unreadable: Unreadable[], opts: { tripsFail?: boolean } = 
   vi.mocked(db.fetchTripDetails).mockResolvedValue(read({ 'tr-a': detail, 'tr-b': detail }, unreadable));
   vi.mocked(db.fetchInsights).mockResolvedValue(read([]));
   vi.mocked(db.fetchInboxItems).mockResolvedValue(read([]));
-  vi.mocked(db.hasSeededData).mockResolvedValue({ ok: true, data: true });
   vi.mocked(db.fetchInboxToken).mockResolvedValue({ ok: true, data: null });
   vi.mocked(db.upsertTripDetail).mockResolvedValue({ ok: true, data: undefined });
   let onAuth: (s: { user: { id: string } } | null) => Promise<void> = async () => {};
