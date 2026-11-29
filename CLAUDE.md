@@ -68,6 +68,8 @@ the staged files under `apps/web/src`. **`.husky/pre-push` runs `npm run typeche
 — the push is rejected if either fails. Push-time gates (not commit-time) let the red commit of a
 red → green → refactor cycle be committed locally. CI also runs lint and build on every push.
 
+Netlify never builds this repo: GitHub Actions does, then `deploy-preview.yml` (a demo build per pull request) and `release.yml` (a tagged build of `main`) upload it. They share names with `ci.yml` (the workflow called `CI`, the `preview` artifact), which `pipeline.test.ts` pins. See the README's "Deployment on Netlify".
+
 ### End-to-end tests
 
 Playwright lives in `e2e/` (integration + visual snapshots). Install the browser once with

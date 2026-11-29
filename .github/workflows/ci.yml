@@ -61,6 +61,21 @@ jobs:
         run: npm run test:e2e
         env:
           CI: true
+      # Step 1 of 2 for pull request previews (step 2 is deploy-preview.yml). The
+      # Playwright job has just built the app in demo mode (VITE_DEMO=true in
+      # playwright.config.ts), so dist/ is a build that needs no database. It is
+      # staged under preview/ so it unpacks to dist/ (a lone path would be
+      # uploaded as its contents); deploy-preview.yml refuses any other layout.
+      - name: Stage the preview
+        if: github.event_name == 'pull_request'
+        run: mkdir preview && cp -R dist preview/dist
+      - uses: actions/upload-artifact@v4
+        if: github.event_name == 'pull_request'
+        with:
+          name: preview
+          path: preview/
+          include-hidden-files: true
+          retention-days: 7
       - uses: actions/upload-pages-artifact@v3
         if: always() && github.ref == 'refs/heads/main'
         with:
