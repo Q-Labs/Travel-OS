@@ -21,7 +21,9 @@ apps/web/
     storybook/   — helpers the stories share (fixture lookups, a fetch stub); not part of the app
     lib/         — types.ts (inferred from schemas.ts), schemas.ts (zod: one schema per stored row and
                    JSON document), rows.ts (rows → domain, reporting what does not parse),
-                   result.ts (Result type for writes), data.ts (fixtures), db.ts (Supabase CRUD + Realtime),
+                   result.ts (the Result every data call returns), dataPort.ts (the DataPort type),
+                   supabasePort.ts + memoryPort.ts (its two adapters), data.ts (fixtures),
+                   db.ts (auth, plus the data functions as the Supabase port),
                    trips.ts (pure trip selectors), supabase.ts (client), utils.ts,
                    flags.ts (feature flags: VITE_FLAG_*, off unless "true")
 api/             — Vercel serverless functions. These must live at the repo root:

@@ -114,10 +114,21 @@ Three properties of this path matter for what comes next:
 | Property | Where | Consequence |
 | --- | --- | --- |
 | The screen changes before the server answers, and the answer is not read | `AppContext.tsx`: every action calls `void upsert…` | A failed write looks saved until the next reload |
-| A read that fails returns an empty list | `lib/db.ts`: `if (error \|\| !data) return { value: [], unreadable: [] }` | "Could not load" and "nothing there" look the same (#118). A row that loads but does not parse is different: it is named in `unreadable` |
+| A read that fails is now `read_failed`, not an empty list | `lib/supabasePort.ts`; `AppContext` keeps it as `loadError` | "Could not load" and "nothing there" are different. No screen shows `loadError` yet; the logs do (rest of #118) |
 | A trip's details are one row of JSON documents, written whole | `upsertTripDetail` sends itinerary, bookings, budget, packing, documents and splits together | Two devices on the same account can overwrite each other's changes to different tabs |
 
 `AppContext.tsx` is excluded from the coverage requirement, so the write path is the least-tested logic in the app.
+
+## The data port
+
+Every read and write goes through one `DataPort` (`lib/dataPort.ts`), and every call returns a `Result`: `{ ok: true, data }` or `{ ok: false, error: { code, message } }`, with codes `invalid` (refused before any network call), `write_failed` and `read_failed`. Nothing throws. There are two adapters:
+
+| Adapter | File | Used by |
+| --- | --- | --- |
+| Supabase | `lib/supabasePort.ts` | The app, through `lib/db.ts` |
+| In memory | `lib/memoryPort.ts` | Tests now; demo mode and previews (#119). It checks writes against the same schemas, and can be told to fail so an error state can be shown |
+
+`lib/db.ts` keeps the auth calls and re-exports the Supabase port's functions under their old names, so callers did not change. Still to come in #118: TanStack Query for server data, and screens that wait for a write before showing it as saved.
 
 ## Boundaries and their schemas
 

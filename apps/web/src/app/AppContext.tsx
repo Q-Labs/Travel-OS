@@ -15,6 +15,7 @@ import {
   upsertTrip,
   upsertTripDetail,
 } from '../lib/db';
+import type { DataError } from '../lib/result';
 import { unreadableDetailIds } from '../lib/rows';
 import type { AccentKey } from '../lib/accents';
 import type { InboxItem, Insight, Trip, TripDetail, TripStage } from '../lib/types';
@@ -37,6 +38,8 @@ type AppState = {
   showIntegrations: boolean;
   userId: string | null;
   inboxToken: string | null;
+  /** Why the account's data could not be read at sign-in, or null when it could. */
+  loadError: DataError | null;
 };
 
 type AppActions = {
@@ -87,6 +90,7 @@ export function AppProvider({ children, initial }: { children: React.ReactNode; 
   const [showModal, setShowModal] = useState(false);
   const [showIntegrations, setShowIntegrations] = useState(false);
   const [userId, setUserId] = useState<string | null>(null);
+  const [loadError, setLoadError] = useState<DataError | null>(null);
   // Trips whose stored detail had something left out when it was read. Saving
   // one would overwrite the original with the partial copy, so edits are refused.
   const [lockedDetails, setLockedDetails] = useState<Set<string>>(new Set());
@@ -111,30 +115,39 @@ export function AppProvider({ children, initial }: { children: React.ReactNode; 
         setTrips([]);
         setTripDetails({});
         setLockedDetails(new Set());
+        setLoadError(null);
         setInsights([]);
         setInbox([]);
         return;
       }
       const uid = session.user.id;
       setUserId(uid);
+      // Only seed an account known to be empty: if the check itself failed, the
+      // account may have data, and the loads below will say what went wrong.
       const seeded = await hasSeededData(uid);
-      if (!seeded) {
-        await seedFromFixtures(uid, { trips: TRIPS, tripDetails: TRIP_DETAILS, insights: INSIGHTS, inbox: INBOX, travelers: TRAVELERS });
+      if (seeded.ok && !seeded.data) {
+        const seeding = await seedFromFixtures(uid, { trips: TRIPS, tripDetails: TRIP_DETAILS, insights: INSIGHTS, inbox: INBOX, travelers: TRAVELERS });
+        if (!seeding.ok) console.warn('[app] seeding failed:', seeding.error);
       }
       const [ts, ds, ins, inb, tok] = await Promise.all([
         fetchTrips(uid), fetchTripDetails(uid), fetchInsights(uid), fetchInboxItems(uid),
         fetchInboxToken(uid),
       ]);
-      // Rows that did not match their schema are left out, not fatal. The screen
-      // for saying so lands with the read results in #118; until then they are logged.
-      const unreadable = [...ts.unreadable, ...ds.unreadable, ...ins.unreadable, ...inb.unreadable];
+      // A read that failed is kept as `loadError`, which a screen can show, instead
+      // of passing for an empty account. The screens that show it land with the
+      // rest of #118; until then it is logged.
+      const failures = [ts, ds, ins, inb, tok].flatMap((r) => (r.ok ? [] : [r.error]));
+      setLoadError(failures[0] ?? null);
+      if (failures.length > 0) console.warn('[app] could not load:', failures);
+      // Rows that did not match their schema are left out, not fatal.
+      const unreadable = [ts, ds, ins, inb].flatMap((r) => (r.ok ? r.data.unreadable : []));
       if (unreadable.length > 0) console.warn('[app] unreadable rows:', unreadable);
-      setTrips(ts.value);
-      setTripDetails(ds.value);
-      setLockedDetails(unreadableDetailIds(ds.unreadable));
-      setInsights(ins.value);
-      setInbox(inb.value);
-      setInboxToken(tok);
+      setTrips(ts.ok ? ts.data.value : []);
+      setTripDetails(ds.ok ? ds.data.value : {});
+      setLockedDetails(unreadableDetailIds(ds.ok ? ds.data.unreadable : []));
+      setInsights(ins.ok ? ins.data.value : []);
+      setInbox(inb.ok ? inb.data.value : []);
+      setInboxToken(tok.ok ? tok.data : null);
       inboxSub = subscribeInbox(uid, (change) => {
         if (change.eventType === 'DELETE') {
           setInbox((ii) => ii.filter((i) => i.id !== change.id));
@@ -253,6 +266,7 @@ export function AppProvider({ children, initial }: { children: React.ReactNode; 
         theme, accent, density, showInsights, tweaksOpen, showModal, showIntegrations,
         userId,
         inboxToken,
+        loadError,
         searchedTrips,
         moveStage, updateTrip, addTrip, togglePacked, toggleBookingStatus,
         dismissInsight, dismissInboxItem, assignInboxItem,

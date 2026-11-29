@@ -1,5 +1,5 @@
-/** Why a data call did not succeed: `invalid` means the data was refused before any network call, `write_failed` means the server refused or lost it. */
-export type DataErrorCode = 'invalid' | 'write_failed';
+/** Why a data call did not succeed: `invalid` means the data was refused before any network call, `write_failed` means the server refused or lost a write, `read_failed` means a read did not come back. */
+export type DataErrorCode = 'invalid' | 'write_failed' | 'read_failed';
 
 /** A failure as data: a code a caller can branch on and a message a person can read. */
 export type DataError = { code: DataErrorCode; message: string };
