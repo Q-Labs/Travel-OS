@@ -93,31 +93,38 @@ Flags are fixed at build time, so turning one on is a rebuild and a redeploy, no
 
 ## State and the write path
 
-All state is in one React context, `AppContext`. It holds server data (trips, trip details, insights, inbox) and interface state (theme, density, search, open panels) together.
+`AppContext` holds interface state (theme, density, search, open panels) and hands the account's data (trips, trip details, insights, inbox, routing token) to the hook `useAccountData` (`app/useAccountData.ts`), which is covered by tests. TanStack Query loads the account and runs the saves one after another.
 
 ```mermaid
 sequenceDiagram
     participant UI as Organism
     participant Ctx as AppContext
-    participant DB as lib/db.ts
+    participant Hook as useAccountData
+    participant DB as lib/db.ts (data port)
     participant S as Supabase
     UI->>Ctx: action, e.g. togglePacked()
-    Ctx->>Ctx: set state (the screen changes now)
-    Ctx-)DB: upsert, not awaited
+    Ctx->>Hook: commit(change)
+    Note over Hook: the screen still shows the old data
+    Hook->>DB: save, in turn
     DB->>S: write the whole row
     S--)DB: ok, or an error
-    DB->>DB: on error: console.warn, and return a result
+    DB--)Hook: Result
+    alt ok
+        Hook->>Hook: apply the change; the screen updates
+    else not ok
+        Hook->>Hook: account unchanged; saveError says why
+    end
 ```
-
-Three properties of this path matter for what comes next:
 
 | Property | Where | Consequence |
 | --- | --- | --- |
-| The screen changes before the server answers, and the answer is not read | `AppContext.tsx`: every action calls `void upsert…` | A failed write looks saved until the next reload |
-| A read that fails is now `read_failed`, not an empty list | `lib/supabasePort.ts`; `AppContext` keeps it as `loadError` | "Could not load" and "nothing there" are different. No screen shows `loadError` yet; the logs do (rest of #118) |
-| A trip's details are one row of JSON documents, written whole | `upsertTripDetail` sends itinerary, bookings, budget, packing, documents and splits together | Two devices on the same account can overwrite each other's changes to different tabs |
+| A signed-in change shows only after the server confirms it | `useAccountData.commit` | A failed save leaves the screen as it was and sets `saveError`, which `AppLayout` shows with a Dismiss button. The retry button on the form belongs to #73 |
+| Saves run one at a time, each working from the account the last one left | the mutation's `scope` | Two quick taps on different items both reach the server; neither is built from stale data |
+| A read that fails is `read_failed`, not an empty list | `lib/supabasePort.ts`; `useAccountData` | The whole load fails, `AppLayout` shows "Could not load your trips" with Try again. The account is empty, never a mix of old and new |
+| With nobody signed in, a change applies at once and nothing is sent | `useAccountData.commit` | This is how the app runs on sample data until demo mode (#119) replaces it |
+| A trip's details are one row of JSON documents, written whole | `upsertTripDetail` sends itinerary, bookings, budget, packing, documents and splits together | Two devices on the same account can overwrite each other's changes to different tabs. A detail that lost an item when read is locked and cannot be edited |
 
-`AppContext.tsx` is excluded from the coverage requirement, so the write path is the least-tested logic in the app.
+The account is held in React state, seeded by the query, rather than read straight from the query cache. That keeps the no-sign-in mode synchronous. #119 can move it into the cache when that mode goes. `AppContext.tsx` is still excluded from the coverage requirement; what moved out of it is covered.
 
 ## The data port
 
@@ -128,7 +135,7 @@ Every read and write goes through one `DataPort` (`lib/dataPort.ts`), and every 
 | Supabase | `lib/supabasePort.ts` | The app, through `lib/db.ts` |
 | In memory | `lib/memoryPort.ts` | Tests now; demo mode and previews (#119). It checks writes against the same schemas, and can be told to fail so an error state can be shown |
 
-`lib/db.ts` keeps the auth calls and re-exports the Supabase port's functions under their old names, so callers did not change. Still to come in #118: TanStack Query for server data, and screens that wait for a write before showing it as saved.
+`lib/db.ts` keeps the auth calls and re-exports the Supabase port's functions under their old names, so callers did not change.
 
 ## Boundaries and their schemas
 

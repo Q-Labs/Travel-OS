@@ -72,7 +72,9 @@ async function signIn(unreadable: Unreadable[], opts: { tripsFail?: boolean } = 
     </AppProvider>,
   );
   await act(async () => { await onAuth({ user: { id: 'u1' } }); });
-  await waitFor(() => expect(screen.getByText('tr-a: false')).toBeInTheDocument());
+  await waitFor(() =>
+    expect(screen.getByText(opts.tripsFail ? 'read_failed: offline' : 'tr-a: false')).toBeInTheDocument(),
+  );
 }
 
 /** Signs in when the trips read fails, so there is nothing to wait for but the error. */
@@ -96,7 +98,7 @@ describe('editing a trip whose stored detail had something left out', () => {
     vi.spyOn(console, 'warn').mockImplementation(() => {});
     await signIn([{ table: 'trip_details', id: 'tr-a', path: 'bookings[1].cost', message: 'bad' }]);
     await userEvent.click(screen.getByText('tr-b: false'));
-    expect(screen.getByText('tr-b: true')).toBeInTheDocument();
+    expect(await screen.findByText('tr-b: true')).toBeInTheDocument();
     expect(db.upsertTripDetail).toHaveBeenCalledWith('u1', 'tr-b', expect.anything());
   });
 });
@@ -108,6 +110,12 @@ describe('signing in when a read fails', () => {
     vi.spyOn(console, 'warn').mockImplementation(() => {});
     await signInWithFailedRead();
     expect(screen.getByText('read_failed: offline')).toBeInTheDocument();
+  });
+
+  it('shows no trips from the account, not even the ones that did load', async () => {
+    vi.spyOn(console, 'warn').mockImplementation(() => {});
+    await signInWithFailedRead();
+    expect(screen.getByText('tr-a: undefined')).toBeInTheDocument();
   });
 
   it('has no error when every read works', async () => {

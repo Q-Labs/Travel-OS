@@ -1,8 +1,9 @@
 import { render, screen, fireEvent } from '@testing-library/react';
+import userEvent from '@testing-library/user-event';
 import { MemoryRouter, Route, Routes } from 'react-router-dom';
 import { describe, expect, it, vi } from 'vitest';
 import { TODAY, TRIPS, TRIP_DETAILS } from '../../lib/data';
-import { AppProvider } from '../../app/AppContext';
+import { AppProvider, type InitialAppData } from '../../app/AppContext';
 import { AppLayout, greeting, localDateLabel } from './AppLayout';
 import { ArchivePage } from './ArchivePage';
 import { CalendarPage } from './CalendarPage';
@@ -37,9 +38,9 @@ vi.mock('../../lib/db', () => ({
 }));
 import { signOut } from '../../lib/db';
 
-const renderAt = (path: string, tripPath = 'trip/:tripId') => {
+const renderAt = (path: string, tripPath = 'trip/:tripId', initial?: InitialAppData) => {
   return render(
-    <AppProvider>
+    <AppProvider initial={initial}>
       <MemoryRouter initialEntries={[path]}>
         <Routes>
           <Route path="/app" element={<AppLayout />}>
@@ -55,6 +56,23 @@ const renderAt = (path: string, tripPath = 'trip/:tripId') => {
     </AppProvider>
   );
 };
+
+describe('when the data could not be read or saved', () => {
+  it('says so, with the reason, instead of showing an empty pipeline', async () => {
+    renderAt('/app/pipeline', 'trip/:tripId', { trips: [], loadError: { code: 'read_failed', message: 'No connection.' } });
+    expect(await screen.findByRole('alert')).toHaveTextContent('Could not load your trips');
+    expect(screen.getByRole('alert')).toHaveTextContent('No connection.');
+    expect(screen.queryByText('Dreaming')).not.toBeInTheDocument();
+  });
+
+  it('shows a save that failed above the page, and lets it be dismissed', async () => {
+    renderAt('/app/pipeline', 'trip/:tripId', { saveError: { code: 'write_failed', message: 'No connection.' } });
+    expect(await screen.findByRole('alert')).toHaveTextContent('Not saved');
+    expect(screen.getByText('Dreaming')).toBeInTheDocument();
+    await userEvent.click(screen.getByRole('button', { name: 'Dismiss' }));
+    expect(screen.queryByRole('alert')).not.toBeInTheDocument();
+  });
+});
 
 describe('localDateLabel', () => {
   it('formats a UTC-midnight date using calendar date, not local timezone shift', () => {

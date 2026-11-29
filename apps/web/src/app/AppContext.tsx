@@ -16,9 +16,28 @@ import {
   upsertTripDetail,
 } from '../lib/db';
 import type { DataError } from '../lib/result';
-import { unreadableDetailIds } from '../lib/rows';
 import type { AccentKey } from '../lib/accents';
 import type { InboxItem, Insight, Trip, TripDetail, TripStage } from '../lib/types';
+import { useAccountData, type Account, type AccountPort, type Op } from './useAccountData';
+
+/**
+ * The data port the account loads through. Each call looks the db function up
+ * when it is made, so a module that replaces only some of them in a test still
+ * loads.
+ */
+const dbPort: AccountPort = {
+  hasSeededData: (u) => hasSeededData(u),
+  seedFromFixtures: (u, d) => seedFromFixtures(u, d),
+  fetchTrips: (u) => fetchTrips(u),
+  fetchTripDetails: (u) => fetchTripDetails(u),
+  fetchInsights: (u) => fetchInsights(u),
+  fetchInboxItems: (u) => fetchInboxItems(u),
+  fetchInboxToken: (u) => fetchInboxToken(u),
+  subscribeInbox: (u, onChange) => subscribeInbox(u, onChange),
+};
+
+/** The sample data a first sign-in loads into an empty account (#136 removes this). */
+const SEED = { trips: TRIPS, tripDetails: TRIP_DETAILS, insights: INSIGHTS, inbox: INBOX, travelers: TRAVELERS };
 
 type DensityKey = 'compact' | 'normal' | 'roomy';
 
@@ -38,8 +57,12 @@ type AppState = {
   showIntegrations: boolean;
   userId: string | null;
   inboxToken: string | null;
-  /** Why the account's data could not be read at sign-in, or null when it could. */
+  /** Why the account's data could not be read, or null when it could. A screen shows this instead of an empty list. */
   loadError: DataError | null;
+  /** True while the account's data is being read for a signed-in user. */
+  loading: boolean;
+  /** Why the last save did not go through, or null. Nothing is shown as saved until the server confirms it. */
+  saveError: DataError | null;
 };
 
 type AppActions = {
@@ -61,12 +84,21 @@ type AppActions = {
   setShowModal: (v: boolean) => void;
   setShowIntegrations: (v: boolean) => void;
   searchedTrips: Trip[];
+  /** Reads the account's data again, after a failed read. */
+  reload: () => void;
+  /** Clears the last save error. */
+  dismissSaveError: () => void;
 };
 
 const Ctx = createContext<(AppState & AppActions) | null>(null);
 
 /** The data `AppProvider` starts on, for the parts a caller wants to replace. */
-export type InitialAppData = Partial<Pick<AppState, 'trips' | 'tripDetails' | 'insights' | 'inbox' | 'inboxToken'>>;
+export type InitialAppData = Partial<Pick<AppState, 'trips' | 'tripDetails' | 'insights' | 'inbox' | 'inboxToken'>> & {
+  /** Starts the app showing this read error, so a story or test can show that state. */
+  loadError?: DataError;
+  /** Starts the app showing this save error, so a story or test can show that state. */
+  saveError?: DataError;
+};
 
 /**
  * Holds all of the app's state and every action that changes it, and provides
@@ -76,10 +108,6 @@ export type InitialAppData = Partial<Pick<AppState, 'trips' | 'tripDetails' | 'i
  * keeps the inbox live, and writes each change back through `lib/db.ts`.
  */
 export function AppProvider({ children, initial }: { children: React.ReactNode; initial?: InitialAppData }) {
-  const [trips, setTrips] = useState<Trip[]>(initial?.trips ?? TRIPS);
-  const [tripDetails, setTripDetails] = useState<Record<string, TripDetail>>(initial?.tripDetails ?? TRIP_DETAILS);
-  const [insights, setInsights] = useState<Insight[]>(initial?.insights ?? INSIGHTS);
-  const [inbox, setInbox] = useState<InboxItem[]>(initial?.inbox ?? INBOX);
   const [search, setSearch] = useState('');
   const [categoryFilter, setCategoryFilter] = useState<string[]>([]);
   const [theme, setTheme] = useState<'light' | 'dark'>('dark');
@@ -90,11 +118,24 @@ export function AppProvider({ children, initial }: { children: React.ReactNode; 
   const [showModal, setShowModal] = useState(false);
   const [showIntegrations, setShowIntegrations] = useState(false);
   const [userId, setUserId] = useState<string | null>(null);
-  const [loadError, setLoadError] = useState<DataError | null>(null);
-  // Trips whose stored detail had something left out when it was read. Saving
-  // one would overwrite the original with the partial copy, so edits are refused.
-  const [lockedDetails, setLockedDetails] = useState<Set<string>>(new Set());
-  const [inboxToken, setInboxToken] = useState<string | null>(initial?.inboxToken ?? null);
+  const [startingAccount] = useState<Account>(() => ({
+    trips: initial?.trips ?? TRIPS,
+    tripDetails: initial?.tripDetails ?? TRIP_DETAILS,
+    insights: initial?.insights ?? INSIGHTS,
+    inbox: initial?.inbox ?? INBOX,
+    inboxToken: initial?.inboxToken ?? null,
+    lockedDetails: [],
+  }));
+  const data = useAccountData({ userId, port: dbPort, initial: startingAccount, seed: SEED });
+  const { account, loading, commit, reload } = data;
+  const [shownSaveError, setShownSaveError] = useState<DataError | null>(initial?.saveError ?? null);
+  const loadError = data.loadError ?? initial?.loadError ?? null;
+  const saveError = data.saveError ?? shownSaveError;
+  const dismissSaveError = () => {
+    setShownSaveError(null);
+    data.dismissSaveError();
+  };
+  const { trips, tripDetails, insights, inbox, inboxToken } = account;
 
   useEffect(() => { document.documentElement.setAttribute('data-theme', theme); }, [theme]);
   useEffect(() => {
@@ -105,63 +146,8 @@ export function AppProvider({ children, initial }: { children: React.ReactNode; 
   useEffect(() => {
     /* v8 ignore next -- Supabase env vars are absent in the test environment */
     if (!import.meta.env['VITE_SUPABASE_URL']) return;
-    let inboxSub: { unsubscribe: () => void } | null = null;
-    const sub = subscribeAuthChange(async (session) => {
-      inboxSub?.unsubscribe();
-      inboxSub = null;
-      if (!session) {
-        setUserId(null);
-        setInboxToken(null);
-        setTrips([]);
-        setTripDetails({});
-        setLockedDetails(new Set());
-        setLoadError(null);
-        setInsights([]);
-        setInbox([]);
-        return;
-      }
-      const uid = session.user.id;
-      setUserId(uid);
-      // Only seed an account known to be empty: if the check itself failed, the
-      // account may have data, and the loads below will say what went wrong.
-      const seeded = await hasSeededData(uid);
-      if (seeded.ok && !seeded.data) {
-        const seeding = await seedFromFixtures(uid, { trips: TRIPS, tripDetails: TRIP_DETAILS, insights: INSIGHTS, inbox: INBOX, travelers: TRAVELERS });
-        if (!seeding.ok) console.warn('[app] seeding failed:', seeding.error);
-      }
-      const [ts, ds, ins, inb, tok] = await Promise.all([
-        fetchTrips(uid), fetchTripDetails(uid), fetchInsights(uid), fetchInboxItems(uid),
-        fetchInboxToken(uid),
-      ]);
-      // A read that failed is kept as `loadError`, which a screen can show, instead
-      // of passing for an empty account. The screens that show it land with the
-      // rest of #118; until then it is logged.
-      const failures = [ts, ds, ins, inb, tok].flatMap((r) => (r.ok ? [] : [r.error]));
-      setLoadError(failures[0] ?? null);
-      if (failures.length > 0) console.warn('[app] could not load:', failures);
-      // Rows that did not match their schema are left out, not fatal.
-      const unreadable = [ts, ds, ins, inb].flatMap((r) => (r.ok ? r.data.unreadable : []));
-      if (unreadable.length > 0) console.warn('[app] unreadable rows:', unreadable);
-      setTrips(ts.ok ? ts.data.value : []);
-      setTripDetails(ds.ok ? ds.data.value : {});
-      setLockedDetails(unreadableDetailIds(ds.ok ? ds.data.unreadable : []));
-      setInsights(ins.ok ? ins.data.value : []);
-      setInbox(inb.ok ? inb.data.value : []);
-      setInboxToken(tok.ok ? tok.data : null);
-      inboxSub = subscribeInbox(uid, (change) => {
-        if (change.eventType === 'DELETE') {
-          setInbox((ii) => ii.filter((i) => i.id !== change.id));
-        } else if (change.eventType === 'INSERT') {
-          setInbox((ii) => [...ii.filter((i) => i.id !== change.item.id), change.item]);
-        } else {
-          setInbox((ii) => ii.map((i) => (i.id === change.item.id ? change.item : i)));
-        }
-      });
-    });
-    return () => {
-      inboxSub?.unsubscribe();
-      sub.unsubscribe();
-    };
+    const sub = subscribeAuthChange((session) => setUserId(session ? session.user.id : null));
+    return () => sub.unsubscribe();
   }, []);
 
   const searchedTrips = useMemo(() => {
@@ -175,86 +161,79 @@ export function AppProvider({ children, initial }: { children: React.ReactNode; 
     );
   }, [trips, search]);
 
+  /** A change to one trip: `edit` makes the new version from the current one. */
+  const tripOp = (tripId: string, edit: (trip: Trip) => Trip): Op => (a) => {
+    const current = a.trips.find((t) => t.id === tripId);
+    if (!current) return null;
+    const next = edit(current);
+    return {
+      run: (uid) => upsertTrip(uid, next),
+      apply: (acct) => ({ ...acct, trips: acct.trips.map((t) => (t.id === tripId ? next : t)) }),
+    };
+  };
+
+  /**
+   * A change to one trip's detail. A trip whose stored detail lost something
+   * when it was read is not edited: saving would overwrite the original with
+   * the partial copy.
+   */
+  const detailOp = (tripId: string, edit: (detail: TripDetail) => TripDetail): Op => (a) => {
+    if (a.lockedDetails.includes(tripId)) {
+      console.warn(`[app] not editing ${tripId}: part of its stored detail could not be read, and saving would overwrite it`);
+      return null;
+    }
+    const current = a.tripDetails[tripId];
+    if (!current) return null;
+    const next = edit(current);
+    return {
+      run: (uid) => upsertTripDetail(uid, tripId, next),
+      apply: (acct) => ({ ...acct, tripDetails: { ...acct.tripDetails, [tripId]: next } }),
+    };
+  };
+
+  // Each action hands its change to `commit`, which shows it only once the
+  // server has confirmed it (at once when nobody is signed in).
   const moveStage = (tripId: string, stage: TripStage) =>
-    setTrips((ts) => {
-      // Stamped here so stale-stage insights have a persisted age to work from;
-      // the fixture counters are never written back.
-      const stamped = new Date().toISOString();
-      const next = ts.map((t) =>
-        t.id === tripId ? { ...t, stage, stage_changed_at: stamped } : t,
-      );
-      const updated = next.find((t) => t.id === tripId);
-      if (userId && updated) void upsertTrip(userId, updated);
-      return next;
-    });
+    // Stamped here so stale-stage insights have a persisted age to work from;
+    // the fixture counters are never written back.
+    void commit(tripOp(tripId, (t) => ({ ...t, stage, stage_changed_at: new Date().toISOString() })));
 
   const updateTrip = (tripId: string, patch: Partial<Trip>) =>
-    setTrips((ts) => {
-      const next = ts.map((t) => (t.id === tripId ? { ...t, ...patch } : t));
-      const updated = next.find((t) => t.id === tripId);
-      if (userId && updated) void upsertTrip(userId, updated);
-      return next;
-    });
+    void commit(tripOp(tripId, (t) => ({ ...t, ...patch })));
 
-  const addTrip = (trip: Trip) => {
-    setTrips((ts) => {
-      const next = [...ts, trip];
-      if (userId) void upsertTrip(userId, trip);
-      return next;
-    });
-  };
-
-  /** True, and says so, when a trip's detail cannot be edited because part of it could not be read. */
-  const detailLocked = (tripId: string): boolean => {
-    if (!lockedDetails.has(tripId)) return false;
-    console.warn(`[app] not editing ${tripId}: part of its stored detail could not be read, and saving would overwrite it`);
-    return true;
-  };
+  const addTrip = (trip: Trip) =>
+    void commit(() => ({
+      run: (uid) => upsertTrip(uid, trip),
+      apply: (acct) => ({ ...acct, trips: [...acct.trips, trip] }),
+    }));
 
   const togglePacked = (tripId: string, idx: number) =>
-    setTripDetails((d) => {
-      if (detailLocked(tripId)) return d;
-      const next = {
-        ...d,
-        [tripId]: {
-          ...d[tripId],
-          packing: d[tripId].packing.map((p, i) => (i === idx ? { ...p, packed: !p.packed } : p)),
-        },
-      };
-      if (userId) void upsertTripDetail(userId, tripId, next[tripId]);
-      return next;
-    });
+    void commit(detailOp(tripId, (d) => ({
+      ...d,
+      packing: d.packing.map((p, i) => (i === idx ? { ...p, packed: !p.packed } : p)),
+    })));
 
   const toggleBookingStatus = (tripId: string, idx: number, status: string) =>
-    setTripDetails((d) => {
-      if (detailLocked(tripId)) return d;
-      const next = {
-        ...d,
-        [tripId]: {
-          ...d[tripId],
-          bookings: d[tripId].bookings.map((b, i) =>
-            i === idx ? { ...b, status: status as import('../lib/types').BookingStatus } : b,
-          ),
-        },
-      };
-      if (userId) void upsertTripDetail(userId, tripId, next[tripId]);
-      return next;
-    });
+    void commit(detailOp(tripId, (d) => ({
+      ...d,
+      bookings: d.bookings.map((b, i) =>
+        i === idx ? { ...b, status: status as import('../lib/types').BookingStatus } : b,
+      ),
+    })));
 
-  const dismissInsight = (id: string) => {
-    setInsights((ii) => ii.filter((i) => i.id !== id));
-    if (userId) void deleteInsight(userId, id);
-  };
+  const dismissInsight = (id: string) =>
+    void commit(() => ({
+      run: (uid) => deleteInsight(uid, id),
+      apply: (acct) => ({ ...acct, insights: acct.insights.filter((i) => i.id !== id) }),
+    }));
 
-  const dismissInboxItem = (id: string) => {
-    setInbox((ii) => ii.filter((i) => i.id !== id));
-    if (userId) void deleteInboxItem(userId, id);
-  };
-
-  const assignInboxItem = (id: string) => {
-    setInbox((ii) => ii.filter((i) => i.id !== id));
-    if (userId) void deleteInboxItem(userId, id);
-  };
+  const removeInboxItem = (id: string) =>
+    void commit(() => ({
+      run: (uid) => deleteInboxItem(uid, id),
+      apply: (acct) => ({ ...acct, inbox: acct.inbox.filter((i) => i.id !== id) }),
+    }));
+  const dismissInboxItem = removeInboxItem;
+  const assignInboxItem = removeInboxItem;
 
   const toggleCategoryFilter = (key: string) =>
     setCategoryFilter((f) => (f.includes(key) ? f.filter((x) => x !== key) : [...f, key]));
@@ -266,7 +245,7 @@ export function AppProvider({ children, initial }: { children: React.ReactNode; 
         theme, accent, density, showInsights, tweaksOpen, showModal, showIntegrations,
         userId,
         inboxToken,
-        loadError,
+        loadError, loading, saveError, reload, dismissSaveError,
         searchedTrips,
         moveStage, updateTrip, addTrip, togglePacked, toggleBookingStatus,
         dismissInsight, dismissInboxItem, assignInboxItem,

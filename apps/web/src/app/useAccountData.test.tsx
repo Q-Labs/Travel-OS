@@ -1,0 +1,242 @@
+import { act, renderHook, waitFor } from '@testing-library/react';
+import { describe, expect, it, vi } from 'vitest';
+import { INBOX, INSIGHTS, TRAVELERS, TRIPS, TRIP_DETAILS } from '../lib/data';
+import { createMemoryPort } from '../lib/memoryPort';
+import { ok, type Result } from '../lib/result';
+import type { InboxItem, Trip } from '../lib/types';
+import { useAccountData, type Account, type AccountPort } from './useAccountData';
+
+const seed = { trips: TRIPS, tripDetails: TRIP_DETAILS, insights: INSIGHTS, inbox: INBOX, travelers: TRAVELERS };
+const local: Account = { trips: [], tripDetails: {}, insights: [], inbox: [], inboxToken: null, lockedDetails: [] };
+/** How a test's changes are saved. Tests replace it to make a save wait or fail. */
+let upsert: (userId: string, trip: Trip) => Promise<Result<void>>;
+const rename = (id: string, destination: string) => (a: Account) => {
+  const t = a.trips.find((x) => x.id === id);
+  if (!t) return null;
+  const next: Trip = { ...t, destination };
+  return {
+    run: (uid: string) => upsert(uid, next),
+    apply: (acct: Account) => ({ ...acct, trips: acct.trips.map((x) => (x.id === id ? next : x)) }),
+  };
+};
+let port: AccountPort & ReturnType<typeof createMemoryPort>;
+const signedIn = (overrides: Partial<AccountPort> = {}, userId: string | null = 'u1') => {
+  port = createMemoryPort({ ...seed, inboxToken: 'tok' });
+  upsert = (uid, trip) => port.upsertTrip(uid, trip);
+  return renderHook(
+    (props: { userId: string | null }) =>
+      useAccountData({ userId: props.userId, port: { ...port, ...overrides } as AccountPort, initial: local, seed }),
+    { initialProps: { userId } },
+  );
+};
+const newItem: InboxItem = {
+  id: 'in-new', source: 'email', vendor: 'AA', subject: 'Flight', from: 'a@a.com',
+  received_ago: '1h', status: 'parsing', parsed: null,
+};
+
+describe('with nobody signed in', () => {
+  it('starts on what it is given and applies a change at once, with no port call', () => {
+    const { result } = signedIn({}, null);
+    const upsert = vi.spyOn(port, 'upsertTrip');
+    expect(result.current.account).toEqual(local);
+    act(() => {
+      void result.current.commit(() => ({ run: () => port.upsertTrip('x', TRIPS[0]), apply: (a) => ({ ...a, trips: [TRIPS[0]] }) }));
+    });
+    expect(result.current.account.trips).toEqual([TRIPS[0]]);
+    expect(upsert).not.toHaveBeenCalled();
+  });
+
+  it('ignores a change that has nothing to do, and reload is harmless', () => {
+    const { result } = signedIn({}, null);
+    act(() => { void result.current.commit(() => null); result.current.reload(); });
+    expect(result.current.account).toEqual(local);
+  });
+});
+
+describe('signing in', () => {
+  it('loads the account, with the inbox token and no error', async () => {
+    const { result } = signedIn();
+    await waitFor(() => expect(result.current.account.trips).toEqual(TRIPS));
+    expect(result.current.account.inboxToken).toBe('tok');
+    expect(result.current.account.tripDetails).toEqual(TRIP_DETAILS);
+    expect(result.current.loadError).toBeNull();
+    expect(result.current.loading).toBe(false);
+  });
+
+  it('is empty, not sample data, while it loads', () => {
+    const { result } = signedIn();
+    expect(result.current.account.trips).toEqual([]);
+    expect(result.current.loading).toBe(true);
+  });
+
+  it('shows why a read failed, and an empty account rather than a made-up one', async () => {
+    const { result } = signedIn({ fetchTrips: async () => ({ ok: false, error: { code: 'read_failed', message: 'offline' } }) });
+    await waitFor(() => expect(result.current.loadError).toEqual({ code: 'read_failed', message: 'offline' }));
+    expect(result.current.account.trips).toEqual([]);
+  });
+
+  it.each(['fetchTripDetails', 'fetchInsights', 'fetchInboxItems', 'fetchInboxToken'] as const)(
+    'fails the whole load when %s fails, rather than showing part of an account',
+    async (name) => {
+      const failure = { ok: false, error: { code: 'read_failed', message: `${name} down` } } as const;
+      const { result } = signedIn({ [name]: async () => failure });
+      await waitFor(() => expect(result.current.loadError).toEqual(failure.error));
+      expect(result.current.account.trips).toEqual([]);
+    },
+  );
+
+  it('tries again when asked, and the error goes when the read works', async () => {
+    let failing = true;
+    const real = createMemoryPort({ ...seed });
+    const { result } = signedIn({
+      fetchTrips: async (u) => (failing ? { ok: false, error: { code: 'read_failed', message: 'offline' } } : real.fetchTrips(u)),
+    });
+    await waitFor(() => expect(result.current.loadError).not.toBeNull());
+    failing = false;
+    act(() => result.current.reload());
+    await waitFor(() => expect(result.current.loadError).toBeNull());
+    expect(result.current.account.trips).toEqual(TRIPS);
+  });
+
+  it('warns about rows it could not read and locks the trip whose detail lost something', async () => {
+    const warn = vi.spyOn(console, 'warn').mockImplementation(() => {});
+    const { result } = signedIn({
+      fetchTripDetails: async () => ({ ok: true, data: { value: {}, unreadable: [{ table: 'trip_details', id: 'tr-a', path: 'bookings[1].cost', message: 'bad' }] } }),
+    });
+    await waitFor(() => expect(result.current.account.lockedDetails).toEqual(['tr-a']));
+    expect(warn).toHaveBeenCalledWith('[app] unreadable rows:', expect.any(Array));
+  });
+
+  it('seeds an account known to be empty, but not one it could not check', async () => {
+    const seeding = vi.spyOn(createMemoryPort(), 'seedFromFixtures');
+    const empty = createMemoryPort();
+    const spy = vi.spyOn(empty, 'seedFromFixtures');
+    renderHook(() => useAccountData({ userId: 'u1', port: empty as AccountPort, initial: local, seed }));
+    await waitFor(() => expect(spy).toHaveBeenCalledTimes(1));
+    expect(seeding).not.toHaveBeenCalled();
+
+    const unknown = createMemoryPort();
+    const spy2 = vi.spyOn(unknown, 'seedFromFixtures');
+    const { result } = renderHook(() =>
+      useAccountData({ userId: 'u1', port: { ...unknown, hasSeededData: async () => ({ ok: false, error: { code: 'read_failed', message: 'x' } }) } as AccountPort, initial: local, seed }),
+    );
+    await waitFor(() => expect(result.current.loading).toBe(false));
+    expect(spy2).not.toHaveBeenCalled();
+  });
+
+  it('warns when seeding fails, and loads what is there', async () => {
+    const warn = vi.spyOn(console, 'warn').mockImplementation(() => {});
+    const empty = createMemoryPort();
+    renderHook(() =>
+      useAccountData({ userId: 'u1', port: { ...empty, seedFromFixtures: async () => ({ ok: false, error: { code: 'write_failed', message: 'nope' } }) } as AccountPort, initial: local, seed }),
+    );
+    await waitFor(() => expect(warn).toHaveBeenCalledWith('[app] seeding failed:', { code: 'write_failed', message: 'nope' }));
+  });
+});
+
+describe('saving', () => {
+  it('shows a change only after the server confirms it', async () => {
+    let release!: (r: Result<void>) => void;
+    const { result } = signedIn();
+    upsert = () => new Promise((resolve) => { release = resolve; });
+    await waitFor(() => expect(result.current.account.trips).toEqual(TRIPS));
+    const first = TRIPS[0].id;
+    let saved!: Promise<Result<void>>;
+    act(() => { saved = result.current.commit(rename(first, 'Elsewhere')); });
+    expect(result.current.account.trips[0].destination).toBe(TRIPS[0].destination);
+    await waitFor(() => expect(result.current.saving).toBe(true));
+    await act(async () => { release(ok(undefined)); await saved; });
+    expect(result.current.account.trips[0].destination).toBe('Elsewhere');
+    await waitFor(() => expect(result.current.saving).toBe(false));
+  });
+
+  it('hands the caller ok: false with a code, and shows nothing as saved', async () => {
+    const { result } = signedIn();
+    upsert = async () => ({ ok: false, error: { code: 'write_failed', message: 'no connection' } });
+    await waitFor(() => expect(result.current.account.trips).toEqual(TRIPS));
+    let outcome!: Result<void>;
+    await act(async () => { outcome = await result.current.commit(rename(TRIPS[0].id, 'Elsewhere')); });
+    expect(outcome).toEqual({ ok: false, error: { code: 'write_failed', message: 'no connection' } });
+    expect(result.current.account.trips[0].destination).toBe(TRIPS[0].destination);
+    await waitFor(() => expect(result.current.saveError).toEqual({ code: 'write_failed', message: 'no connection' }));
+  });
+
+  it('clears the error when the same change is tried again and works', async () => {
+    let failing = true;
+    const { result } = signedIn();
+    upsert = async (u, t) => (failing ? { ok: false, error: { code: 'write_failed', message: 'no connection' } } : port.upsertTrip(u, t));
+    await waitFor(() => expect(result.current.account.trips).toEqual(TRIPS));
+    await act(async () => { await result.current.commit(rename(TRIPS[0].id, 'Elsewhere')); });
+    await waitFor(() => expect(result.current.saveError).not.toBeNull());
+    failing = false;
+    await act(async () => { await result.current.commit(rename(TRIPS[0].id, 'Elsewhere')); });
+    await waitFor(() => expect(result.current.saveError).toBeNull());
+    expect(result.current.account.trips[0].destination).toBe('Elsewhere');
+  });
+
+  it('lets the error be dismissed', async () => {
+    const { result } = signedIn();
+    upsert = async () => ({ ok: false, error: { code: 'write_failed', message: 'x' } });
+    await waitFor(() => expect(result.current.account.trips).toEqual(TRIPS));
+    await act(async () => { await result.current.commit(rename(TRIPS[0].id, 'E')); });
+    await waitFor(() => expect(result.current.saveError).not.toBeNull());
+    act(() => result.current.dismissSaveError());
+    await waitFor(() => expect(result.current.saveError).toBeNull());
+  });
+
+  it('runs changes one after another, each working from the account the last one left', async () => {
+    const { result } = signedIn();
+    await waitFor(() => expect(result.current.account.trips).toEqual(TRIPS));
+    const [a, b] = [TRIPS[0].id, TRIPS[1].id];
+    await act(async () => {
+      await Promise.all([result.current.commit(rename(a, 'One')), result.current.commit(rename(b, 'Two'))]);
+    });
+    expect(result.current.account.trips.slice(0, 2).map((t) => t.destination)).toEqual(['One', 'Two']);
+    const stored = await port.fetchTrips('u1');
+    expect(stored.ok && stored.data.value.slice(0, 2).map((t) => t.destination)).toEqual(['One', 'Two']);
+  });
+
+  it('does nothing, and says ok, when a change has nothing to do', async () => {
+    const { result } = signedIn();
+    await waitFor(() => expect(result.current.account.trips).toEqual(TRIPS));
+    let outcome!: Result<void>;
+    await act(async () => { outcome = await result.current.commit(() => null); });
+    expect(outcome).toEqual({ ok: true, data: undefined });
+  });
+});
+
+describe('the inbox stays live', () => {
+  it('adds, updates and removes items as the port reports them, and stops on unmount', async () => {
+    const { result, unmount } = signedIn();
+    await waitFor(() => expect(result.current.account.inbox).toEqual(INBOX));
+    await act(async () => { await port.insertInboxItem('u1', newItem); });
+    expect(result.current.account.inbox.map((i) => i.id)).toContain('in-new');
+    await act(async () => { await port.insertInboxItem('u1', { ...newItem, status: 'parsed' }); });
+    expect(result.current.account.inbox.find((i) => i.id === 'in-new')?.status).toBe('parsed');
+    await act(async () => { await port.deleteInboxItem('u1', 'in-new'); });
+    expect(result.current.account.inbox.map((i) => i.id)).not.toContain('in-new');
+    unmount();
+    await act(async () => { await port.insertInboxItem('u1', newItem); });
+  });
+});
+
+describe('signing out', () => {
+  it('lets a change made afterwards start from an empty account, not the last user\'s', async () => {
+    const { result, rerender } = signedIn();
+    await waitFor(() => expect(result.current.account.trips).toEqual(TRIPS));
+    rerender({ userId: null });
+    act(() => {
+      void result.current.commit(() => ({ run: () => Promise.resolve(ok(undefined)), apply: (a) => ({ ...a, trips: [TRIPS[0]] }) }));
+    });
+    expect(result.current.account.trips).toEqual([TRIPS[0]]);
+    expect(result.current.account.inbox).toEqual([]);
+  });
+
+  it('empties the account instead of showing the sample data again', async () => {
+    const { result, rerender } = signedIn();
+    await waitFor(() => expect(result.current.account.trips).toEqual(TRIPS));
+    rerender({ userId: null });
+    expect(result.current.account.trips).toEqual([]);
+    expect(result.current.account.lockedDetails).toEqual([]);
+  });
+});

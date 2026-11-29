@@ -20,6 +20,7 @@ A personal trip-management app — pipeline, inbox, calendar, budget, packing, a
 | UI | React 18 + TypeScript (strict) |
 | Build / dev server | Vite 8 |
 | Routing | React Router v6 |
+| Server data | [TanStack Query](https://tanstack.com/query): loads the account and runs saves in turn (`app/useAccountData.ts`) |
 | Backend | Supabase (Postgres + Auth: magic link, password, Google, Apple + Realtime) |
 | Validation | [zod](https://zod.dev): one schema per stored row and JSON document (`lib/schemas.ts`) |
 | AI | Anthropic Claude Haiku (email parsing via `@anthropic-ai/sdk`) |
@@ -303,7 +304,8 @@ graph TD
 ```
 apps/web/
   src/
-    app/         — AppContext (all global state), router, route loaders
+    app/         — AppContext (interface state), useAccountData (loads and saves the account's data),
+                   router, route loaders
     components/  — atomic design; a level may import from its own level or below, never above
                    (enforced by components/layers.test.ts).
                    Anything Cobalt (@q-labs/cobalt) already provides is imported, not rebuilt.
@@ -346,7 +348,7 @@ supabase/
 
 Every row read from Supabase is parsed with a zod schema from `lib/schemas.ts`, and every write is parsed before it is sent. A row or a stored document item that does not match is left out and named in the `unreadable` list the fetch returns; the rest of the trip still loads. A write that does not match is refused before any network call and comes back as `{ ok: false, error: { code: 'invalid', … } }`. Every data call returns a `Result` (`{ ok: true, data }` or `{ ok: false, error: { code, message } }`) and nothing throws: a read that fails is `read_failed`, not an empty list. The calls sit behind one `DataPort` with two adapters, Supabase and in-memory (`createMemoryPort`, for tests and demo mode). The serverless functions under `api/` import the same schemas.
 
-All state lives in `AppContext`. Every mutation flows through `AppContext` actions → `lib/db.ts` → Supabase. Components read state via the `useApp()` hook and never manage trip data locally.
+Interface state lives in `AppContext`; the account's data (trips, details, insights, inbox) is loaded and saved by `useAccountData`. Every mutation flows through an `AppContext` action → `commit` → `lib/db.ts` → Supabase, and **shows only once the server confirms it**: a failed save leaves the screen as it was and shows "Not saved" with the reason. A failed read shows "Could not load your trips" with Try again, not an empty list. Components read state via the `useApp()` hook and never manage trip data locally.
 
 ### Insights
 

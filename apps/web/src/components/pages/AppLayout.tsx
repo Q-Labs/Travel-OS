@@ -6,6 +6,7 @@ import type { Trip } from '../../lib/types';
 import { DashboardLayout } from '@q-labs/cobalt';
 import { AddTripModal } from '../organisms/AddTripModal';
 import { IntegrationsModal } from '../organisms/IntegrationsModal';
+import { ErrorState } from '../molecules/ErrorState';
 import { Sidebar } from '../organisms/Sidebar';
 import { Topbar } from '../organisms/Topbar';
 import { TweaksPanel } from '../organisms/TweaksPanel';
@@ -35,7 +36,7 @@ export function greeting(h = new Date().getHours()) {
  * dialog and the tweaks panel while they are open.
  */
 export function AppLayout() {
-  const { trips, inbox, showModal, showIntegrations, tweaksOpen } = useApp();
+  const { trips, inbox, showModal, showIntegrations, tweaksOpen, loadError, saveError, reload, dismissSaveError } = useApp();
   const { pathname } = useLocation();
   const segment = pathname.split('/')[2];
 
@@ -63,7 +64,22 @@ export function AppLayout() {
         sidebar={<Sidebar />}
         topbar={topbar ? <Topbar title={topbar.title} subtitle={topbar.subtitle} /> : null}
       >
-        <Outlet context={{ trips } satisfies OutletCtx} />
+        {saveError && (
+          <ErrorState
+            title="Not saved"
+            body={saveError.message}
+            action={{ label: 'Dismiss', onClick: dismissSaveError }}
+          />
+        )}
+        {loadError ? (
+          <ErrorState
+            title="Could not load your trips"
+            body={loadError.message}
+            action={{ label: 'Try again', onClick: reload }}
+          />
+        ) : (
+          <Outlet context={{ trips } satisfies OutletCtx} />
+        )}
       </DashboardLayout>
       {showModal && <AddTripModal />}
       {showIntegrations && <IntegrationsModal />}

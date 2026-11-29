@@ -5,7 +5,8 @@
 ```
 apps/web/
   src/
-    app/         — AppContext (all global state + useApp), router, routes (loaders), main
+    app/         — AppContext (interface state + useApp), useAccountData (loads and saves the account's
+                   data: shows a change only once the server confirms it), router, routes (loaders), main
     components/  — atomic design; a level may import from its own level or below, never above
                    (enforced by components/layers.test.ts).
                    Anything Cobalt (@q-labs/cobalt) already provides is imported, not rebuilt.
@@ -38,7 +39,7 @@ docs/
   decisions/         — one short record per architecture decision
 ```
 
-All state lives in `AppContext`; mutations flow `useApp()` action → `lib/db.ts` → Supabase.
+Interface state lives in `AppContext`; the account's data goes through `useAccountData`. Mutations flow `useApp()` action → `commit` → `lib/db.ts` → Supabase, and show only once the server confirms.
 Components read via `useApp()` and never hold trip data locally. Only organisms and pages
 call `useApp()`; atoms, molecules and templates take everything as props. New UI goes in the
 lowest level that fits. Root `vite.config.ts`
@@ -114,7 +115,7 @@ When addressing feedback on a pull request:
 
 - TypeScript strict mode — no `any`, no non-null assertions without a comment
 - Validate at the boundary with the zod schemas in `lib/schemas.ts`: parse rows on read (`lib/rows.ts`) and values before a write (`lib/db.ts`). Add a field to a schema, not a cast; a new field on a stored document is optional so old documents still parse. Types come from the schemas (`z.infer`), so change the schema and the type follows
-- React functional components only; all state via `useApp()` from `AppContext`
+- React functional components only; all state via `useApp()` from `AppContext`. A change to server data goes through `commit`, never straight into state: it must not show as saved before the server says so
 - UI is built on the **Cobalt design system** (`@q-labs/cobalt`): use its components before writing your own (`components/cobalt-usage.test.ts` guards this) and its tokens for colour, type, radius and shadow. `styles.css` holds only app-specific layout; its legacy names (`--accent`, `--ink`, `--surface`, …) alias Cobalt tokens, so never add a new palette
 - Code outside the MVP is behind a feature flag or removed. A flag is an exported `FLAG_*` constant in `lib/flags.ts`, read from `VITE_FLAG_<NAME>` and off unless it is exactly `true`; components import it and never read `VITE_FLAG_*` themselves. Keep each flag's comparison inline in its own constant (no helper, no object), or the bundler cannot drop the code behind an off flag. Name the owning issue in a comment, and delete the flag when its feature ships or is cut
 - Every component ships with its story: a `Name.stories.tsx` beside it, one story per variant and state it can really show (default, empty, loading, error, as the component has them), built by `npm run build-storybook` in CI. `components/stories.test.ts` fails and names a component that has none. In a story, set the app's data with `parameters.app`, the URL with `parameters.route`, answer an outside API with `mockFetch` from `src/storybook/fetch.ts`, and make a `lib/db` call answer with `mocked(fn).mockResolvedValue(...)`. Stories are exempt from coverage and from the JSDoc rule
