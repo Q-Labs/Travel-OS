@@ -111,6 +111,29 @@ Nothing to set up. All three are keyless:
 
 None require an account, API key, or billing details.
 
+### Deployment on Netlify (the pipeline, not yet switched on)
+
+The repository carries the Netlify pipeline from the Engineering Handbook (#60): `netlify.toml`, `.github/workflows/deploy-preview.yml` and `.github/workflows/release.yml`. **Netlify never builds this repo.** GitHub Actions builds it and uploads the result with the Netlify CLI, so tests gate every deploy.
+
+| When | What happens |
+|---|---|
+| A pull request is opened or pushed | `ci.yml` runs, and its Playwright job leaves a build made with `VITE_DEMO=true` as the `preview` artifact. `deploy-preview.yml` (always main's copy, never the PR's) uploads it to `https://pr-<number>--<site>.netlify.app` and keeps one comment on the PR with the link. A preview runs on sample data and needs no database. |
+| A merge to `main` and CI passes | `release.yml` tags the commit (`v<version>`, or `v<version>+<n>` when the version was not bumped), builds it with the real Supabase variables, and runs `netlify deploy --prod`. Production only ever runs a tagged commit. |
+| Something is wrong in production | Actions → **Release & Deploy** → **Run workflow**, with an earlier tag such as `v0.1.0+3`. It redeploys that tag. A rollback never touches the database. |
+
+Bump `package.json`'s version (`npm version <patch|minor|major> --no-git-tag-version`) in a pull request when a change is user-facing; nothing commits back to `main`.
+
+**One-time setup, by the owner.** Until it is done the previews skip with a notice, and the release tags the commit and then fails at "Check deploy secrets".
+
+1. Create the Netlify site, and stop Netlify building it (turn builds off in the Netlify project, or leave it unlinked from Git).
+2. Repository **secrets**: `NETLIFY_AUTH_TOKEN` and `NETLIFY_SITE_ID`. `COBALT_PACKAGES_TOKEN` is optional (the built-in token reads `@q-labs/cobalt`, #152).
+3. Repository **variables** (public values, they end up in the bundle): `VITE_SUPABASE_URL` and `VITE_SUPABASE_ANON_KEY`.
+4. Optional: add required reviewers to the `production` environment (Settings → Environments) to put a click in front of every production deploy.
+
+**A release must never be a demo build.** `release.yml` stops, with a message, if a `VITE_DEMO` variable is `true`, and after building it refuses a bundle that contains the demo user. Do not set `VITE_DEMO` on the repository or the `production` environment.
+
+Vercel still hosts the app until #124 moves it. `vercel.json` stays until then.
+
 ### 4. Vercel (deployment)
 
 1. Import the repository in the [Vercel dashboard](https://vercel.com/new).

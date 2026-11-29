@@ -135,7 +135,7 @@ A build made with `VITE_DEMO=true` (`lib/demo.ts`) runs the whole app on the bun
 | Nothing is written anywhere; a reload puts the sample data back | the memory port lives in the page |
 | A demo build makes no request to Supabase | `e2e/integration/demo.spec.ts` |
 | The end-to-end suite runs on the built demo app, with no dev-only bypass | `playwright.config.ts` |
-| A release build must not set `VITE_DEMO` | **Not enforced yet.** `release.yml` does not exist (#60); it must stop with a clear message when the variable is set |
+| A release build must not set `VITE_DEMO` | `release.yml` stops with a clear message when the variable is `true`, and again if the built bundle holds the demo user (#60) |
 
 ## The data port
 
@@ -231,6 +231,8 @@ flowchart LR
     commit["git commit<br/><i>husky: lint-staged</i>"] --> push["git push<br/><i>husky: typecheck, test with coverage</i>"] --> ci["ci.yml on every branch<br/>lint → typecheck → test with coverage → build → Storybook build<br/>then Playwright"]
     ci -->|"main only"| pages["Playwright report<br/>to GitHub Pages"]
     merge(["merge to main"]) -. "Git integration" .-> vercel["Vercel builds and deploys"]
+    ci -. "pull request: demo build as the preview artifact" .-> prev["deploy-preview.yml<br/>Netlify preview (not switched on)"]
+    ci -. "main, CI green" .-> rel["release.yml<br/>tag, then Netlify deploy (not switched on)"]
     sql["supabase/migrations/*.sql"] -. "by hand" .-> db[("Live database")]
 ```
 
@@ -274,7 +276,7 @@ Stack-level gaps only. Each has an issue.
 
 | Standard | Here | Issue |
 | --- | --- | --- |
-| Netlify, built on GitHub Actions; previews per pull request; release from a tag | Vercel's Git build; no preview or release workflow in the repository | #60, #123, #124 |
+| Netlify, built on GitHub Actions; previews per pull request; release from a tag | The workflows are in the repository (#60) but not switched on: no Netlify site or secrets yet, and Vercel's Git build is still the host. See "Deployment on Netlify" in the README | #123, #124 |
 | Server code in Supabase Edge Functions; scheduled jobs on Supabase Cron | Vercel Functions and Vercel Cron | #120, #121, #122 |
 | Migrations tested in CI and applied on release | Applied by hand | #115, #116 |
 | zod at every boundary | Rows, stored documents and writes are parsed (#117). The model's reply in `api/inbox/ingest.ts` is still checked by hand | #41 |
