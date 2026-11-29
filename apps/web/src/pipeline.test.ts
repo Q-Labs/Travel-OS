@@ -57,6 +57,15 @@ describe('a release build', () => {
     expect(release).toMatch(/grep -rq 'demo-user' dist/);
   });
 
+  it('can install the private Cobalt package with the built-in token when no other is set (#152)', () => {
+    // The workflow's own permissions are contents: write (the tag job pushes a tag),
+    // which leaves `packages` at none for every job. The deploy job runs `npm ci`
+    // with the built-in token as its fallback, so it must say it can read packages.
+    const deploy = release.split(/^ {2}deploy:$/m)[1];
+    expect(deploy).toMatch(/npm ci/);
+    expect(deploy).toMatch(/permissions:\s*\n\s+contents: read\s*\n\s+packages: read/);
+  });
+
   it('does not migrate the database yet: that step arrives with #116', () => {
     expect(release).not.toMatch(/db:migrate/);
   });

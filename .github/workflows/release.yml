@@ -176,6 +176,14 @@ jobs:
         (needs.tag.result == 'skipped' && github.event_name == 'workflow_dispatch')
       )
     runs-on: ubuntu-latest
+    # Narrower than the workflow's contents: write, which only the tag job needs
+    # (it pushes the tag and creates the release). This job reads the repository,
+    # and `npm ci` reads the private @q-labs/cobalt package with the built-in token
+    # when COBALT_PACKAGES_TOKEN is not set (#152). Workflow-level permissions leave
+    # `packages` at none, so it has to be asked for here.
+    permissions:
+      contents: read
+      packages: read
     # Serialize production deploys; never cancel one mid-upload.
     concurrency:
       group: production-deploy
