@@ -9,8 +9,7 @@ name: Release & Deploy
 #                       │           no bump        → v1.5.0+1, v1.5.0+2, ...
 #                       └─► deploy: once the tag is on GitHub, check it out,
 #                                   check it is the commit CI tested,
-#                                   build → netlify deploy --prod
-#                                   (migrations join here with #116)
+#                                   migrate → build → netlify deploy --prod
 #
 #   Actions tab → "Release & Deploy" → Run workflow (tag: v1.4.0+3)
 #                  ──► deploy only, from that tag. This is the rollback path.
@@ -278,6 +277,27 @@ jobs:
           # COBALT_PACKAGES_TOKEN wins when set; otherwise the built-in token reads
           # @q-labs/cobalt, as in ci.yml (#152).
           NODE_AUTH_TOKEN: ${{ secrets.COBALT_PACKAGES_TOKEN || secrets.GITHUB_TOKEN }}
+
+      # Before the build, so a failed migration stops the deploy and the current
+      # production keeps running. Migrations only add things, so the code already
+      # live keeps working against the migrated database.
+      #
+      # The database secret is given to this step only, so `npm ci` (and any
+      # dependency install script) and the build never see it. DIRECT_URL is the
+      # Supabase session pooler string: GitHub's runners are IPv4-only and cannot
+      # reach the direct connection. Never on a manual redeploy: rolling the code
+      # back must not touch the schema. --yes: the CLI asks before changing a
+      # database, and a workflow cannot answer. (#116)
+      - name: Migrate database
+        if: steps.fresh.outputs.stale != 'true' && github.event_name == 'workflow_run'
+        env:
+          DIRECT_URL: ${{ secrets.DIRECT_URL }}
+        run: |
+          if [ -z "$DIRECT_URL" ]; then
+            echo "::error::DIRECT_URL is not set, so migrations can't run. See README \"Deployment on Netlify\"."
+            exit 1
+          fi
+          npm run db:migrate -- --yes
 
       # A demo build runs on sample data and says "Demo data" on every screen
       # (#119, lib/demo.ts). Production must never ship one, so a variable that

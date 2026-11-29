@@ -60,6 +60,7 @@ npm run storybook              # Storybook on http://localhost:6006
 npm run build-storybook        # build Storybook into storybook-static/ (CI runs it)
 npm run dev                    # vite dev server (http://localhost:5173)
 npm run build                  # tsc -b + vite build
+npm run db:migrate             # apply supabase/migrations to DIRECT_URL (pinned Supabase CLI; asks first)
 npm run lint                   # eslint apps/web/src: zero warnings, JSDoc on every export
 ```
 

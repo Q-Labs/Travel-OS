@@ -6,6 +6,9 @@ playwright-report/
 storybook-static/
 e2e/test-results/
 
+# The Supabase CLI's local state
+supabase/.temp/
+
 # Local environment: never commit secrets
 .env
 .env.*

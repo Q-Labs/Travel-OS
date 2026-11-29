@@ -65,8 +65,54 @@ describe('a release build', () => {
     expect(deploy).toMatch(/npm ci/);
     expect(deploy).toMatch(/permissions:\s*\n\s+contents: read\s*\n\s+packages: read/);
   });
+});
 
-  it('does not migrate the database yet: that step arrives with #116', () => {
-    expect(release).not.toMatch(/db:migrate/);
+describe('migrations (#116)', () => {
+  const ci = read('.github/workflows/ci.yml');
+  const release = read('.github/workflows/release.yml');
+
+  it('have one command, db:migrate, that pushes with a pinned Supabase CLI to DIRECT_URL', () => {
+    const script = JSON.parse(read('package.json')).scripts['db:migrate'] as string;
+    expect(script).toMatch(/supabase@\d+\.\d+\.\d+ db push/);
+    expect(script).toContain('"$DIRECT_URL"');
+    // No consent flag on `db push`: a person running it against a real database is
+    // asked first, and the workflows pass --yes themselves. (`npx --yes` is npx's
+    // own flag, to install the pinned CLI without asking.)
+    expect(script).not.toMatch(/db push.*--yes/);
+  });
+
+  it('are applied in CI to a throwaway Postgres 17, behind stand-ins for what Supabase ships', () => {
+    expect(ci).toMatch(/image: postgres:17/);
+    for (const file of ['supabase-roles.sql', 'supabase-auth-stub.sql', 'supabase-realtime-stub.sql']) {
+      expect(existsSync(join(root, 'scripts', 'ci', file)), file).toBe(true);
+      expect(ci).toContain(`scripts/ci/${file}`);
+    }
+    expect(ci).toMatch(/npm run db:migrate -- --yes/);
+  });
+
+  it('are checked twice in CI: applying again changes nothing, and each file runs again on its own', () => {
+    expect(ci).toMatch(/up to date/);
+    expect(ci).toMatch(/for f in supabase\/migrations\/\*\.sql/);
+  });
+
+  it('are checked in CI for the history matching the files and for no function open to the API', () => {
+    expect(ci).toMatch(/schema_migrations/);
+    expect(ci).toMatch(/has_function_privilege\('anon'/);
+  });
+
+  it('are applied on release before the build, so a failed migration stops the deploy', () => {
+    const migrate = release.indexOf('name: Migrate database');
+    expect(migrate).toBeGreaterThan(-1);
+    expect(migrate).toBeLessThan(release.indexOf('name: Build'));
+    expect(release).toMatch(/npm run db:migrate -- --yes/);
+    // Never on a manual redeploy: rolling the code back must not touch the schema.
+    expect(release.slice(migrate, release.indexOf('run:', migrate))).toMatch(/github\.event_name == 'workflow_run'/);
+  });
+
+  it('give the database secret to the migrate step only', () => {
+    const uses = release.split('\n').filter((line) => line.includes('secrets.DIRECT_URL'));
+    expect(uses).toHaveLength(1);
+    const step = release.slice(release.indexOf('name: Migrate database'), release.indexOf('name: Refuse a demo build'));
+    expect(step).toContain('secrets.DIRECT_URL');
   });
 });

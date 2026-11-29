@@ -59,7 +59,7 @@ flowchart LR
 | Inbox ingest | A Vercel Function | The service role | `api/inbox/ingest.ts` |
 | Insights refresh | A Vercel Function, started by Vercel Cron | The service role | `api/insights/refresh.ts` |
 | Calendar feed | A Vercel Function | The service role | `api/calendar/feed.ts` |
-| Schema | SQL files, applied by hand | — | `supabase/migrations/` |
+| Schema | SQL files, tested in CI and applied by the release (`npm run db:migrate`) | — | `supabase/migrations/` |
 
 This is the handbook's **browser-direct** pattern: the browser reads and writes its own rows, and database policies decide what it may see. See [decision 0001](decisions/0001-blueprint-web-app-browser-direct.md).
 
@@ -233,7 +233,8 @@ flowchart LR
     merge(["merge to main"]) -. "Git integration" .-> vercel["Vercel builds and deploys"]
     ci -. "pull request: demo build as the preview artifact" .-> prev["deploy-preview.yml<br/>Netlify preview (not switched on)"]
     ci -. "main, CI green" .-> rel["release.yml<br/>tag, then Netlify deploy (not switched on)"]
-    sql["supabase/migrations/*.sql"] -. "by hand" .-> db[("Live database")]
+    sql["supabase/migrations/*.sql"] -. "CI: throwaway Postgres, twice" .-> ci
+    sql -. "release.yml, before the deploy (not switched on)" .-> db[("Live database")]
 ```
 
 | Gate | Runs | What it checks |
@@ -267,6 +268,8 @@ Coverage is measured over `app/`, `components/`, `lib/` and `api/`. Five files a
 | There is no custom domain, and deployment protection covers every address the project has | Vercel project record. An email provider or a calendar app could not reach the functions as it stands |
 | No Edge Functions exist in the Supabase project | Supabase project record |
 | The database reported itself as hibernated and did not answer schema queries | Supabase, 27 Nov 2026 |
+| On 28 Nov 2026 the project (`travel-os`, Postgres 17) was `ACTIVE_HEALTHY` and **empty**: no tables in `public`, no users in `auth`, no migration history (no `supabase_migrations` schema). None of the migration files has ever run on it. Its API logs begin on 28 Nov at wake-up and show no application traffic | Supabase connector: `list_tables`, `list_migrations`, a read-only catalogue query and `query_logs` (#115). The owner confirmed this is the live project |
+| One function exists in `public`: `rls_auto_enable()`, `SECURITY DEFINER`, which Supabase provisions to switch on row-level security for new tables. It was executable by `anon` and `authenticated` over `/rest/v1/rpc`, and the two helper functions in our own migrations would have been too once applied | Supabase security advisor (lints 0028, 0029) and `pg_proc`. Fixed by `20261128000000_revoke_function_execute.sql`, which has not been applied to the live project |
 
 In short: the app on `main` has not been in front of a user since April. That removes one constraint from the target: there is no live traffic, subscribed calendar or webhook to keep working during a move.
 
@@ -278,7 +281,7 @@ Stack-level gaps only. Each has an issue.
 | --- | --- | --- |
 | Netlify, built on GitHub Actions; previews per pull request; release from a tag | The workflows are in the repository (#60) but not switched on: no Netlify site or secrets yet, and Vercel's Git build is still the host. See "Deployment on Netlify" in the README | #123, #124 |
 | Server code in Supabase Edge Functions; scheduled jobs on Supabase Cron | Vercel Functions and Vercel Cron | #120, #121, #122 |
-| Migrations tested in CI and applied on release | Applied by hand | #115, #116 |
+| Migrations tested in CI and applied on release | Tested in CI (#116). The release applies them before a deploy, but the release is not switched on yet: it needs `DIRECT_URL` and the Netlify secrets | #115, #124 |
 | zod at every boundary | Rows, stored documents and writes are parsed (#117). The model's reply in `api/inbox/ingest.ts` is still checked by hand | #41 |
 | Model calls behind a provider adapter with a mock; model name from configuration | The SDK is called directly and the model name is in the handler | #121 |
 | Security headers and a Content-Security-Policy | None in the repository | #123 |
@@ -289,7 +292,8 @@ Stack-level gaps only. Each has an issue.
 
 | What | Why not | What would settle it |
 | --- | --- | --- |
-| Which migration files the live database has run, and whether its schema matches them | The project did not answer on 27 Nov 2026 | #115 |
+| That the live site's build is configured with this Supabase project | Vercel refused to list the project's environment variables (403) | The owner; `VITE_SUPABASE_URL` in the Vercel project settings |
+| That the live project's migration history matches the files | Not run: the first release run, with `DIRECT_URL` set, applies all the files with the pinned CLI, which records each file's own version. CI proves the same on a throwaway database. After that run, `supabase migration list` should show every file applied and nothing remote-only | #115, the first release |
 | Why Vercel stopped deploying | Read from one field of the deployment record | The Vercel project's Git settings |
 | Whether any email provider is pointed at an ingest address | Not recorded in the repository | The owner |
 | GitHub Actions secrets, variables and environments | Not readable from the session that wrote this page | Repository settings |

@@ -31,6 +31,88 @@ jobs:
       - run: npm run build
       - run: npm run build-storybook
 
+  # Applies the real migrations to a throwaway Postgres (the same major version
+  # as the hosted databases) so a broken migration fails the pull request, not
+  # the deploy (#116). release.yml only runs once this workflow has passed on main.
+  migrations:
+    name: Migrations
+    runs-on: ubuntu-latest
+    services:
+      postgres:
+        image: postgres:17
+        env:
+          POSTGRES_PASSWORD: postgres
+        ports: ['5432:5432']
+        options: >-
+          --health-cmd "pg_isready -U postgres"
+          --health-interval 5s
+          --health-timeout 5s
+          --health-retries 10
+    env:
+      DIRECT_URL: postgres://postgres:postgres@localhost:5432/postgres
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      # No `npm ci`: db:migrate runs the pinned Supabase CLI through npx and needs
+      # nothing from node_modules, so this job never needs the Cobalt token.
+      - uses: actions/setup-node@v4
+        with:
+          node-version-file: .nvmrc
+
+      # A Supabase project ships these. A plain Postgres has none of them, so the
+      # migrations would fail here while working on Supabase. The first two are the
+      # handbook kit's (kit/db); the third is ours: the Realtime publication that
+      # 20260824000000_initial_schema.sql adds `inbox_items` to. They are never run
+      # against a real project.
+      - name: Stand in for Supabase's roles, Auth and Realtime
+        run: |
+          psql "$DIRECT_URL" -v ON_ERROR_STOP=1 -f scripts/ci/supabase-roles.sql
+          psql "$DIRECT_URL" -v ON_ERROR_STOP=1 -f scripts/ci/supabase-auth-stub.sql
+          psql "$DIRECT_URL" -v ON_ERROR_STOP=1 -f scripts/ci/supabase-realtime-stub.sql
+
+      # --yes: the CLI asks before changing a database, and a workflow cannot answer.
+      - name: Apply the migrations to an empty database
+        run: npm run db:migrate -- --yes
+
+      # The history the CLI recorded must be the files, version for version. This
+      # is what "the live database matches the migration files" means (#115).
+      - name: The recorded history matches the files
+        run: |
+          expected="$(ls supabase/migrations/*.sql | sed -E 's#.*/([0-9]+)_.*#\1#' | sort)"
+          recorded="$(psql "$DIRECT_URL" -At -c 'select version from supabase_migrations.schema_migrations order by version')"
+          if [ "$expected" != "$recorded" ]; then
+            echo "::error::The recorded migration history does not match supabase/migrations/."
+            diff <(echo "$expected") <(echo "$recorded") || true
+            exit 1
+          fi
+
+      - name: Applying again changes nothing
+        run: |
+          out="$(npm run db:migrate -- --yes)"
+          echo "$out"
+          echo "$out" | grep -q "up to date"
+
+      # The files are written to be safe to run twice (`if not exists`, `drop ... if
+      # exists`), so a migration that cannot run again is a mistake worth failing for.
+      - name: Every migration file can be run again
+        run: |
+          for f in supabase/migrations/*.sql; do
+            echo "Re-running $f"
+            psql "$DIRECT_URL" -v ON_ERROR_STOP=1 -q -f "$f"
+          done
+
+      # Supabase serves every function in `public` at /rest/v1/rpc to the `anon` and
+      # `authenticated` roles unless EXECUTE is taken away (#115). None of ours is
+      # meant to be called from the browser.
+      - name: No function is open to the API
+        run: |
+          open="$(psql "$DIRECT_URL" -At -c "select p.proname from pg_proc p join pg_namespace n on n.oid = p.pronamespace where n.nspname = 'public' and (has_function_privilege('anon', p.oid, 'execute') or has_function_privilege('authenticated', p.oid, 'execute'))")"
+          if [ -n "$open" ]; then
+            echo "::error::These functions in public can be called by anon or authenticated: $open"
+            exit 1
+          fi
+
   playwright:
     # Playwright 1.56 does not support the Ubuntu 26.04 that ubuntu-latest now
     # resolves to ("Playwright does not support chromium on ubuntu26.04-x64").
