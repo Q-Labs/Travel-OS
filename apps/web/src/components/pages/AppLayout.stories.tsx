@@ -31,3 +31,16 @@ export const ArchivePageInFrame: Story = { parameters: { route: '/app/archive' }
 /** A trip's own page has no top bar. */
 export const TripPageInFrame: Story = { parameters: { route: '/app/trip/tr-lisbon' } };
 export const NoTrips: Story = { parameters: { route: '/app/pipeline', app: { trips: [], tripDetails: {}, insights: [], inbox: [] } } };
+
+export const LoadFailed: Story = {
+  parameters: {
+    route: '/app/pipeline',
+    app: { trips: [], loadError: { code: 'read_failed', message: 'There is no connection.' } },
+  },
+};
+export const SaveFailed: Story = {
+  parameters: {
+    route: '/app/pipeline',
+    app: { saveError: { code: 'write_failed', message: 'There is no connection.' } },
+  },
+};

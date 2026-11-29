@@ -70,7 +70,9 @@ export function createMemoryPort(seed: MemorySeed = {}): DataPort {
       if (blocked) return blocked;
       const checked = tripSchema.safeParse(trip);
       if (!checked.success) return fail('invalid', describeError(checked.error));
-      trips = [...trips.filter((t) => t.id !== trip.id), copy(trip)];
+      trips = trips.some((t) => t.id === trip.id)
+        ? trips.map((t) => (t.id === trip.id ? copy(trip) : t))
+        : [...trips, copy(trip)];
       return ok(undefined);
     },
 

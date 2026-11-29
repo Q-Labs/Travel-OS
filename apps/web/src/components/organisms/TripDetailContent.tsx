@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { Link } from 'react-router-dom';
 import { fmtMoneyIn } from '../../lib/currency';
 import { TODAY, TRAVELERS } from '../../lib/data';
@@ -85,10 +85,17 @@ export function TripDetailContent({
   const itineraryPlanned = detail.itinerary.filter((day) => day.activities.length > 0).length;
   const budgetPct = trip.budget_total ? Math.min(100, Math.round((trip.budget_spent / trip.budget_total) * 100)) : 0;
 
+  // The notes last sent. `trip.notes` is only what the server has confirmed, so
+  // comparing with it alone would skip going back to the old text while a save
+  // of the new text is still on its way, and the new text would win.
+  const lastSentNotes = useRef(trip.notes);
   const saveNotes = (value: string) => {
     setOverviewNotes(value);
     setFullNotes(value);
-    if (value !== trip.notes) updateTrip(trip.id, { notes: value });
+    if (value !== trip.notes || value !== lastSentNotes.current) {
+      lastSentNotes.current = value;
+      updateTrip(trip.id, { notes: value });
+    }
   };
 
   return (

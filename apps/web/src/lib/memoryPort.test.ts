@@ -56,6 +56,14 @@ describe('the in-memory port writes', () => {
     expect(value[0].destination).toBe('Elsewhere');
   });
 
+  it('keeps a trip where it was when it is saved again, as the database does', async () => {
+    const port = createMemoryPort({ trips: TRIPS });
+    await port.upsertTrip('u1', { ...TRIPS[0], destination: 'Elsewhere' });
+    const { value } = unwrap(await port.fetchTrips('u1'));
+    expect(value.map((t) => t.id)).toEqual(TRIPS.map((t) => t.id));
+    expect(value[0].destination).toBe('Elsewhere');
+  });
+
   it('refuses a trip that does not pass its schema, as the Supabase port does', async () => {
     const port = createMemoryPort();
     const result = await port.upsertTrip('u1', { ...TRIPS[0], destination: undefined } as never);
