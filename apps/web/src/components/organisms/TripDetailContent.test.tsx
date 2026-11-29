@@ -48,6 +48,26 @@ describe('TripDetailContent notes', () => {
     expect(updateTrip).toHaveBeenCalledWith(trip.id, { notes: 'Book the tram pass' });
   });
 
+  it('saves a revert made while the first save is still pending, so the last edit is the one kept', () => {
+    // The trip prop still holds the confirmed text, because a signed-in change
+    // shows only once the server answers. Going back to it must still be sent.
+    const notes = renderContent();
+    fireEvent.change(notes, { target: { value: 'Book the tram pass' } });
+    fireEvent.blur(notes);
+    fireEvent.change(notes, { target: { value: 'Original notes' } });
+    fireEvent.blur(notes);
+    expect(updateTrip).toHaveBeenCalledTimes(2);
+    expect(updateTrip).toHaveBeenLastCalledWith(trip.id, { notes: 'Original notes' });
+  });
+
+  it('sends the same text again while it is still not confirmed, so a failed save can be retried', () => {
+    const notes = renderContent();
+    fireEvent.change(notes, { target: { value: 'Book the tram pass' } });
+    fireEvent.blur(notes);
+    fireEvent.blur(notes);
+    expect(updateTrip).toHaveBeenCalledTimes(2);
+  });
+
   it('does not write notes that did not change', () => {
     const notes = renderContent();
     fireEvent.blur(notes);

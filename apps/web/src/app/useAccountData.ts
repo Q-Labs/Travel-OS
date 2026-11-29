@@ -100,7 +100,16 @@ export function useAccountData({ userId, port, initial, seed }: {
   // for the id when there is none, so they need no check of their own.
   const uid = userId ?? '';
   const [client] = useState(
-    () => new QueryClient({ defaultOptions: { queries: { retry: false, staleTime: Infinity, refetchOnWindowFocus: false } } }),
+    () => new QueryClient({
+      defaultOptions: {
+        // 'always': with no connection a load or a save runs and fails at once,
+        // as a result the screen can show (decision 0010, no offline queue).
+        // The default would pause it until the browser reports it is online,
+        // and this client is not mounted to hear that.
+        queries: { retry: false, staleTime: Infinity, refetchOnWindowFocus: false, networkMode: 'always' },
+        mutations: { networkMode: 'always' },
+      },
+    }),
   );
   // The account in hand, tagged with whose it is. Another user's account, or
   // none after signing out, reads as empty rather than as someone else's data.

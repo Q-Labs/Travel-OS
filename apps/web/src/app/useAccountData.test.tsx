@@ -1,3 +1,4 @@
+import { onlineManager } from '@tanstack/react-query';
 import { act, renderHook, waitFor } from '@testing-library/react';
 import { describe, expect, it, vi } from 'vitest';
 import { INBOX, INSIGHTS, TRAVELERS, TRIPS, TRIP_DETAILS } from '../lib/data';
@@ -217,6 +218,23 @@ describe('the inbox stays live', () => {
     expect(result.current.account.inbox.map((i) => i.id)).not.toContain('in-new');
     unmount();
     await act(async () => { await port.insertInboxItem('u1', newItem); });
+  });
+});
+
+describe('with no connection', () => {
+  it('reads and saves anyway, so a failure comes back as a result instead of waiting forever', async () => {
+    // decision 0010: no offline queue. TanStack's default would pause both until
+    // the browser says it is back online, which nothing here would ever resume.
+    onlineManager.setOnline(false);
+    try {
+      const { result } = signedIn();
+      await waitFor(() => expect(result.current.account.trips).toEqual(TRIPS));
+      let outcome!: Result<void>;
+      await act(async () => { outcome = await result.current.commit(rename(TRIPS[0].id, 'Elsewhere')); });
+      expect(outcome).toEqual({ ok: true, data: undefined });
+    } finally {
+      onlineManager.setOnline(true);
+    }
   });
 });
 
