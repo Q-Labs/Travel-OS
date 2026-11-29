@@ -175,6 +175,18 @@ describe('saving', () => {
     expect(result.current.account.trips[0].destination).toBe('Elsewhere');
   });
 
+  it('keeps a failure from an earlier save when a later one works', async () => {
+    const { result } = signedIn();
+    await waitFor(() => expect(result.current.account.trips).toEqual(TRIPS));
+    let calls = 0;
+    upsert = async (u, t) => (++calls === 1 ? { ok: false, error: { code: 'write_failed', message: 'first one lost' } } : port.upsertTrip(u, t));
+    await act(async () => {
+      await Promise.all([result.current.commit(rename(TRIPS[0].id, 'One')), result.current.commit(rename(TRIPS[1].id, 'Two'))]);
+    });
+    await waitFor(() => expect(result.current.saveError).toEqual({ code: 'write_failed', message: 'first one lost' }));
+    expect(result.current.account.trips.slice(0, 2).map((t) => t.destination)).toEqual([TRIPS[0].destination, 'Two']);
+  });
+
   it('lets the error be dismissed', async () => {
     const { result } = signedIn();
     upsert = async () => ({ ok: false, error: { code: 'write_failed', message: 'x' } });

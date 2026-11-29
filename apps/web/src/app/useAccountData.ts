@@ -178,16 +178,28 @@ export function useAccountData({ userId, port, initial, seed }: {
     client,
   );
 
+  // Why the last failed save failed. Kept here rather than read from the
+  // mutation, which only reports the most recent save: with two saves queued, a
+  // failure of the first would be lost when the second worked.
+  const [saveError, setSaveError] = useState<DataError | null>(null);
+  const inFlight = useRef(0);
+
   const commit = (op: Op): Promise<Result<void>> => {
     if (userId === null) {
       const change = op(current());
       if (change) update(change.apply);
       return Promise.resolve(ok(undefined));
     }
+    // A save started with none waiting begins a fresh try, so an old notice goes.
+    if (inFlight.current === 0) setSaveError(null);
+    inFlight.current += 1;
     return mutation.mutateAsync(op).then(
       () => ok(undefined),
-      (error: DataError) => fail(error.code, error.message),
-    );
+      (error: DataError) => {
+        setSaveError(error);
+        return fail(error.code, error.message);
+      },
+    ).finally(() => { inFlight.current -= 1; });
   };
 
   return {
@@ -195,9 +207,9 @@ export function useAccountData({ userId, port, initial, seed }: {
     loading: userId !== null && query.isPending,
     loadError: query.error ?? null,
     saving: mutation.isPending,
-    saveError: mutation.error ?? null,
+    saveError,
     commit,
     reload: () => { if (userId !== null) void query.refetch(); },
-    dismissSaveError: mutation.reset,
+    dismissSaveError: () => setSaveError(null),
   };
 }
