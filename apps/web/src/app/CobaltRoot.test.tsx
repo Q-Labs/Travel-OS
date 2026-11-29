@@ -1,6 +1,9 @@
 import { render, screen } from '@testing-library/react';
 import { describe, expect, it, vi } from 'vitest';
 
+const demo = { on: false };
+vi.mock('../lib/demo', () => ({ get DEMO() { return demo.on; } }));
+
 const state = { theme: 'dark' as 'dark' | 'light', accent: 'cobalt' as 'cobalt' | 'emerald' | 'violet' | 'rust' };
 vi.mock('./AppContext', () => ({ useApp: () => state }));
 
@@ -31,5 +34,15 @@ describe('CobaltRoot', () => {
     state.accent = 'cobalt';
     render(<CobaltRoot><p>app</p></CobaltRoot>);
     expect(provider().style.getPropertyValue('--accent-default')).toBe('');
+  });
+
+  it('shows the demo badge in a demo build, and not otherwise', () => {
+    demo.on = true;
+    const { unmount } = render(<CobaltRoot><p>app</p></CobaltRoot>);
+    expect(screen.getByText('Demo data')).toBeInTheDocument();
+    unmount();
+    demo.on = false;
+    render(<CobaltRoot><p>app</p></CobaltRoot>);
+    expect(screen.queryByText('Demo data')).not.toBeInTheDocument();
   });
 });

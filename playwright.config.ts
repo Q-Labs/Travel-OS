@@ -8,7 +8,7 @@ export default defineConfig({
   retries: process.env['CI'] ? 1 : 0,
   reporter: [['html', { outputFolder: 'playwright-report', open: 'never' }], ['list']],
   use: {
-    baseURL: 'http://localhost:5173',
+    baseURL: 'http://localhost:4173',
     trace: 'on-first-retry',
     screenshot: 'only-on-failure',
     viewport: { width: 1280, height: 800 },
@@ -20,13 +20,15 @@ export default defineConfig({
       use: { ...devices['Desktop Chrome'] },
     },
   ],
+  // The suite runs against the built app in demo mode: sample data in memory, no
+  // Supabase and no sign-in, so it needs no credentials (#119).
   webServer: {
-    command: 'npm run dev',
-    url: 'http://localhost:5173',
+    command: 'npm run build && npm run preview -- --port 4173 --strictPort',
+    url: 'http://localhost:4173',
     reuseExistingServer: !process.env['CI'],
-    timeout: 120_000,
+    timeout: 180_000,
     env: {
-      VITE_E2E_BYPASS_AUTH: 'true',
+      VITE_DEMO: 'true',
     },
   },
 });

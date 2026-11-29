@@ -71,9 +71,9 @@ red → green → refactor cycle be committed locally. CI also runs lint and bui
 ### End-to-end tests
 
 Playwright lives in `e2e/` (integration + visual snapshots). Install the browser once with
-`npx playwright install chromium`. The Playwright `webServer` injects `VITE_E2E_BYPASS_AUTH=true`
-so specs reach routes without Supabase creds; it is gated by `import.meta.env.DEV` and
-dead-code-eliminated from production builds. After an intentional UI change, regenerate
+`npx playwright install chromium`. The Playwright `webServer` builds the app with `VITE_DEMO=true`
+and serves it with `npm run preview`: demo mode runs on the sample data in memory, with no Supabase
+client and no sign-in, so specs reach every route without credentials. After an intentional UI change, regenerate
 baselines with `npx playwright test --update-snapshots e2e/visual/` and commit the PNGs.
 
 ## TDD — red → green → refactor

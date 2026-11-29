@@ -7,9 +7,9 @@ description: Run-and-drive recipe for runtime-verifying changes to Travel OS (a 
 
 Green unit tests are necessary, not sufficient. Before opening a PR, run the change in the app and look at it. These are the steps that worked.
 
-## Why the dev server, not the built bundle
+## Demo mode: no credentials, no sign-in
 
-The sign-in bypass (`VITE_E2E_BYPASS_AUTH=true`) is gated by `import.meta.env.DEV` and is removed from production builds. A `vite preview` of `dist/` shows only the login page, so every signed-in screen is reachable only through the dev server. The Playwright suite does the same: its `webServer` runs `npm run dev` with the bypass on port 5173.
+A build made with `VITE_DEMO=true` runs on the bundled sample data in memory, is always signed in as a demo user, creates no Supabase client and shows a "Demo data" label on every screen (`lib/demo.ts`). It works the same in `npm run dev` and in a built bundle served by `npm run preview`, so every signed-in screen is reachable without credentials. The Playwright suite builds and serves it that way. What demo mode cannot show you is the real Supabase path: sign-in, loading a real account, saving to a real database. Say so under Verification when your change touches one.
 
 ## Build check
 
@@ -34,7 +34,7 @@ Stop it with `pkill -f "http.server 6007"`. Drive a story with the same Playwrig
 ## Serve and drive
 
 ```bash
-VITE_E2E_BYPASS_AUTH=true npm run dev -- --port 5173 --strictPort > /tmp/dev.log 2>&1 &
+VITE_DEMO=true npm run dev -- --port 5173 --strictPort > /tmp/dev.log 2>&1 &
 until [ "$(curl -s -o /dev/null -w '%{http_code}' http://127.0.0.1:5173/)" = 200 ]; do sleep 1; done
 ```
 

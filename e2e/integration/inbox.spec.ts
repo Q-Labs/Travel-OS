@@ -4,6 +4,9 @@ test.describe('Inbox dashboard', () => {
   test.beforeEach(async ({ page }) => {
     await page.goto('/app/inbox');
     await expect(page.getByText('Inbox.')).toBeVisible();
+    // The items arrive a moment after the page, so wait for them before any
+    // test counts rows: `count()` does not wait.
+    await expect(page.locator('.inbox-row').first()).toBeVisible();
   });
 
   test('renders inbox items from fixture data', async ({ page }) => {
