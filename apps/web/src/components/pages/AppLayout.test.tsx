@@ -176,7 +176,7 @@ describe('route components', () => {
   });
 
   it('covers itinerary, budget, documents, and booking filters in trip detail', async () => {
-    window.localStorage.setItem('travelos:tab:tr-lisbon', 'itinerary');
+    window.localStorage.setItem('airtight:tab:tr-lisbon', 'itinerary');
     renderAt('/app/trip/tr-lisbon');
 
     expect(await screen.findByRole('tab', { name: /Itinerary/i })).toHaveAttribute('aria-selected', 'true');
@@ -226,7 +226,7 @@ describe('route components', () => {
   });
 
   it('covers quick actions, notes handlers, and booking status toggles', async () => {
-    window.localStorage.removeItem('travelos:tab:tr-lisbon');
+    window.localStorage.removeItem('airtight:tab:tr-lisbon');
     renderAt('/app/trip/tr-lisbon');
     await screen.findByText('Lisbon');
     fireEvent.click(screen.getByRole('tab', { name: /Overview/i }));
