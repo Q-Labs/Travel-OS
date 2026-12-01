@@ -36,10 +36,15 @@ const PACKING_LABELS: Record<PackingCategory, string> = {
   other: 'Other',
 };
 
+/** The localStorage key that remembers which tab a trip was last left on (prefixed with the infrastructure name, #176). */
+function tabKey(tripId: string): string {
+  return `airtight:tab:${tripId}`;
+}
+
 function getStoredTripTab(tripId: string): TripDetailTab {
   /* v8 ignore next -- browser-only localStorage guard */
   if (typeof window === 'undefined') return 'overview';
-  const saved = window.localStorage.getItem(`travelos:tab:${tripId}`) as TripDetailTab | null;
+  const saved = window.localStorage.getItem(tabKey(tripId)) as TripDetailTab | null;
   return saved && TAB_ORDER.some((item) => item.key === saved) ? saved : 'overview';
 }
 
@@ -71,7 +76,7 @@ export function TripDetailContent({
   useEffect(() => {
     /* v8 ignore next -- browser-only localStorage guard */
     if (!tripId || typeof window === 'undefined') return;
-    window.localStorage.setItem(`travelos:tab:${tripId}`, tab);
+    window.localStorage.setItem(tabKey(tripId), tab);
   }, [tab, tripId]);
 
   const travelers = trip.travelers
