@@ -124,7 +124,7 @@ The repository carries the Netlify pipeline from the Engineering Handbook (#60):
 | When | What happens |
 |---|---|
 | A pull request is opened or pushed | `ci.yml` runs, and its Playwright job leaves a build made with `VITE_DEMO=true` as the `preview` artifact. `deploy-preview.yml` (always main's copy, never the PR's) uploads it to `https://pr-<number>--<site>.netlify.app` and keeps one comment on the PR with the link. A preview runs on sample data and needs no database. |
-| A merge to `main` and CI passes | `release.yml` tags the commit (`v<version>`, or `v<version>+<n>` when the version was not bumped), **applies the pending database migrations**, builds with the real Supabase variables, and runs `netlify deploy --prod`. A failed migration stops the deploy, so the live site keeps running. Production only ever runs a tagged commit. |
+| A merge to `main` and CI passes | `release.yml` tags the commit (`v<version>`, or `v<version>+<n>` when the version was not bumped), **applies the pending database migrations**, deploys the Edge Functions, builds with the real Supabase variables, and runs `netlify deploy --prod`. A failed migration stops the deploy, so the live site keeps running. Production only ever runs a tagged commit. |
 | Something is wrong in production | Actions → **Release & Deploy** → **Run workflow**, with an earlier tag such as `v0.1.0+3`. It redeploys that tag. A rollback never touches the database: it skips the migrate step. |
 
 Bump `package.json`'s version (`npm version <patch|minor|major> --no-git-tag-version`) in a pull request when a change is user-facing; nothing commits back to `main`.
@@ -134,7 +134,8 @@ Bump `package.json`'s version (`npm version <patch|minor|major> --no-git-tag-ver
 1. Create the Netlify site, and stop Netlify building it (turn builds off in the Netlify project, or leave it unlinked from Git).
 2. Repository **secrets**: `NETLIFY_AUTH_TOKEN` and `NETLIFY_SITE_ID`, and `DIRECT_URL`, the Supabase session pooler connection string, which only the release's migrate step ever sees. `COBALT_PACKAGES_TOKEN` is optional (the built-in token reads `@q-labs/cobalt`, #152).
 3. Repository **variables** (public values, they end up in the bundle): `VITE_SUPABASE_URL` and `VITE_SUPABASE_ANON_KEY`.
-4. Optional: add required reviewers to the `production` environment (Settings → Environments) to put a click in front of every production deploy.
+4. For the Edge Functions: the repository **secret** `SUPABASE_ACCESS_TOKEN` (a Supabase personal access token; the release's "Deploy Edge Functions" step is the only one that sees it) and the repository **variable** `SUPABASE_PROJECT_REF`. If the Supabase project changes, update the address in `public/_redirects` too.
+5. Optional: add required reviewers to the `production` environment (Settings → Environments) to put a click in front of every production deploy.
 
 **A release must never be a demo build.** `release.yml` stops, with a message, if a `VITE_DEMO` variable is `true`, and after building it refuses a bundle that contains the demo user. Do not set `VITE_DEMO` on the repository or the `production` environment.
 
@@ -173,7 +174,9 @@ dated booking.
 
 The URL embeds your routing token and is the only credential, so treat it like a password —
 anyone holding the link can read your trips. Responses are marked `private` so shared
-proxies never cache them.
+proxies never cache them. The feed is the `calendar-feed` Edge Function; the site proxies
+`/api/calendar/<token>` to it (`public/_redirects`), so the link on your own domain keeps
+working. To run it locally: `supabase functions serve calendar-feed --no-verify-jwt`.
 
 ### Pointing an email provider at the inbox
 
@@ -287,7 +290,8 @@ Components import the flag from `lib/flags.ts` and never read the variable; `fla
 | `npm run db:migrate` | Apply pending `supabase/migrations/` to the database in `DIRECT_URL` (the Supabase CLI, pinned; it asks first) |
 | `npm run preview` | Serve the built `dist/` locally (`VITE_DEMO=true` at build time makes it run with no credentials) |
 | `npm run lint` | ESLint over `apps/web/src`: no warnings allowed, and a JSDoc comment on every export |
-| `npm run typecheck` | `tsc --noEmit` over the app, tests and `api/` |
+| `npm run typecheck` | `tsc --noEmit` over the app, tests, `api/` and `supabase/functions/` |
+| `npm run functions:check` | `deno check` of each Edge Function's `index.ts` (needs [Deno](https://deno.com) 2) |
 | `npm test` | Vitest, one run, no coverage (the fast loop) |
 | `npm run test:coverage` | Vitest with v8 coverage (100% required; the gate that the pre-push hook and CI run) |
 | `npm run test:watch` | Vitest in watch mode |
@@ -372,16 +376,16 @@ apps/web/
                    flags.ts (feature flags, off by default),
                    clients/ — openMeteo.ts (weather + geocoding), frankfurter.ts (FX),
                               wikipedia.ts (destination summaries)
-api/             — Vercel serverless functions (must sit at the repo root)
+api/             — Vercel serverless functions (must sit at the repo root); moving to supabase/functions (#121, #122)
   inbox/
     ingest.ts    — POST /api/inbox/ingest (Claude-powered email parsing)
   insights/
     refresh.ts   — GET/POST /api/insights/refresh (daily cron; regenerates insights)
-  calendar/
-    feed.ts      — GET /api/calendar/<token> (read-only iCal feed)
-    calendar/
-      feed.ts    — GET /api/calendar/<token> (read-only iCal feed)
 supabase/
+  config.toml    — Edge Function settings (JWT verification, import map)
+  functions/
+    calendar-feed/index.ts — Edge Function: read-only iCal feed (only wiring)
+    _shared/     — handlers and their ports, tested under Vitest; deno.json is the import map
   migrations/    — schema, RLS policies, Realtime publication
 .github/         — ci.yml, pull_request_template.md, ISSUE_TEMPLATE/ (Feature, Bug and Task forms)
 .claude/skills/verify/ — how to run the app and prove a change works at runtime

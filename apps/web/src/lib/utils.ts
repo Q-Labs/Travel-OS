@@ -1,4 +1,4 @@
-import type { TripCategory, TripStage, BookingCategory } from './types';
+import type { TripCategory, TripStage, BookingCategory } from './types.ts';
 
 /** The pipeline board's columns in order, with the label each shows. `archived` is not a column. */
 export const STAGES: { key: TripStage; label: string }[] = [

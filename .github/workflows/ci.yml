@@ -27,6 +27,12 @@ jobs:
           NODE_AUTH_TOKEN: ${{ secrets.COBALT_PACKAGES_TOKEN || secrets.GITHUB_TOKEN }}
       - run: npm run lint
       - run: npm run typecheck
+      - uses: denoland/setup-deno@v2
+        with:
+          deno-version: v2.x
+      # The Edge Functions' index.ts files run only on Deno, so Vitest cannot cover them; this
+      # resolves every import they reach (including the shared modules under apps/web/src/lib).
+      - run: npm run functions:check
       - run: npm run test:coverage
       - run: npm run build
       - run: npm run build-storybook

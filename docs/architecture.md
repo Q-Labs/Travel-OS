@@ -20,11 +20,11 @@ flowchart LR
         spa["Single-page app<br/>React + Vite, static files"]
         ingest["api/inbox/ingest"]
         refresh["api/insights/refresh"]
-        feed["api/calendar/feed"]
         cron["Vercel Cron<br/>daily 06:00 UTC"]
     end
 
     subgraph supa["Supabase"]
+        feed["Edge Function<br/>calendar-feed"]
         auth["Auth"]
         api["Data API<br/>row-level security"]
         rt["Realtime"]
@@ -58,7 +58,7 @@ flowchart LR
 | Sign-in | Supabase Auth: magic link, password, Google, Apple | — | `lib/db.ts` |
 | Inbox ingest | A Vercel Function | The service role | `api/inbox/ingest.ts` |
 | Insights refresh | A Vercel Function, started by Vercel Cron | The service role | `api/insights/refresh.ts` |
-| Calendar feed | A Vercel Function | The service role | `api/calendar/feed.ts` |
+| Calendar feed | A Supabase Edge Function, reached through the site's own domain (#120) | The service role | `supabase/functions/calendar-feed/index.ts`, logic in `supabase/functions/_shared/calendarFeed.ts` |
 | Schema | SQL files, tested in CI and applied by the release (`npm run db:migrate`) | — | `supabase/migrations/` |
 
 This is the handbook's **browser-direct** pattern: the browser reads and writes its own rows, and database policies decide what it may see. See [decision 0001](decisions/0001-blueprint-web-app-browser-direct.md).
@@ -84,7 +84,7 @@ flowchart TB
 | Anything Cobalt provides is imported, not rebuilt | `components/cobalt-usage.test.ts` |
 | Only organisms and pages call `useApp()` | Convention in `CLAUDE.md` |
 | Pure logic takes its clock and its `fetch` as arguments | Convention; every `lib/clients/*` and `api/*` handler does |
-| The server functions import pure modules from `apps/web/src/lib/` by relative path | Convention |
+| The server functions import pure modules from `apps/web/src/lib/` by relative path; a module an Edge Function reaches imports its neighbours with the `.ts` extension | `npm run functions:check` (Deno resolves every import) |
 | Every component has a story file beside it, one story per variant and state, and Storybook builds in CI (D26) | `components/stories.test.ts`, and the `build-storybook` step in CI (#128) |
 | Every export under `apps/web/src` has a JSDoc comment (what it does and why, no types), with no lint warnings allowed. The kit's `@param` and `@returns` rules are off: for a component with destructured props they only repeat the type | `eslint-plugin-jsdoc` in `eslint.config.js` (D27, #129) |
 | Code outside the MVP is behind a build-time flag from `lib/flags.ts` (`VITE_FLAG_<NAME>`, off unless `true`), and only that module reads `VITE_FLAG_*` | `lib/flags.test.ts` |
@@ -205,9 +205,25 @@ erDiagram
 | --- | --- | --- | --- | --- | --- |
 | `inbox/ingest` | An email provider's webhook (Postmark, SendGrid or Cloudflare shapes), or a direct post | A shared secret | The user's active trips; the inbox token | `inbox_items` | Claude Haiku, to parse the email |
 | `insights/refresh` | Vercel Cron daily, or by hand | A secret from the scheduler, or the shared secret | Trips and trip details for every user | `insights`: upsert generated rows, prune stale ones | Open-Meteo: geocode and forecast |
-| `calendar/feed` | A calendar app, on its own schedule | The user's token in the address | Trips and trip details for one user | Nothing | None |
+| `calendar-feed` (Edge Function) | A calendar app, on its own schedule, at `/api/calendar/<token>` on the site | The user's token in the address | Trips and trip details for one user | Nothing | None |
 
-All three are written as a factory that takes its Supabase client, clock and `fetch`, with the production wiring exported beside it. That is why they are fully tested without a network, and why they can move to another runtime without a rewrite.
+Each is written as a factory that takes its ports (the database, the clock, `fetch`), with the production wiring beside it. That is why they are fully tested without a network, and why the calendar feed moved from Vercel to Deno without a rewrite. The feed has moved (#120); the other two are still Vercel Functions under `api/` until #121 and #122.
+
+### Edge Functions: shared code and deployment
+
+The pattern settled by the calendar feed, the first function to move (#120). Decision [0002](decisions/0002-server-code-on-supabase-edge-functions.md) is the why.
+
+| Part | Where | Notes |
+| --- | --- | --- |
+| Function entry | `supabase/functions/<name>/index.ts` | Only `Deno.serve(handler)` and reading the environment. The one file type Vitest does not cover (`vite.config.ts` excludes `supabase/functions/*/index.ts`); `npm run functions:check` type-checks it on Deno in CI |
+| Handler and its ports | `supabase/functions/_shared/` | A factory taking a store (the database port), a clock and anything else outside. Tested under Vitest in Node at 100%, with a fake store; the Supabase adapter of the store is tested with a fake client |
+| Pure modules shared with the app | `apps/web/src/lib/` (`rows`, `ical`, `schemas`, `insights`, `types`, `utils`, `clients/openMeteo`) | Imported by relative path from `_shared/`, so there is one copy |
+| Imports in both runtimes | Relative imports in a module a function reaches carry the **`.ts` extension**; `tsconfig.app.json` sets `allowImportingTsExtensions`. Deno needs the extension and Vite and Vitest accept it. Bare imports (`zod`, `@supabase/supabase-js`) resolve through `supabase/functions/deno.json` on Deno and through `node_modules` in Node; the versions in the two must match `package.json` | A module outside that set may still import without an extension |
+| Settings | `supabase/config.toml` | `verify_jwt = false` for `calendar-feed`: a calendar app cannot send a Supabase token; the token in the address is the credential |
+| Deployment | `release.yml`, step "Deploy Edge Functions", after the migrations | `supabase functions deploy --use-api` for every function, using the repository secret `SUPABASE_ACCESS_TOKEN` and the variable `SUPABASE_PROJECT_REF`. This is handbook open decision O3 |
+| Address on the site | `public/_redirects`: `/api/calendar/:token` is proxied (status 200) to `https://<project>.supabase.co/functions/v1/calendar-feed?token=:token` | A subscribed calendar keeps its link. The function answers `Cache-Control: private, max-age=3600`; Netlify does not cache a private response at its edge. `supabase/functions/_shared/proxyRule.test.ts` pins the rule |
+
+**What was and was not run when this was written.** Run: the handler under Vitest and under Deno 2.9 (its output for a fixture is byte-for-byte the old Vercel handler's, and unknown and missing tokens give the same `404 {"error":"Not found"}`); `deno check` of `index.ts` with every import resolved. **Not run**, because the session had no Docker, no Supabase access token and no Netlify site: `supabase functions serve`, a deploy, and a request through the Netlify proxy on a preview. The first release (or `supabase functions serve` on the owner's machine) is what settles them; if the proxy cannot keep the response private, the reopen condition in decision 0002 applies.
 
 The model's reply is parsed as JSON and cast to a type. It is not validated against a schema. That is tracked in #41 on the parser hardening list (#39).
 
@@ -280,7 +296,7 @@ Stack-level gaps only. Each has an issue.
 | Standard | Here | Issue |
 | --- | --- | --- |
 | Netlify, built on GitHub Actions; previews per pull request; release from a tag | The workflows are in the repository (#60) but not switched on: no Netlify site or secrets yet, and Vercel's Git build is still the host. See "Deployment on Netlify" in the README | #123, #124 |
-| Server code in Supabase Edge Functions; scheduled jobs on Supabase Cron | Vercel Functions and Vercel Cron | #120, #121, #122 |
+| Server code in Supabase Edge Functions; scheduled jobs on Supabase Cron | The calendar feed is an Edge Function (#120). Inbox ingest and the insights refresh are still Vercel Functions, and the daily job is still Vercel Cron | #121, #122 |
 | Migrations tested in CI and applied on release | Tested in CI (#116). The release applies them before a deploy, but the release is not switched on yet: it needs `DIRECT_URL` and the Netlify secrets | #115, #124 |
 | zod at every boundary | Rows, stored documents and writes are parsed (#117). The model's reply in `api/inbox/ingest.ts` is still checked by hand | #41 |
 | Model calls behind a provider adapter with a mock; model name from configuration | The SDK is called directly and the model name is in the handler | #121 |

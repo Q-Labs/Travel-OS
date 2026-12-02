@@ -1,0 +1,8 @@
+# Only what the Edge Functions need. Everything else is the Supabase CLI's default.
+project_id = "travel-os"
+
+# The calendar feed is polled by calendar apps, which cannot send a Supabase JWT.
+# The unguessable token in the address is its credential (see the handler).
+[functions.calendar-feed]
+verify_jwt = false
+import_map = "./functions/deno.json"

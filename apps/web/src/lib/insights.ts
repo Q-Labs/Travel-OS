@@ -1,5 +1,5 @@
-import type { Insight, Trip, TripDetail } from './types';
-import { daysBetween, fmtDate } from './utils';
+import type { Insight, Trip, TripDetail } from './types.ts';
+import { daysBetween, fmtDate } from './utils.ts';
 
 /** A trip sitting in an early stage this long is worth nudging. */
 export const STALE_STAGE_DAYS = 120;
