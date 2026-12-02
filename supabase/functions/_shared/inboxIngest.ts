@@ -36,13 +36,14 @@ export interface InboxStore {
   /** The user's trips that are not archived: the only ones the model may suggest. Empty when they cannot be read. */
   activeTrips(userId: string): Promise<TripOffer[]>;
   /**
-   * Claims the item for reading: writes it as "parsing" and says `claimed: true`, or says
-   * `claimed: false` when the same email has been claimed already, because it is being
-   * read, or was. The claim is atomic, so two overlapping deliveries of one email cannot
-   * both win it, and a row that already holds a reading is never reset. A row whose
-   * earlier attempt ended without a reading (the model was down) can be claimed again.
+   * Claims the item for reading: writes it as "parsing" and says `claimed: true`. When the
+   * same email has been claimed already it says `claimed: false`, and whether that claim is
+   * `finished` (the row holds a reading) or still in progress. The claim is atomic, so two
+   * overlapping deliveries of one email cannot both win it, and a row that holds a reading is
+   * never reset. A row whose earlier attempt ended without a reading (the model was down), or
+   * that has sat "parsing" for ten minutes (a crash), can be claimed again.
    */
-  startItem(item: NewInboxItem): Promise<Result<{ claimed: boolean }>>;
+  startItem(item: NewInboxItem): Promise<Result<{ claimed: true } | { claimed: false; finished: boolean }>>;
   /** Writes what the model made of it, to that user's item only. */
   finishItem(userId: string, id: string, update: ItemUpdate): Promise<Result<null>>;
 }
@@ -53,6 +54,9 @@ const directBodySchema = z.object({
   source: bookingSourceSchema.optional(),
   raw: z.object({ subject: z.string(), from: z.string(), receivedAt: z.string(), text: z.string() }),
 });
+
+/** How long a provider is asked to wait before it delivers an email that is still being read. About the time after which an unfinished item can be taken over. */
+const RETRY_AFTER_SECONDS = 600;
 
 /** The note an item gets when the model could not be reached. The provider's own error is logged, not stored: the browser can read the note. */
 const MODEL_UNAVAILABLE_NOTE = 'The email could not be read automatically. Review it by hand.';
@@ -194,8 +198,17 @@ export function createIngestHandler({
     if (!started.ok) {
       return Response.json({ error: 'Failed to create inbox item' }, { status: 500 });
     }
-    // The same email is already being read, or was: the answer is the item it already is.
-    if (!started.data.claimed) return Response.json({ id }, { status: 200 });
+    if (!started.data.claimed) {
+      // Read already: the answer is the item it already is.
+      if (started.data.finished) return Response.json({ id }, { status: 200 });
+      // Being read by another delivery. A 200 would stop the provider's retries, and if that
+      // delivery then fails the email would never be read; so ask for it again later. By then
+      // it is finished (200), or it failed and the stale window lets this one take it over.
+      return Response.json(
+        { error: 'Still being processed', id },
+        { status: 503, headers: { 'retry-after': String(RETRY_AFTER_SECONDS) } },
+      );
+    }
 
     const trips = await store.activeTrips(userId);
     const update = await readEmail({ provider, email, trips, id, now });

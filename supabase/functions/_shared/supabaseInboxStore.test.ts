@@ -79,11 +79,20 @@ describe('supabaseInboxStore', () => {
     ]);
   });
 
-  it('does not claim a row that is being read, or already was', async () => {
-    const { client } = fakeClient({ data: [] }, { data: [] });
-    expect(await supabaseInboxStore(client, NOW).startItem(NEW_ITEM)).toEqual({ ok: true, data: { claimed: false } });
-    const { client: nothing } = fakeClient({ data: null }, { data: null });
-    expect(await supabaseInboxStore(nothing, NOW).startItem(NEW_ITEM)).toEqual({ ok: true, data: { claimed: false } });
+  it('does not claim a row that is being read, and says it is not finished', async () => {
+    const { client, calls } = fakeClient({ data: [] }, { data: [] }, { data: { parsed: null } });
+    expect(await supabaseInboxStore(client, NOW).startItem(NEW_ITEM)).toEqual({ ok: true, data: { claimed: false, finished: false } });
+    expect(calls.slice(-4)).toEqual([['from', 'inbox_items'], ['select', 'parsed'], ['eq', 'id', 'msg-1'], ['eq', 'user_id', 'u1']]);
+  });
+
+  it('does not claim a row that already holds a reading, and says it is finished', async () => {
+    const { client } = fakeClient({ data: [] }, { data: [] }, { data: { parsed: { type: 'flight' } } });
+    expect(await supabaseInboxStore(client, NOW).startItem(NEW_ITEM)).toEqual({ ok: true, data: { claimed: false, finished: true } });
+  });
+
+  it('treats a row it cannot find after losing the claim as not finished, so the delivery is tried again', async () => {
+    const { client } = fakeClient({ data: null }, { data: null }, { data: null });
+    expect(await supabaseInboxStore(client, NOW).startItem(NEW_ITEM)).toEqual({ ok: true, data: { claimed: false, finished: false } });
   });
 
   it('uses the real clock when none is given', async () => {

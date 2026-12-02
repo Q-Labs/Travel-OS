@@ -50,7 +50,7 @@ export function supabaseInboxStore(supabase: SupabaseClient, now: () => Date = (
         .upsert({ id: item.id, user_id: item.userId, ...fresh }, { onConflict: 'id,user_id', ignoreDuplicates: true })
         .select('id');
       if (inserted.error) return failed('creating the inbox item', inserted.error);
-      if (inserted.data && inserted.data.length > 0) return ok({ claimed: true });
+      if (inserted.data && inserted.data.length > 0) return ok({ claimed: true as const });
 
       // The row exists. Take it over only if nothing has read it and nobody is working on it:
       // its last attempt ended in review, or it has sat "parsing" for longer than a function can
@@ -67,7 +67,16 @@ export function supabaseInboxStore(supabase: SupabaseClient, now: () => Date = (
         .or(`status.eq.needs_review,created_at.lt.${cutoff}`)
         .select('id');
       if (taken.error) return failed('claiming the inbox item', taken.error);
-      return ok({ claimed: (taken.data?.length ?? 0) > 0 });
+      if (taken.data && taken.data.length > 0) return ok({ claimed: true as const });
+
+      // Someone else holds it. Say whether they are done, so the caller can answer "done" or "ask me again".
+      const { data: row } = await supabase
+        .from('inbox_items')
+        .select('parsed')
+        .eq('id', item.id)
+        .eq('user_id', item.userId)
+        .maybeSingle();
+      return ok({ claimed: false as const, finished: Boolean((row as { parsed: unknown } | null)?.parsed) });
     },
     async finishItem(userId, id, update) {
       const { error } = await supabase

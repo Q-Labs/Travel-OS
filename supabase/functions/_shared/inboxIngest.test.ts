@@ -37,7 +37,7 @@ const POSTMARK = {
 };
 
 /** A store that remembers what it was asked, keyed the way the table is: by user and id. */
-function makeStore(opts: { trips?: typeof TRIP[]; token?: string | null; startFails?: boolean; finishFails?: boolean; claimLost?: boolean } = {}) {
+function makeStore(opts: { trips?: typeof TRIP[]; token?: string | null; startFails?: boolean; finishFails?: boolean; claimLost?: 'finished' | 'in_progress' } = {}) {
   const items = new Map<string, { item: NewInboxItem; updates: ItemUpdate[] }>();
   const store: InboxStore = {
     userIdForToken: vi.fn(async () => ('token' in opts ? opts.token ?? null : 'user-9')),
@@ -45,13 +45,13 @@ function makeStore(opts: { trips?: typeof TRIP[]; token?: string | null; startFa
     startItem: vi.fn(async (item) => {
       if (opts.startFails) return fail('write_failed', 'insert failed');
       // Another delivery of the same email holds the claim: it is reading it, or has.
-      if (opts.claimLost) return ok({ claimed: false });
+      if (opts.claimLost) return ok({ claimed: false as const, finished: opts.claimLost === 'finished' });
       const key = `${item.userId}/${item.id}`;
       const existing = items.get(key);
       // As the table does: a row that already holds a reading is not handed out again.
-      if (existing?.updates.some((u) => 'parsed' in u)) return ok({ claimed: false });
+      if (existing?.updates.some((u) => 'parsed' in u)) return ok({ claimed: false as const, finished: true });
       items.set(key, { item, updates: [] });
-      return ok({ claimed: true });
+      return ok({ claimed: true as const });
     }),
     finishItem: vi.fn(async (userId, id, update) => {
       if (opts.finishFails) return fail('write_failed', 'update failed');
@@ -281,11 +281,22 @@ describe('one inbox item per email', () => {
     expect([...items.values()][0]?.updates).toHaveLength(1);
   });
 
-  it('answers a delivery that lost the claim to an overlapping one with the item id, and neither asks the model nor writes', async () => {
-    const { handler, store, provider } = setup({ claimLost: true });
+  it('answers a delivery that lost the claim to a finished one with the item id, and neither asks the model nor writes', async () => {
+    const { handler, store, provider } = setup({ claimLost: 'finished' });
     const res = await handler(post(VALID_BODY));
     expect(res.status).toBe(200);
     expect(await res.json()).toEqual({ id: expect.stringMatching(/^msg-[0-9a-f]{32}$/) });
+    expect(provider.requests).toHaveLength(0);
+    expect(store.finishItem).not.toHaveBeenCalled();
+  });
+
+  it('asks the provider to deliver again, later, when the claim is held by one still being read', async () => {
+    // A 200 would stop the provider's retries, and if the first delivery then fails the item is never read.
+    const { handler, store, provider } = setup({ claimLost: 'in_progress' });
+    const res = await handler(post(VALID_BODY));
+    expect(res.status).toBe(503);
+    expect(res.headers.get('retry-after')).toBe('600');
+    expect(await res.json()).toEqual({ error: 'Still being processed', id: expect.any(String) });
     expect(provider.requests).toHaveLength(0);
     expect(store.finishItem).not.toHaveBeenCalled();
   });
