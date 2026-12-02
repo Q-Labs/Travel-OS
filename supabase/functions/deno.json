@@ -1,5 +1,6 @@
 {
   "imports": {
+    "@anthropic-ai/sdk": "npm:@anthropic-ai/sdk@0.91.1",
     "@supabase/supabase-js": "npm:@supabase/supabase-js@2.104.1",
     "zod": "npm:zod@4.6.7"
   }

@@ -151,7 +151,7 @@ Vercel still hosts the app until #124 moves it. `vercel.json` stays until then.
 To send a test email to the ingest endpoint after deploying:
 
 ```bash
-curl -X POST https://<your-vercel-domain>/api/inbox/ingest \
+curl -X POST https://<project-ref>.supabase.co/functions/v1/inbox-ingest \
   -H "Content-Type: application/json" \
   -H "x-ingest-secret: <INGEST_SECRET>" \
   -d '{
@@ -181,7 +181,7 @@ working. To run it locally: `supabase functions serve calendar-feed --no-verify-
 ### Pointing an email provider at the inbox
 
 The ingest endpoint also accepts inbound-email webhooks at
-`POST /api/inbox/ingest?provider=<postmark|sendgrid|cloudflare>`. A webhook has no way to
+`POST https://<project-ref>.supabase.co/functions/v1/inbox-ingest?provider=<postmark|sendgrid|cloudflare>`. A webhook has no way to
 know a Supabase user id, so the user is resolved from the recipient address instead:
 each user gets a routing token (`user_inbox_tokens`, handed out by trigger on signup),
 and mail addressed to `anything+<token>@yourdomain` is attributed to that user.
@@ -191,13 +191,13 @@ Either provider works, and both have a free path:
 - **Cloudflare Email Routing** — free, requires a domain on Cloudflare. Write an Email
   Worker that POSTs `{ from, to, subject, text }` to the endpoint.
 - **Postmark inbound** — free inbound tier. Point the server's inbound webhook at
-  `…/api/inbox/ingest?provider=postmark`.
+  `…/functions/v1/inbox-ingest?provider=postmark&secret=<INGEST_SECRET>`.
 
 Swapping between them is configuration only; the payload adapters live in
 `lib/inboundEmail.ts`.
 
 ```bash
-curl -X POST "https://<your-vercel-domain>/api/inbox/ingest?provider=postmark" \
+curl -X POST "https://<project-ref>.supabase.co/functions/v1/inbox-ingest?provider=postmark" \
   -H "Content-Type: application/json" \
   -H "x-ingest-secret: <INGEST_SECRET>" \
   -d '{
@@ -269,14 +269,24 @@ Code outside the MVP sits behind a flag or is removed. Each flag is a `VITE_FLAG
 
 Components import the flag from `lib/flags.ts` and never read the variable; `flags.test.ts` fails if anything else mentions `VITE_FLAG_`. A flag names its owning issue in a comment and is deleted when its feature ships or is cut. The module explains why each flag is its own constant with the comparison written inline.
 
-### Server-side (email ingestion API)
+### Server-side
+
+**The inbox ingest Edge Function** (`inbox-ingest`, #121) reads these, set with `supabase secrets set NAME=value` (or the dashboard, **Edge Functions → Secrets**). `SUPABASE_URL` and `SUPABASE_SERVICE_ROLE_KEY` are provided to every Edge Function by the platform. `supabase/functions/_shared/ingestConfig.ts` is the only file that reads them, and the function refuses to start, naming the variable, when a required one is missing.
+
+| Variable | Description |
+|---|---|
+| `INGEST_SECRET` | Required. What a webhook must present: the `x-ingest-secret` header, a `?secret=` query parameter, or either half of HTTP basic auth. JWT verification is off for this function, so this is its only gate |
+| `ANTHROPIC_API_KEY` | Required unless the provider is `mock`. Anthropic API key used to parse emails |
+| `INGEST_MODEL` | Optional. The model's name; the default is in `ingestConfig.ts`, the only place a model is named |
+| `INGEST_MODEL_PROVIDER` | Optional. `anthropic` (default) or `mock`, which answers a reading that goes to review and needs no key: for running the function locally |
+
+**The insights refresh** is still a Vercel Function until #122, and reads these from Vercel's environment:
 
 | Variable | Description |
 |---|---|
 | `SUPABASE_URL` | Your Supabase project URL (server-side, without `VITE_` prefix) |
 | `SUPABASE_SERVICE_ROLE_KEY` | Supabase service-role key — bypasses RLS; keep secret |
-| `ANTHROPIC_API_KEY` | Anthropic API key used by Claude Haiku to parse emails |
-| `INGEST_SECRET` | Arbitrary secret sent in `x-ingest-secret` header to authenticate ingest requests |
+| `INGEST_SECRET` | The same shared secret, sent in the `x-ingest-secret` header for a manual refresh |
 | `CRON_SECRET` | Secret Vercel Cron sends as `Authorization: Bearer …` when invoking the insights refresh |
 
 `SUPABASE_SERVICE_ROLE_KEY` and `ANTHROPIC_API_KEY` are available in your Supabase project (**Settings → API**) and [Anthropic Console](https://console.anthropic.com) respectively.
@@ -335,10 +345,10 @@ graph TD
     Browser["User Browser"] -->|"React SPA (Vite)"| Vercel["Vercel\nStatic + Functions"]
     Vercel -->|"auth / CRUD"| Supabase["Supabase\nPostgres · Auth · Realtime"]
     Supabase -->|"Realtime inbox_items changes"| Vercel
-    Email["Email client\n(forward / webhook)"] -->|"POST /api/inbox/ingest\nx-ingest-secret header"| Vercel
-    Vercel -->|"parse email body"| Claude["Anthropic\nClaude Haiku"]
-    Claude -->|"structured booking JSON"| Vercel
-    Vercel -->|"insert / update inbox_items"| Supabase
+    Email["Email client\n(forward / webhook)"] -->|"POST /functions/v1/inbox-ingest\nshared secret"| Ingest["Supabase Edge Function\ninbox-ingest"]
+    Ingest -->|"parse email body"| Claude["Anthropic\nClaude Haiku"]
+    Claude -->|"structured booking JSON"| Ingest
+    Ingest -->|"insert / update inbox_items"| Supabase
     Cron["Vercel Cron\ndaily 06:00 UTC"] -->|"GET /api/insights/refresh"| Vercel
     Vercel -->|"geocode + forecast"| OpenMeteo["Open-Meteo\n(no API key)"]
     OpenMeteo -->|"daily forecast"| Vercel
@@ -376,15 +386,14 @@ apps/web/
                    flags.ts (feature flags, off by default),
                    clients/ — openMeteo.ts (weather + geocoding), frankfurter.ts (FX),
                               wikipedia.ts (destination summaries)
-api/             — Vercel serverless functions (must sit at the repo root); moving to supabase/functions (#121, #122)
-  inbox/
-    ingest.ts    — POST /api/inbox/ingest (Claude-powered email parsing)
+api/             — Vercel serverless function still to move (#122; must sit at the repo root)
   insights/
     refresh.ts   — GET/POST /api/insights/refresh (daily cron; regenerates insights)
 supabase/
   config.toml    — Edge Function settings (JWT verification, import map)
   functions/
     calendar-feed/index.ts — Edge Function: read-only iCal feed (only wiring)
+    inbox-ingest/index.ts  — Edge Function: inbound email → parsed inbox item (only wiring)
     _shared/     — handlers and their ports, tested under Vitest; deno.json is the import map
   migrations/    — schema, RLS policies, Realtime publication
 .github/         — ci.yml, pull_request_template.md, ISSUE_TEMPLATE/ (Feature, Bug and Task forms)
@@ -428,10 +437,10 @@ already typed.
 `price_drop` insights remain fixtures — every flight-price API (Duffel, Amadeus)
 requires a registered key, which this integration deliberately avoids.
 
-The `api/inbox/ingest.ts` endpoint runs server-side on Vercel Functions. It accepts either a
-direct JSON body (carrying an explicit `userId`) or an inbound-email webhook via
+The `inbox-ingest` Edge Function (`supabase/functions/inbox-ingest/index.ts`, logic in `_shared/inboxIngest.ts`) runs server-side on Supabase. It checks the shared secret first, then accepts either a
+direct JSON body (carrying an explicit `userId`, checked with zod) or an inbound-email webhook via
 `?provider=…`, in which case `lib/inboundEmail.ts` normalises the provider's payload and the
-user is resolved from the recipient's plus-tag token. It then accepts a forwarded email, creates a placeholder inbox item, calls Claude Haiku to extract booking details, and updates the item with parsed data or marks it `needs_review` if confidence is below 0.5. The inbox subscribes to Supabase Realtime so the UI updates automatically when items are inserted or updated.
+user is resolved from the recipient's plus-tag token. It writes a placeholder inbox item, asks the model for the booking details, checks the reply (`parseModelReply`) and updates the item with the reading, or marks it `needs_review` when confidence is below 0.5, the reply does not match the expected shape, or the model could not be reached. The item's id is a hash of the email, so **the same email delivered twice is one inbox item**: the second delivery re-reads and updates it. The model sits behind a provider adapter (`anthropicProvider.ts`, with `mockModelProvider.ts` for tests and for running with no key); a provider's raw error is logged, never stored on the item, which the browser can read. The inbox subscribes to Supabase Realtime so the UI updates automatically when items are inserted or updated.
 
 ## Development workflow
 

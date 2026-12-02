@@ -18,13 +18,13 @@ flowchart LR
 
     subgraph host["Vercel"]
         spa["Single-page app<br/>React + Vite, static files"]
-        ingest["api/inbox/ingest"]
         refresh["api/insights/refresh"]
         cron["Vercel Cron<br/>daily 06:00 UTC"]
     end
 
     subgraph supa["Supabase"]
         feed["Edge Function<br/>calendar-feed"]
+        ingest["Edge Function<br/>inbox-ingest"]
         auth["Auth"]
         api["Data API<br/>row-level security"]
         rt["Realtime"]
@@ -56,7 +56,7 @@ flowchart LR
 | --- | --- | --- | --- |
 | The app | The browser, served as static files | The signed-in user, through row-level security | `apps/web/src/` |
 | Sign-in | Supabase Auth: magic link, password, Google, Apple | — | `lib/db.ts` |
-| Inbox ingest | A Vercel Function | The service role | `api/inbox/ingest.ts` |
+| Inbox ingest | A Supabase Edge Function (#121) | The service role | `supabase/functions/inbox-ingest/index.ts`, logic in `supabase/functions/_shared/inboxIngest.ts` |
 | Insights refresh | A Vercel Function, started by Vercel Cron | The service role | `api/insights/refresh.ts` |
 | Calendar feed | A Supabase Edge Function, reached through the site's own domain (#120) | The service role | `supabase/functions/calendar-feed/index.ts`, logic in `supabase/functions/_shared/calendarFeed.ts` |
 | Schema | SQL files, tested in CI and applied by the release (`npm run db:migrate`) | — | `supabase/migrations/` |
@@ -203,11 +203,11 @@ erDiagram
 
 | Function | Started by | Caller proves itself with | Reads | Writes | Outside call |
 | --- | --- | --- | --- | --- | --- |
-| `inbox/ingest` | An email provider's webhook (Postmark, SendGrid or Cloudflare shapes), or a direct post | A shared secret | The user's active trips; the inbox token | `inbox_items` | Claude Haiku, to parse the email |
+| `inbox-ingest` (Edge Function) | An email provider's webhook (Postmark, SendGrid or Cloudflare shapes), or a direct post | A shared secret, checked before the body is read (JWT verification is off) | The user's active trips; the inbox token | `inbox_items`: one row per email, keyed by a hash of it | The model, through a provider adapter, to parse the email |
 | `insights/refresh` | Vercel Cron daily, or by hand | A secret from the scheduler, or the shared secret | Trips and trip details for every user | `insights`: upsert generated rows, prune stale ones | Open-Meteo: geocode and forecast |
 | `calendar-feed` (Edge Function) | A calendar app, on its own schedule, at `/api/calendar/<token>` on the site | The user's token in the address | Trips and trip details for one user | Nothing | None |
 
-Each is written as a factory that takes its ports (the database, the clock, `fetch`), with the production wiring beside it. That is why they are fully tested without a network, and why the calendar feed moved from Vercel to Deno without a rewrite. The feed has moved (#120); the other two are still Vercel Functions under `api/` until #121 and #122.
+Each is written as a factory that takes its ports (the database, the clock, `fetch`), with the production wiring beside it. That is why they are fully tested without a network, and why the calendar feed moved from Vercel to Deno without a rewrite. The feed (#120) and the ingest (#121) have moved; the insights refresh is still a Vercel Function under `api/` until #122.
 
 ### Edge Functions: shared code and deployment
 
@@ -217,9 +217,9 @@ The pattern settled by the calendar feed, the first function to move (#120). Dec
 | --- | --- | --- |
 | Function entry | `supabase/functions/<name>/index.ts` | Only `Deno.serve(handler)` and reading the environment. The one file type Vitest does not cover (`vite.config.ts` excludes `supabase/functions/*/index.ts`); `npm run functions:check` type-checks it on Deno in CI |
 | Handler and its ports | `supabase/functions/_shared/` | A factory taking a store (the database port), a clock and anything else outside. Tested under Vitest in Node at 100%, with a fake store; the Supabase adapter of the store is tested with a fake client |
-| Pure modules shared with the app | `apps/web/src/lib/` (`rows`, `ical`, `schemas`, `insights`, `types`, `utils`, `clients/openMeteo`) | Imported by relative path from `_shared/`, so there is one copy |
+| Pure modules shared with the app | `apps/web/src/lib/` (`rows`, `ical`, `schemas`, `result`, `inboundEmail`, `insights`, `types`, `utils`, `clients/openMeteo`) | Imported by relative path from `_shared/`, so there is one copy |
 | Imports in both runtimes | Relative imports in a module a function reaches carry the **`.ts` extension**; `tsconfig.app.json` sets `allowImportingTsExtensions`. Deno needs the extension and Vite and Vitest accept it. Bare imports (`zod`, `@supabase/supabase-js`) resolve through `supabase/functions/deno.json` on Deno and through `node_modules` in Node; the versions in the two must match `package.json` | A module outside that set may still import without an extension |
-| Settings | `supabase/config.toml` | `verify_jwt = false` for `calendar-feed`: a calendar app cannot send a Supabase token; the token in the address is the credential |
+| Settings | `supabase/config.toml` | `verify_jwt = false` for `calendar-feed` and `inbox-ingest`: a calendar app and an email provider cannot send a Supabase token. The calendar feed's credential is the token in its address; ingest checks its shared secret itself, first |
 | Deployment | `release.yml`, step "Deploy Edge Functions", after the migrations | `supabase functions deploy --use-api` for every function, using the repository secret `SUPABASE_ACCESS_TOKEN` and the variable `SUPABASE_PROJECT_REF`. This is handbook open decision O3 |
 | Address on the site | `public/_redirects`: `/api/calendar/:token` is proxied (status 200) to `https://<project>.supabase.co/functions/v1/calendar-feed?token=:token` | A subscribed calendar keeps its link. The function answers `Cache-Control: private, max-age=3600`; Netlify does not cache a private response at its edge. `supabase/functions/_shared/proxyRule.test.ts` pins the rule |
 
@@ -233,12 +233,12 @@ The model's reply is checked before anything is written (`supabase/functions/_sh
 | --- | --- | --- | --- | --- | --- |
 | Supabase | Database, sign-in, Realtime | Browser and functions | Publishable key in the bundle; service-role key on the server | Free plan | Leaving the free plan's limits; a second project; file storage (not used, by decision) |
 | Vercel | Static hosting, three functions, one daily job | — | — | Free plan | Being replaced: see the target |
-| Anthropic | Parsing one forwarded email per call | `inbox/ingest` | Server only | Per email parsed | Volume. Latency, tokens and cost per parse are not measured yet (#44) |
+| Anthropic | Parsing one forwarded email per call | `inbox-ingest` | Server only | Per email parsed | Volume. Latency, tokens and cost per parse are not measured yet (#44) |
 | Open-Meteo | Weather insights, destination geocoding | Browser and `insights/refresh` | None | Free | **Its free tier is for non-commercial use.** A product that charges, or carries ads, needs their paid plan. Check the terms before launch |
 | Frankfurter | Exchange rates (European Central Bank reference rates) | Browser | None | Free | Nothing known |
 | Wikipedia | Destination summaries | Browser | None | Free | Nothing. The text is CC BY-SA: the attribution link on each blurb is a licence condition |
 | GitHub Actions and Pages | CI; the Playwright report | — | — | Free for a public repository | The repository going private |
-| An inbound-email provider | Receiving forwarded confirmations | Calls `inbox/ingest` | — | Not set up, as far as the repository shows | Depends on the provider chosen |
+| An inbound-email provider | Receiving forwarded confirmations | Calls `inbox-ingest` | — | Not set up, as far as the repository shows | Depends on the provider chosen |
 
 ## Build, checks and delivery
 
@@ -296,10 +296,10 @@ Stack-level gaps only. Each has an issue.
 | Standard | Here | Issue |
 | --- | --- | --- |
 | Netlify, built on GitHub Actions; previews per pull request; release from a tag | The workflows are in the repository (#60) but not switched on: no Netlify site or secrets yet, and Vercel's Git build is still the host. See "Deployment on Netlify" in the README | #123, #124 |
-| Server code in Supabase Edge Functions; scheduled jobs on Supabase Cron | The calendar feed is an Edge Function (#120). Inbox ingest and the insights refresh are still Vercel Functions, and the daily job is still Vercel Cron | #121, #122 |
+| Server code in Supabase Edge Functions; scheduled jobs on Supabase Cron | The calendar feed (#120) and inbox ingest (#121) are Edge Functions. The insights refresh is still a Vercel Function, and the daily job is still Vercel Cron | #122 |
 | Migrations tested in CI and applied on release | Tested in CI (#116). The release applies them before a deploy, but the release is not switched on yet: it needs `DIRECT_URL` and the Netlify secrets | #115, #124 |
 | zod at every boundary | Rows, stored documents and writes are parsed (#117), and so is the model's reply (#41). Nothing at a boundary is cast | — |
-| Model calls behind a provider adapter with a mock; model name from configuration | The SDK is called directly and the model name is in the handler | #121 |
+| Model calls behind a provider adapter with a mock; model name from configuration | Done (#121): `ModelProvider`, `anthropicProvider.ts`, `mockModelProvider.ts`, and `ingestConfig.ts`, the one file that names a model or reads a secret | — |
 | Security headers and a Content-Security-Policy | None in the repository | #123 |
 | End-to-end tests against the built output | Built app in demo mode, desktop only. A phone project is still to come | #106 |
 | `docs/architecture.md` | This page | #114 |

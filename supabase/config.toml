@@ -6,3 +6,9 @@ project_id = "travel-os"
 [functions.calendar-feed]
 verify_jwt = false
 import_map = "./functions/deno.json"
+
+# An email provider's webhook cannot send a Supabase JWT either. The function checks the
+# shared secret (INGEST_SECRET) itself, before it reads the body.
+[functions.inbox-ingest]
+verify_jwt = false
+import_map = "./functions/deno.json"
