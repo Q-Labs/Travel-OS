@@ -265,6 +265,64 @@ describe('ingest handler', () => {
     expect(capturedUpdatePayload).toMatchObject({ status: 'needs_review' });
   });
 
+  describe('a reply that does not match the expected shape', () => {
+    const TRIP_ROWS = [{ id: 'tr-oaxaca', destination: 'Oaxaca', country: 'Mexico', start_date: '2026-05-02', end_date: '2026-05-09', date_approx: null, stage: 'upcoming' }];
+
+    async function ingestReply(reply: unknown) {
+      const supabase = makeSupabaseMock(TRIP_ROWS);
+      const updates: unknown[] = [];
+      supabase.from.mockImplementation((table: string) => {
+        if (table === 'trips') {
+          return { select: vi.fn().mockReturnValue({ eq: vi.fn().mockReturnValue({ neq: vi.fn().mockResolvedValue({ data: TRIP_ROWS, error: null }) }) }) };
+        }
+        return {
+          insert: vi.fn().mockResolvedValue({ error: null }),
+          update: vi.fn().mockImplementation((payload: unknown) => {
+            updates.push(payload);
+            return { eq: vi.fn().mockResolvedValue({ error: null }) };
+          }),
+        };
+      });
+      const handler = createIngestHandler({ anthropic: makeAnthropicMock(typeof reply === 'string' ? reply : JSON.stringify(reply)) as never, supabase: supabase as never, now: () => new Date('2026-08-24T12:00:00Z') });
+      const res = await handler(makeRequest('POST', SECRET, VALID_BODY));
+      return { res, updates };
+    }
+
+    const VALID = JSON.parse(VALID_PARSED_JSON) as Record<string, unknown>;
+
+    it('goes to needs_review with a note naming the field, and still answers 200', async () => {
+      const { res, updates } = await ingestReply({ ...VALID, type: 'cruise' });
+      expect(res.status).toBe(200);
+      expect(updates).toEqual([{ status: 'needs_review', note: expect.stringMatching(/\btype\b/) }]);
+    });
+
+    it('does not file a suggestion for a trip the user does not have, even at full confidence', async () => {
+      const { res, updates } = await ingestReply({ ...VALID, suggested_trip: 'tr-attacker', suggested_confidence: 1 });
+      expect(res.status).toBe(200);
+      expect(updates).toEqual([{ status: 'needs_review', note: expect.stringMatching(/suggested_trip/) }]);
+    });
+
+    it('refuses a cost that is not a number', async () => {
+      const { updates } = await ingestReply({ ...VALID, cost: '350' });
+      expect(updates).toEqual([{ status: 'needs_review', note: expect.stringMatching(/\bcost\b/) }]);
+    });
+
+    it('refuses a confidence above 1', async () => {
+      const { updates } = await ingestReply({ ...VALID, suggested_confidence: 7 });
+      expect(updates).toEqual([{ status: 'needs_review', note: expect.stringMatching(/suggested_confidence/) }]);
+    });
+
+    it('accepts a reply the model wrapped in a code fence', async () => {
+      const { updates } = await ingestReply('```json\n' + VALID_PARSED_JSON + '\n```');
+      expect(updates).toEqual([expect.objectContaining({ status: 'parsed', suggested_trip: 'tr-oaxaca' })]);
+    });
+
+    it('stores a missing cost as 0, the only number the stored shape allows', async () => {
+      const { updates } = await ingestReply({ ...VALID, cost: null });
+      expect(updates).toEqual([expect.objectContaining({ status: 'parsed', parsed: expect.objectContaining({ cost: 0 }) })]);
+    });
+  });
+
   it('sets status needs_review and returns 200 when Claude throws', async () => {
     const throwingAnthropic: MockAnthropic = {
       messages: { create: vi.fn().mockRejectedValue(new Error('API down')) },
@@ -400,7 +458,7 @@ describe('ingest handler', () => {
     const anthropic = makeAnthropicMock(VALID_PARSED_JSON);
     supabase.from.mockImplementation((table: string) => {
       if (table === 'trips') {
-        return { select: vi.fn().mockReturnValue({ eq: vi.fn().mockReturnValue({ neq: vi.fn().mockResolvedValue({ data: [], error: null }) }) }) };
+        return { select: vi.fn().mockReturnValue({ eq: vi.fn().mockReturnValue({ neq: vi.fn().mockResolvedValue({ data: [{ id: 'tr-oaxaca' }], error: null }) }) }) };
       }
       return {
         insert: vi.fn().mockResolvedValue({ error: null }),

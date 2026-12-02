@@ -225,7 +225,7 @@ The pattern settled by the calendar feed, the first function to move (#120). Dec
 
 **What was and was not run when this was written.** Run: the handler under Vitest and under Deno 2.9 (its output for a fixture is byte-for-byte the old Vercel handler's, and unknown and missing tokens give the same `404 {"error":"Not found"}`); `deno check` of `index.ts` with every import resolved. **Not run**, because the session had no Docker, no Supabase access token and no Netlify site: `supabase functions serve`, a deploy, and a request through the Netlify proxy on a preview. The first release (or `supabase functions serve` on the owner's machine) is what settles them; if the proxy cannot keep the response private, the reopen condition in decision 0002 applies.
 
-The model's reply is parsed as JSON and cast to a type. It is not validated against a schema. That is tracked in #41 on the parser hardening list (#39).
+The model's reply is checked before anything is written (`supabase/functions/_shared/parseModelReply.ts`, #41): a code fence is stripped, then zod checks every field. A reply that fails, whether for a `type` outside the six categories, a `cost` that is not a finite number or null, a `suggested_trip` that is not one of the trips the model was shown, or a `suggested_confidence` outside 0 to 1 (refused, not clamped), sends the item to `needs_review` with a note that names the fields and none of the model's text. A missing cost is stored as 0, because the stored shape has no unknown cost.
 
 ## Outside services and what they cost
 
@@ -298,7 +298,7 @@ Stack-level gaps only. Each has an issue.
 | Netlify, built on GitHub Actions; previews per pull request; release from a tag | The workflows are in the repository (#60) but not switched on: no Netlify site or secrets yet, and Vercel's Git build is still the host. See "Deployment on Netlify" in the README | #123, #124 |
 | Server code in Supabase Edge Functions; scheduled jobs on Supabase Cron | The calendar feed is an Edge Function (#120). Inbox ingest and the insights refresh are still Vercel Functions, and the daily job is still Vercel Cron | #121, #122 |
 | Migrations tested in CI and applied on release | Tested in CI (#116). The release applies them before a deploy, but the release is not switched on yet: it needs `DIRECT_URL` and the Netlify secrets | #115, #124 |
-| zod at every boundary | Rows, stored documents and writes are parsed (#117). The model's reply in `api/inbox/ingest.ts` is still checked by hand | #41 |
+| zod at every boundary | Rows, stored documents and writes are parsed (#117), and so is the model's reply (#41). Nothing at a boundary is cast | — |
 | Model calls behind a provider adapter with a mock; model name from configuration | The SDK is called directly and the model name is in the handler | #121 |
 | Security headers and a Content-Security-Policy | None in the repository | #123 |
 | End-to-end tests against the built output | Built app in demo mode, desktop only. A phone project is still to come | #106 |
