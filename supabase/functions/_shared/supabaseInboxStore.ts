@@ -5,7 +5,7 @@ import type { InboxStore } from './inboxIngest.ts';
 /** The ingest function's database port, answered by Supabase through the service-role client. */
 export function supabaseInboxStore(supabase: SupabaseClient): InboxStore {
   /** The database's message can name columns and constraints; it is logged here and not passed on. */
-  function failed(what: string, error: { message: string }): Result<null> {
+  function failed(what: string, error: { message: string }): Result<never> {
     console.error(`[ingest] ${what} failed`, error.message);
     return fail('write_failed', `${what} failed`);
   }
@@ -28,7 +28,17 @@ export function supabaseInboxStore(supabase: SupabaseClient): InboxStore {
       return data ?? [];
     },
     async startItem(item) {
-      // An upsert, not an insert: the same email delivered again lands on the same row.
+      // A row that already holds a reading is not touched. Without this, a redelivery would
+      // blank a good result before asking the model again, and lose it if that call failed.
+      const { data: existing } = await supabase
+        .from('inbox_items')
+        .select('parsed')
+        .eq('id', item.id)
+        .eq('user_id', item.userId)
+        .maybeSingle();
+      if ((existing as { parsed: unknown } | null)?.parsed) return ok({ alreadyParsed: true });
+
+      // An upsert, not an insert: a delivery repeated before it was read lands on the same row.
       const { error } = await supabase.from('inbox_items').upsert(
         {
           id: item.id,
@@ -46,7 +56,7 @@ export function supabaseInboxStore(supabase: SupabaseClient): InboxStore {
         },
         { onConflict: 'id,user_id' },
       );
-      return error ? failed('creating the inbox item', error) : ok(null);
+      return error ? failed('creating the inbox item', error) : ok({ alreadyParsed: false });
     },
     async finishItem(userId, id, update) {
       const { error } = await supabase

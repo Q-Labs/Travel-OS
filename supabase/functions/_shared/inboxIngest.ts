@@ -35,8 +35,13 @@ export interface InboxStore {
   userIdForToken(token: string): Promise<string | null>;
   /** The user's trips that are not archived: the only ones the model may suggest. Empty when they cannot be read. */
   activeTrips(userId: string): Promise<TripOffer[]>;
-  /** Writes the item as "parsing"; an item with the same id is replaced, which is how a repeated delivery lands on the same row. */
-  startItem(item: NewInboxItem): Promise<Result<null>>;
+  /**
+   * Writes the item as "parsing". An item with the same id and no reading yet is
+   * replaced, which is how a repeated delivery lands on the same row. One that
+   * already holds a reading is left as it is, and `alreadyParsed` says so: a
+   * redelivery must not erase a good result to try for another.
+   */
+  startItem(item: NewInboxItem): Promise<Result<{ alreadyParsed: boolean }>>;
   /** Writes what the model made of it, to that user's item only. */
   finishItem(userId: string, id: string, update: ItemUpdate): Promise<Result<null>>;
 }
@@ -188,6 +193,8 @@ export function createIngestHandler({
     if (!started.ok) {
       return Response.json({ error: 'Failed to create inbox item' }, { status: 500 });
     }
+    // The same email, already read: the answer is the item it already is.
+    if (started.data.alreadyParsed) return Response.json({ id }, { status: 200 });
 
     const trips = await store.activeTrips(userId);
     const update = await readEmail({ provider, email, trips, id, now });

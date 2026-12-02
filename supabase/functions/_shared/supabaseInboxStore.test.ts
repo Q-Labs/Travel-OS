@@ -43,13 +43,14 @@ describe('supabaseInboxStore', () => {
     expect(await supabaseInboxStore(fakeClient({ data: null, error: { message: 'x' } }).client).activeTrips('u1')).toEqual([]);
   });
 
-  it('starts an item as parsing, replacing one with the same id', async () => {
-    const { client, calls } = fakeClient();
+  it('starts an item as parsing, replacing a row that holds no reading', async () => {
+    const { client, calls } = fakeClient({ data: null });
     const result = await supabaseInboxStore(client).startItem({
       id: 'msg-1', userId: 'u1', source: 'email', subject: 'S', from: 'a@b.c', receivedAt: '2026-04-25T00:00:00.000Z',
     });
-    expect(result).toEqual({ ok: true, data: null });
+    expect(result).toEqual({ ok: true, data: { alreadyParsed: false } });
     expect(calls).toEqual([
+      ['from', 'inbox_items'], ['select', 'parsed'], ['eq', 'id', 'msg-1'], ['eq', 'user_id', 'u1'],
       ['from', 'inbox_items'],
       ['upsert', {
         id: 'msg-1', user_id: 'u1', source: 'email', subject: 'S', from_address: 'a@b.c',
@@ -57,6 +58,20 @@ describe('supabaseInboxStore', () => {
         suggested_trip: null, suggested_confidence: null, note: null,
       }, { onConflict: 'id,user_id' }],
     ]);
+  });
+
+  it('also restarts a row that exists but holds no reading, such as one parsing or left for review', async () => {
+    const { client, calls } = fakeClient({ data: { parsed: null } });
+    const result = await supabaseInboxStore(client).startItem({ id: 'i', userId: 'u', source: 'email', subject: 's', from: 'f', receivedAt: 'r' });
+    expect(result).toEqual({ ok: true, data: { alreadyParsed: false } });
+    expect(calls.some((c) => c[0] === 'upsert')).toBe(true);
+  });
+
+  it('leaves a row that already holds a reading alone, and says so', async () => {
+    const { client, calls } = fakeClient({ data: { parsed: { type: 'flight' } } });
+    const result = await supabaseInboxStore(client).startItem({ id: 'i', userId: 'u', source: 'email', subject: 's', from: 'f', receivedAt: 'r' });
+    expect(result).toEqual({ ok: true, data: { alreadyParsed: true } });
+    expect(calls.some((c) => c[0] === 'upsert')).toBe(false);
   });
 
   it('finishes an item for its owner only', async () => {

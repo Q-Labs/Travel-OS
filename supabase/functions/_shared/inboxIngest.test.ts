@@ -44,8 +44,12 @@ function makeStore(opts: { trips?: typeof TRIP[]; token?: string | null; startFa
     activeTrips: vi.fn(async () => opts.trips ?? [TRIP]),
     startItem: vi.fn(async (item) => {
       if (opts.startFails) return fail('write_failed', 'insert failed');
-      items.set(`${item.userId}/${item.id}`, { item, updates: [] });
-      return ok(null);
+      const key = `${item.userId}/${item.id}`;
+      const existing = items.get(key);
+      // As the table does: a row that already holds a reading is left as it is.
+      if (existing?.updates.some((u) => 'parsed' in u)) return ok({ alreadyParsed: true });
+      items.set(key, { item, updates: [] });
+      return ok({ alreadyParsed: false });
     }),
     finishItem: vi.fn(async (userId, id, update) => {
       if (opts.finishFails) return fail('write_failed', 'update failed');
@@ -262,6 +266,37 @@ describe('one inbox item per email', () => {
     const second = (await (await handler(post(VALID_BODY))).json()) as { id: string };
     expect(second.id).toBe(first.id);
     expect(items.size).toBe(1);
+  });
+
+  it('answers a repeated delivery of an email already read with its id, and does not ask the model again', async () => {
+    const { handler, items, provider } = setup();
+    const first = (await (await handler(post(VALID_BODY))).json()) as { id: string };
+    const second = await handler(post(VALID_BODY));
+    expect(second.status).toBe(200);
+    expect(await second.json()).toEqual({ id: first.id });
+    expect(provider.requests).toHaveLength(1);
+    // The reading the first delivery produced is untouched.
+    expect([...items.values()][0]?.updates).toHaveLength(1);
+  });
+
+  it('keeps the first reading even when a second delivery would have failed', async () => {
+    const { store, items } = makeStore();
+    const good = createIngestHandler({ store, provider: mockModelProvider(JSON.stringify(REPLY)), secret: SECRET, now: () => NOW });
+    vi.spyOn(console, 'error').mockImplementation(() => {});
+    const failing = createIngestHandler({ store, provider: mockModelProvider(() => { throw new Error('down'); }), secret: SECRET, now: () => NOW });
+    await good(post(VALID_BODY));
+    expect((await failing(post(VALID_BODY))).status).toBe(200);
+    expect([...items.values()][0]?.updates).toEqual([expect.objectContaining({ status: 'parsed', vendor: 'American Airlines' })]);
+  });
+
+  it('reads again an email that was delivered but never read, as when the model was down the first time', async () => {
+    vi.spyOn(console, 'error').mockImplementation(() => {});
+    const { store, items } = makeStore();
+    const down = createIngestHandler({ store, provider: mockModelProvider(() => { throw new Error('down'); }), secret: SECRET, now: () => NOW });
+    const up = createIngestHandler({ store, provider: mockModelProvider(JSON.stringify(REPLY)), secret: SECRET, now: () => NOW });
+    await down(post(VALID_BODY));
+    await up(post(VALID_BODY));
+    expect([...items.values()][0]?.updates).toEqual([expect.objectContaining({ status: 'parsed' })]);
   });
 
   it('gives a different email, or the same email for another user, its own item', async () => {
