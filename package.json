@@ -13,6 +13,8 @@
     "db:migrate": "npx --yes supabase@3.4.0 db push --remote \"$DIRECT_URL\"",
     "lint": "eslint apps/web/src --max-warnings 0",
     "typecheck": "tsc -p tsconfig.app.json --noEmit",
+    "eval:parser": "node scripts/eval/parser.ts",
+    "functions:check": "deno check --config supabase/functions/deno.json supabase/functions/*/index.ts",
     "test": "vitest run",
     "test:coverage": "vitest run --coverage",
     "test:watch": "vitest",

@@ -1,0 +1,20 @@
+# Only what the Edge Functions need. Everything else is the Supabase CLI's default.
+project_id = "travel-os"
+
+# The calendar feed is polled by calendar apps, which cannot send a Supabase JWT.
+# The unguessable token in the address is its credential (see the handler).
+[functions.calendar-feed]
+verify_jwt = false
+import_map = "./functions/deno.json"
+
+# An email provider's webhook cannot send a Supabase JWT either. The function checks the
+# shared secret (INGEST_SECRET) itself, before it reads the body.
+[functions.inbox-ingest]
+verify_jwt = false
+import_map = "./functions/deno.json"
+
+# Supabase Cron calls this daily with a secret header (see the migration that schedules it); it
+# cannot send a Supabase JWT. The function checks INSIGHTS_REFRESH_SECRET itself, first.
+[functions.insights-refresh]
+verify_jwt = false
+import_map = "./functions/deno.json"

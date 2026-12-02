@@ -27,12 +27,17 @@ apps/web/
                    db.ts (auth, plus the data functions as the Supabase port),
                    trips.ts (pure trip selectors), supabase.ts (client), utils.ts,
                    flags.ts (feature flags: VITE_FLAG_*, off unless "true")
-api/             — Vercel serverless functions. These must live at the repo root:
-                   that is where Vercel discovers them, so they cannot move
-                   under apps/web/ even though they import from it.
-  inbox/ingest.ts    — POST /api/inbox/ingest; Claude Haiku email parsing
-  insights/refresh.ts — daily cron; regenerates insights
-  calendar/feed.ts   — read-only iCal feed
+supabase/
+  functions/     — Supabase Edge Functions (Deno): calendar-feed, inbox-ingest, insights-refresh. <name>/index.ts is only `Deno.serve(handler)`;
+                   the handler and its ports live in _shared/ and run under Vitest. Modules shared
+                   with the app (lib/rows, ical, schemas, …) are imported by relative path, with the
+                   `.ts` extension in any module an Edge Function reaches (Deno needs it).
+                   deno.json is the import map; keep its versions equal to package.json's.
+                   `npm run functions:check` type-checks every index.ts on Deno.
+  config.toml    — per-function settings (verify_jwt, import map)
+scripts/eval/    — the email parser's evaluation: parser-cases.json (dataset) and parser.ts (run with a key); the
+                   scoring and statistics are in supabase/functions/_shared/parserEval.ts, which has tests
+  migrations/
 docs/
   architecture.md    — the system as built; updated in the same PR as the code it describes
   architecture/      — one target document per epic that changes data, server code or hosting
@@ -95,7 +100,7 @@ The project enforces **100% of all four metrics** (statements, branches, functio
 
 Vitest 5 counts more than Vitest 2 did: the implicit `else` of an `if` with no `else`, and a callback nobody calls, are each uncovered. Test them (an unchanged value, an empty result, a callback the test invokes) before reaching for a hint. When a hint is right, put it on its own line before the statement (`/* v8 ignore next */`, `/* v8 ignore if */` or `/* v8 ignore else */`); a hint placed inside an expression, such as in the middle of a ternary, is ignored.
 
-Coverage is measured only over `app/`, `components/`, `lib/`, and `api/`, but `vite.config.ts` **excludes** several files from the requirement: `lib/types.ts`, `lib/data.ts`, `lib/utils.ts`, `lib/supabase.ts`, and `app/AppContext.tsx`. New behaviour added to those files is not counted — but everything else (including `lib/trips.ts`, `lib/db.ts`, and `api/inbox/ingest.ts`) must be fully covered. Before adding to the exclude list, prefer testing the code.
+Coverage is measured only over `app/`, `components/`, `lib/`, and `supabase/functions/` (not each function's `index.ts`, which only Deno can run), but `vite.config.ts` **excludes** several files from the requirement: `lib/types.ts`, `lib/data.ts`, `lib/utils.ts`, `lib/supabase.ts`, and `app/AppContext.tsx`. New behaviour added to those files is not counted — but everything else (including `lib/trips.ts`, `lib/db.ts`, and the handlers under `supabase/functions/_shared/`) must be fully covered. Before adding to the exclude list, prefer testing the code.
 
 ## Issues and PRs
 

@@ -1,4 +1,4 @@
-import type { Booking, Trip, TripDetail } from './types';
+import type { Booking, Trip, TripDetail } from './types.ts';
 
 /**
  * A minimal RFC 5545 writer.

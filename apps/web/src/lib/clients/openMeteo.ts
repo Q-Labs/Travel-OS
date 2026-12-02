@@ -1,4 +1,4 @@
-import type { DailyForecast } from '../insights';
+import type { DailyForecast } from '../insights.ts';
 
 /**
  * Open-Meteo needs no API key, account, or billing — the only constraint is a

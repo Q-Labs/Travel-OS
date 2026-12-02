@@ -274,8 +274,8 @@ Workstream 3 (the ledger) needs only waves 0 to 2. It can start while waves 3 an
 
 | Risk or gap | Effect | Settled by |
 | --- | --- | --- |
-| How Deno imports pure modules that the Vite app also imports (file extensions, files outside `supabase/functions/`) | Decides where the shared code lives | #120, the first function |
-| How Edge Functions are deployed from the release workflow | The handbook decided that the release workflow does it (O3). The steps are not written anywhere yet | #120 |
+| ~~How Deno imports pure modules that the Vite app also imports~~ | Settled by #120: relative imports with `.ts` extensions from `_shared/` into `apps/web/src/lib/`, and an import map for packages. See `architecture.md`, "Edge Functions: shared code and deployment". Whether the Supabase deploy bundler follows imports outside `supabase/functions/` is settled by the first release | #120 |
+| ~~How Edge Functions are deployed from the release workflow~~ | Written in #120: `release.yml` "Deploy Edge Functions", after the migrations. First real run pending the owner's secret and variable | #120 |
 | What a hibernating free-tier project does with a scheduled job and an inbound call | If it sleeps through them, the daily job and the calendar feed are unreliable on the free plan | #122 |
 | Netlify proxying `/api/calendar/<token>` to a Supabase function address, with private caching intact | If it cannot, the feed is a Netlify Function instead (the handbook's stated exception) | #120, #123 |
 | Frankfurter's dated-rate endpoint and how far back it goes | Decides the "rate unavailable" state in #96 | #96 |

@@ -27,6 +27,12 @@ jobs:
           NODE_AUTH_TOKEN: ${{ secrets.COBALT_PACKAGES_TOKEN || secrets.GITHUB_TOKEN }}
       - run: npm run lint
       - run: npm run typecheck
+      - uses: denoland/setup-deno@v2
+        with:
+          deno-version: v2.x
+      # The Edge Functions' index.ts files run only on Deno, so Vitest cannot cover them; this
+      # resolves every import they reach (including the shared modules under apps/web/src/lib).
+      - run: npm run functions:check
       - run: npm run test:coverage
       - run: npm run build
       - run: npm run build-storybook
@@ -63,13 +69,15 @@ jobs:
       # A Supabase project ships these. A plain Postgres has none of them, so the
       # migrations would fail here while working on Supabase. The first two are the
       # handbook kit's (kit/db); the third is ours: the Realtime publication that
-      # 20260824000000_initial_schema.sql adds `inbox_items` to. They are never run
-      # against a real project.
+      # 20260824000000_initial_schema.sql adds `inbox_items` to; the fourth stands in
+      # for pg_cron, pg_net and Vault, which the insights schedule uses (#122). They
+      # are never run against a real project.
       - name: Stand in for Supabase's roles, Auth and Realtime
         run: |
           psql "$DIRECT_URL" -v ON_ERROR_STOP=1 -f scripts/ci/supabase-roles.sql
           psql "$DIRECT_URL" -v ON_ERROR_STOP=1 -f scripts/ci/supabase-auth-stub.sql
           psql "$DIRECT_URL" -v ON_ERROR_STOP=1 -f scripts/ci/supabase-realtime-stub.sql
+          psql "$DIRECT_URL" -v ON_ERROR_STOP=1 -f scripts/ci/supabase-cron-stub.sql
 
       # --yes: the CLI asks before changing a database, and a workflow cannot answer.
       - name: Apply the migrations to an empty database
@@ -101,6 +109,16 @@ jobs:
             echo "Re-running $f"
             psql "$DIRECT_URL" -v ON_ERROR_STOP=1 -q -f "$f"
           done
+
+      # The migrations have now run twice over (once by db:migrate, once by the loop
+      # above). The daily insights job must still exist exactly once (#122).
+      - name: The daily insights job is scheduled once
+        run: |
+          count="$(psql "$DIRECT_URL" -At -c "select count(*) from cron.job where jobname = 'insights-refresh'")"
+          if [ "$count" != "1" ]; then
+            echo "::error::Expected one 'insights-refresh' cron job, found $count."
+            exit 1
+          fi
 
       # Supabase serves every function in `public` at /rest/v1/rpc to the `anon` and
       # `authenticated` roles unless EXECUTE is taken away (#115). None of ours is

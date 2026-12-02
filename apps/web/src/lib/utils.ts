@@ -1,4 +1,4 @@
-import type { TripCategory, TripStage, BookingCategory } from './types';
+import type { TripCategory, TripStage, BookingCategory } from './types.ts';
 
 /** The pipeline board's columns in order, with the label each shows. `archived` is not a column. */
 export const STAGES: { key: TripStage; label: string }[] = [
@@ -73,7 +73,7 @@ export function fmtMoney(n: number): string {
 }
 
 /** A gradient background for a trip's cover, built from the cover's hue (30 when it has none). */
-export function coverStyle(cover: { hue: number; label: string }): React.CSSProperties {
+export function coverStyle(cover: { hue: number; label: string }): { background: string } {
   const h = cover?.hue ?? 30;
   return {
     background: `linear-gradient(135deg,

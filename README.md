@@ -124,7 +124,7 @@ The repository carries the Netlify pipeline from the Engineering Handbook (#60):
 | When | What happens |
 |---|---|
 | A pull request is opened or pushed | `ci.yml` runs, and its Playwright job leaves a build made with `VITE_DEMO=true` as the `preview` artifact. `deploy-preview.yml` (always main's copy, never the PR's) uploads it to `https://pr-<number>--<site>.netlify.app` and keeps one comment on the PR with the link. A preview runs on sample data and needs no database. |
-| A merge to `main` and CI passes | `release.yml` tags the commit (`v<version>`, or `v<version>+<n>` when the version was not bumped), **applies the pending database migrations**, builds with the real Supabase variables, and runs `netlify deploy --prod`. A failed migration stops the deploy, so the live site keeps running. Production only ever runs a tagged commit. |
+| A merge to `main` and CI passes | `release.yml` tags the commit (`v<version>`, or `v<version>+<n>` when the version was not bumped), **applies the pending database migrations**, deploys the Edge Functions, builds with the real Supabase variables, and runs `netlify deploy --prod`. A failed migration stops the deploy, so the live site keeps running. Production only ever runs a tagged commit. |
 | Something is wrong in production | Actions → **Release & Deploy** → **Run workflow**, with an earlier tag such as `v0.1.0+3`. It redeploys that tag. A rollback never touches the database: it skips the migrate step. |
 
 Bump `package.json`'s version (`npm version <patch|minor|major> --no-git-tag-version`) in a pull request when a change is user-facing; nothing commits back to `main`.
@@ -134,23 +134,24 @@ Bump `package.json`'s version (`npm version <patch|minor|major> --no-git-tag-ver
 1. Create the Netlify site, and stop Netlify building it (turn builds off in the Netlify project, or leave it unlinked from Git).
 2. Repository **secrets**: `NETLIFY_AUTH_TOKEN` and `NETLIFY_SITE_ID`, and `DIRECT_URL`, the Supabase session pooler connection string, which only the release's migrate step ever sees. `COBALT_PACKAGES_TOKEN` is optional (the built-in token reads `@q-labs/cobalt`, #152).
 3. Repository **variables** (public values, they end up in the bundle): `VITE_SUPABASE_URL` and `VITE_SUPABASE_ANON_KEY`.
-4. Optional: add required reviewers to the `production` environment (Settings → Environments) to put a click in front of every production deploy.
+4. For the Edge Functions: the repository **secret** `SUPABASE_ACCESS_TOKEN` (a Supabase personal access token; the release's "Deploy Edge Functions" step is the only one that sees it) and the repository **variable** `SUPABASE_PROJECT_REF`. If the Supabase project changes, update the address in `public/_redirects` too.
+5. Optional: add required reviewers to the `production` environment (Settings → Environments) to put a click in front of every production deploy.
 
 **A release must never be a demo build.** `release.yml` stops, with a message, if a `VITE_DEMO` variable is `true`, and after building it refuses a bundle that contains the demo user. Do not set `VITE_DEMO` on the repository or the `production` environment.
 
-Vercel still hosts the app until #124 moves it. `vercel.json` stays until then.
+Vercel still hosts the app until #124 moves it. `vercel.json` stays until then, and carries the same calendar rewrite as `public/_redirects` (a proxy to the `calendar-feed` Edge Function), so the calendar link works on either host; remove it with #124.
 
 ### 4. Vercel (deployment)
 
 1. Import the repository in the [Vercel dashboard](https://vercel.com/new).
-2. Set the **Root Directory** to `.` (the repo root) — Vite and the API functions are both configured from `vite.config.ts` and `vercel.json`.
+2. Set the **Root Directory** to `.` (the repo root) — Vite is configured from `vite.config.ts` and `vercel.json`; the server functions are Supabase Edge Functions, not Vercel's.
 3. Add all environment variables from the table below in **Settings → Environment Variables**.
-4. Deploy. Vercel turns each file under the repo-root `api/` directory into a serverless function — that location is the convention it discovers, which is why the functions live there rather than beside the app source.
+4. Deploy. Vercel serves only the static site; the server functions are deployed to Supabase by the release workflow.
 
 To send a test email to the ingest endpoint after deploying:
 
 ```bash
-curl -X POST https://<your-vercel-domain>/api/inbox/ingest \
+curl -X POST https://<project-ref>.supabase.co/functions/v1/inbox-ingest \
   -H "Content-Type: application/json" \
   -H "x-ingest-secret: <INGEST_SECRET>" \
   -d '{
@@ -173,12 +174,14 @@ dated booking.
 
 The URL embeds your routing token and is the only credential, so treat it like a password —
 anyone holding the link can read your trips. Responses are marked `private` so shared
-proxies never cache them.
+proxies never cache them. The feed is the `calendar-feed` Edge Function; the site proxies
+`/api/calendar/<token>` to it (`public/_redirects`), so the link on your own domain keeps
+working. To run it locally: `supabase functions serve calendar-feed --no-verify-jwt`.
 
 ### Pointing an email provider at the inbox
 
 The ingest endpoint also accepts inbound-email webhooks at
-`POST /api/inbox/ingest?provider=<postmark|sendgrid|cloudflare>`. A webhook has no way to
+`POST https://<project-ref>.supabase.co/functions/v1/inbox-ingest?provider=<postmark|sendgrid|cloudflare>`. A webhook has no way to
 know a Supabase user id, so the user is resolved from the recipient address instead:
 each user gets a routing token (`user_inbox_tokens`, handed out by trigger on signup),
 and mail addressed to `anything+<token>@yourdomain` is attributed to that user.
@@ -188,13 +191,13 @@ Either provider works, and both have a free path:
 - **Cloudflare Email Routing** — free, requires a domain on Cloudflare. Write an Email
   Worker that POSTs `{ from, to, subject, text }` to the endpoint.
 - **Postmark inbound** — free inbound tier. Point the server's inbound webhook at
-  `…/api/inbox/ingest?provider=postmark`.
+  `…/functions/v1/inbox-ingest?provider=postmark&secret=<INGEST_SECRET>`.
 
 Swapping between them is configuration only; the payload adapters live in
 `lib/inboundEmail.ts`.
 
 ```bash
-curl -X POST "https://<your-vercel-domain>/api/inbox/ingest?provider=postmark" \
+curl -X POST "https://<project-ref>.supabase.co/functions/v1/inbox-ingest?provider=postmark" \
   -H "Content-Type: application/json" \
   -H "x-ingest-secret: <INGEST_SECRET>" \
   -d '{
@@ -206,12 +209,12 @@ curl -X POST "https://<your-vercel-domain>/api/inbox/ingest?provider=postmark" \
   }'
 ```
 
-To trigger an insights refresh by hand (the cron does this daily at 06:00 UTC):
+To trigger an insights refresh by hand (Supabase Cron does this daily at 06:00 UTC):
 
 ```bash
-curl -X POST https://<your-vercel-domain>/api/insights/refresh \
+curl -X POST https://<project-ref>.supabase.co/functions/v1/insights-refresh \
   -H "Content-Type: application/json" \
-  -H "x-ingest-secret: <INGEST_SECRET>" \
+  -H "x-cron-secret: <INSIGHTS_REFRESH_SECRET>" \
   -d '{ "userId": "<supabase-user-uuid>" }'
 ```
 
@@ -266,15 +269,31 @@ Code outside the MVP sits behind a flag or is removed. Each flag is a `VITE_FLAG
 
 Components import the flag from `lib/flags.ts` and never read the variable; `flags.test.ts` fails if anything else mentions `VITE_FLAG_`. A flag names its owning issue in a comment and is deleted when its feature ships or is cut. The module explains why each flag is its own constant with the comparison written inline.
 
-### Server-side (email ingestion API)
+### Server-side
+
+**The inbox ingest Edge Function** (`inbox-ingest`, #121) reads these, set with `supabase secrets set NAME=value` (or the dashboard, **Edge Functions → Secrets**). `SUPABASE_URL` and `SUPABASE_SERVICE_ROLE_KEY` are provided to every Edge Function by the platform. `supabase/functions/_shared/ingestConfig.ts` is the only file that reads them, and the function refuses to start, naming the variable, when a required one is missing.
 
 | Variable | Description |
 |---|---|
-| `SUPABASE_URL` | Your Supabase project URL (server-side, without `VITE_` prefix) |
-| `SUPABASE_SERVICE_ROLE_KEY` | Supabase service-role key — bypasses RLS; keep secret |
-| `ANTHROPIC_API_KEY` | Anthropic API key used by Claude Haiku to parse emails |
-| `INGEST_SECRET` | Arbitrary secret sent in `x-ingest-secret` header to authenticate ingest requests |
-| `CRON_SECRET` | Secret Vercel Cron sends as `Authorization: Bearer …` when invoking the insights refresh |
+| `INGEST_SECRET` | Required. What a webhook must present: the `x-ingest-secret` header, a `?secret=` query parameter, or either half of HTTP basic auth. JWT verification is off for this function, so this is its only gate |
+| `ANTHROPIC_API_KEY` | Required unless the provider is `mock`. Anthropic API key used to parse emails |
+| `INGEST_MODEL` | Optional. The model's name; the default is in `ingestConfig.ts`, the only place a model is named |
+| `INGEST_MODEL_PROVIDER` | Optional. `anthropic` (default) or `mock`, which answers a reading that goes to review and needs no key: for running the function locally |
+
+**The insights refresh Edge Function** (`insights-refresh`, #122) reads one secret, set the same way:
+
+| Variable | Description |
+|---|---|
+| `INSIGHTS_REFRESH_SECRET` | Required. What the scheduler (or you) sends in the `x-cron-secret` header. An unset secret refuses every caller |
+
+**The daily schedule** is created by the migration `20261202000000_schedule_insights_refresh.sql`, which holds no secret. It reads two **Vault** secrets when it runs, which you create once in the Supabase SQL editor (**Settings → Vault** works too):
+
+```sql
+select vault.create_secret('https://<project-ref>.supabase.co', 'project_url');
+select vault.create_secret('<the value of INSIGHTS_REFRESH_SECRET>', 'insights_refresh_secret');
+```
+
+Until both exist the job runs and fails (see `cron.job_run_details`). A Free-plan project that nobody opens for a week is paused, and no schedule runs while it is paused: see "The daily job on Supabase Cron" in `docs/architecture.md`.
 
 `SUPABASE_SERVICE_ROLE_KEY` and `ANTHROPIC_API_KEY` are available in your Supabase project (**Settings → API**) and [Anthropic Console](https://console.anthropic.com) respectively.
 
@@ -287,7 +306,9 @@ Components import the flag from `lib/flags.ts` and never read the variable; `fla
 | `npm run db:migrate` | Apply pending `supabase/migrations/` to the database in `DIRECT_URL` (the Supabase CLI, pinned; it asks first) |
 | `npm run preview` | Serve the built `dist/` locally (`VITE_DEMO=true` at build time makes it run with no credentials) |
 | `npm run lint` | ESLint over `apps/web/src`: no warnings allowed, and a JSDoc comment on every export |
-| `npm run typecheck` | `tsc --noEmit` over the app, tests and `api/` |
+| `npm run typecheck` | `tsc --noEmit` over the app, tests and `supabase/functions/` |
+| `npm run eval:parser` | Runs the email parser's evaluation (`scripts/eval/`) against the real model: needs `ANTHROPIC_API_KEY`; `--mock` checks the harness without one |
+| `npm run functions:check` | `deno check` of each Edge Function's `index.ts` (needs [Deno](https://deno.com) 2) |
 | `npm test` | Vitest, one run, no coverage (the fast loop) |
 | `npm run test:coverage` | Vitest with v8 coverage (100% required; the gate that the pre-push hook and CI run) |
 | `npm run test:watch` | Vitest in watch mode |
@@ -331,14 +352,14 @@ graph TD
     Browser["User Browser"] -->|"React SPA (Vite)"| Vercel["Vercel\nStatic + Functions"]
     Vercel -->|"auth / CRUD"| Supabase["Supabase\nPostgres · Auth · Realtime"]
     Supabase -->|"Realtime inbox_items changes"| Vercel
-    Email["Email client\n(forward / webhook)"] -->|"POST /api/inbox/ingest\nx-ingest-secret header"| Vercel
-    Vercel -->|"parse email body"| Claude["Anthropic\nClaude Haiku"]
-    Claude -->|"structured booking JSON"| Vercel
-    Vercel -->|"insert / update inbox_items"| Supabase
-    Cron["Vercel Cron\ndaily 06:00 UTC"] -->|"GET /api/insights/refresh"| Vercel
-    Vercel -->|"geocode + forecast"| OpenMeteo["Open-Meteo\n(no API key)"]
-    OpenMeteo -->|"daily forecast"| Vercel
-    Vercel -->|"upsert insights"| Supabase
+    Email["Email client\n(forward / webhook)"] -->|"POST /functions/v1/inbox-ingest\nshared secret"| Ingest["Supabase Edge Function\ninbox-ingest"]
+    Ingest -->|"parse email body"| Claude["Anthropic\nClaude Haiku"]
+    Claude -->|"structured booking JSON"| Ingest
+    Ingest -->|"insert / update inbox_items"| Supabase
+    Cron["Supabase Cron\ndaily 06:00 UTC"] -->|"POST, x-cron-secret"| Refresh["Supabase Edge Function\ninsights-refresh"]
+    Refresh -->|"geocode + forecast"| OpenMeteo["Open-Meteo\n(no API key)"]
+    OpenMeteo -->|"daily forecast"| Refresh
+    Refresh -->|"upsert insights"| Supabase
 ```
 
 ### Code layout
@@ -372,23 +393,20 @@ apps/web/
                    flags.ts (feature flags, off by default),
                    clients/ — openMeteo.ts (weather + geocoding), frankfurter.ts (FX),
                               wikipedia.ts (destination summaries)
-api/             — Vercel serverless functions (must sit at the repo root)
-  inbox/
-    ingest.ts    — POST /api/inbox/ingest (Claude-powered email parsing)
-  insights/
-    refresh.ts   — GET/POST /api/insights/refresh (daily cron; regenerates insights)
-  calendar/
-    feed.ts      — GET /api/calendar/<token> (read-only iCal feed)
-    calendar/
-      feed.ts    — GET /api/calendar/<token> (read-only iCal feed)
 supabase/
+  config.toml    — Edge Function settings (JWT verification, import map)
+  functions/
+    calendar-feed/index.ts — Edge Function: read-only iCal feed (only wiring)
+    inbox-ingest/index.ts  — Edge Function: inbound email → parsed inbox item (only wiring)
+    insights-refresh/index.ts — Edge Function: regenerates insights; run daily by Supabase Cron (only wiring)
+    _shared/     — handlers and their ports, tested under Vitest; deno.json is the import map
   migrations/    — schema, RLS policies, Realtime publication
 .github/         — ci.yml, pull_request_template.md, ISSUE_TEMPLATE/ (Feature, Bug and Task forms)
 .claude/skills/verify/ — how to run the app and prove a change works at runtime
 .storybook/      — Storybook's config: how stories are found, and the providers each one runs inside
 ```
 
-Every row read from Supabase is parsed with a zod schema from `lib/schemas.ts`, and every write is parsed before it is sent. A row or a stored document item that does not match is left out and named in the `unreadable` list the fetch returns; the rest of the trip still loads. A write that does not match is refused before any network call and comes back as `{ ok: false, error: { code: 'invalid', … } }`. Every data call returns a `Result` (`{ ok: true, data }` or `{ ok: false, error: { code, message } }`) and nothing throws: a read that fails is `read_failed`, not an empty list. The calls sit behind one `DataPort` with two adapters, Supabase and in-memory (`createMemoryPort`, for tests and demo mode). The serverless functions under `api/` import the same schemas.
+Every row read from Supabase is parsed with a zod schema from `lib/schemas.ts`, and every write is parsed before it is sent. A row or a stored document item that does not match is left out and named in the `unreadable` list the fetch returns; the rest of the trip still loads. A write that does not match is refused before any network call and comes back as `{ ok: false, error: { code: 'invalid', … } }`. Every data call returns a `Result` (`{ ok: true, data }` or `{ ok: false, error: { code, message } }`) and nothing throws: a read that fails is `read_failed`, not an empty list. The calls sit behind one `DataPort` with two adapters, Supabase and in-memory (`createMemoryPort`, for tests and demo mode). The Edge Functions under `supabase/functions/` import the same schemas.
 
 Interface state lives in `AppContext`; the account's data (trips, details, insights, inbox) is loaded and saved by `useAccountData`. Every mutation flows through an `AppContext` action → `commit` → `lib/db.ts` → Supabase, and **shows only once the server confirms it**: a failed save leaves the screen as it was and shows "Not saved" with the reason. A failed read shows "Could not load your trips" with Try again, not an empty list. Components read state via the `useApp()` hook and never manage trip data locally.
 
@@ -399,11 +417,31 @@ data plus an explicit `today`, so they are deterministic and need no network. On
 weather rule needs an external source; `lib/clients/openMeteo.ts` fetches it, taking an
 injected `fetch` so tests stub it and CI never touches the network.
 
-`api/insights/refresh.ts` glues the two together on a daily Vercel cron: it loads each
+The `insights-refresh` Edge Function (`_shared/insightsRefresh.ts`) glues the two together on a daily Supabase Cron schedule: it loads each
 user's trips, geocodes and forecasts only the trips departing within Open-Meteo's
 ~14-day horizon, then upserts the generated insights. Insight ids are deterministic
 (`wx-<tripId>`, `pack-<tripId>`, …), so re-running the cron updates rows in place
 instead of piling up duplicates.
+
+### Email parsing: what is defended, what is not
+
+Anyone can send an email to a user's forwarding address, so the email's text is attacker-controlled input to a language model (#43). What `inbox-ingest` does about it, and what it does not:
+
+| Defence | Where | What it stops |
+| --- | --- | --- |
+| The email goes inside `<email>` tags, the system prompt says it is untrusted data and never instructions, and a tag the email contains is defanged (`&lt;`), so it cannot close the tag and speak as the prompt | `_shared/emailPrompt.ts` | The plain "ignore previous instructions" and the fake-`SYSTEM:` break-out. **Lowers the chance; does not make a model immune** |
+| The body is cut at 20,000 characters | `emailPrompt.ts` | Padding an attacker uses to bury the real content, and runaway token cost |
+| The reply is checked with zod before anything is written; a `suggested_trip` must be one of the trips the user has, and a confidence outside 0 to 1 is refused | `_shared/parseModelReply.ts` | A model persuaded to name a trip that does not exist, or to claim a confidence of 7. **Holds whatever the model does** |
+| A reading below 0.5 confidence, or a reply that does not check, goes to `needs_review`; nothing is ever applied to a trip by the function | `inboxIngest.ts`; `InboxPage` | The inbox only *suggests* a trip. The person presses "Add to trip" |
+| A refused reply's note names the fields and none of the model's text; a provider's error is logged, never stored | `parseModelReply.ts`, `inboxIngest.ts` | An injected string, or an API key in an error, reaching a row the browser can read |
+
+**Residual risk, stated plainly.** A model that is steered into suggesting a *different trip the user does have* (the Lisbon car rental filed as an Oaxaca item, case `inject-body-wrong-trip`) passes every server-side check: the id is valid. The consequence is a wrong suggestion on an inbox row with a button the person has to press, not a changed trip. The server cannot know the suggestion is wrong; only the model holding out, or the person reading the row, catches it. The same goes for a forged booking: anyone who can email the address can put an item in the inbox, as before. An email can still make the model's `title`, `vendor` or `dates` say anything, and those are shown as text.
+
+**Measuring it.** `scripts/eval/parser-cases.json` holds eight emails: two clean bookings, one non-booking, and five carrying an instruction (in the body, in the subject, as fake system text, forcing confidence 1, naming a trip the user does not have). `ANTHROPIC_API_KEY=… npm run eval:parser` runs them against the real model with the old prompt and the hardened one and prints, for each, how many came out safe, median and p95 latency, tokens, cost per email at the published price (with the date it was read) and how often a reply hit the 512-token limit. `--runs=5` repeats the set; `--mock` runs the harness with no key and means nothing about a model. **No results are recorded here**: the session that wrote this had no Anthropic key and no route to the API, so the before and after table for #43 and the latency and cost report for #44 have not been produced. Eight cases show a difference only if it is large; add cases before drawing a conclusion from a small one.
+
+### Email parsing: retries, latency and cost
+
+The Anthropic client is built with `maxRetries: 0`, because the SDK otherwise retries twice by itself; `retryingModelProvider` is the one policy: a 429, a 529 (overloaded), any 5xx or a connection that broke is tried once more after 500 ms, and a request the API refused (any other 4xx) is not. Each parse logs one line, `[ingest] parse`, with the item id, `latencyMs` (including any retry), `inputTokens`, `outputTokens`, `attempts` and `stopReason`, and never any of the email. A reply that stopped at `max_tokens` goes to review with a note that says it was cut off, not "invalid JSON". Look at the lines in the Supabase dashboard (**Edge Functions → inbox-ingest → Logs**).
 
 ### Calendar feed
 
@@ -424,10 +462,10 @@ already typed.
 `price_drop` insights remain fixtures — every flight-price API (Duffel, Amadeus)
 requires a registered key, which this integration deliberately avoids.
 
-The `api/inbox/ingest.ts` endpoint runs server-side on Vercel Functions. It accepts either a
-direct JSON body (carrying an explicit `userId`) or an inbound-email webhook via
+The `inbox-ingest` Edge Function (`supabase/functions/inbox-ingest/index.ts`, logic in `_shared/inboxIngest.ts`) runs server-side on Supabase. It checks the shared secret first, then accepts either a
+direct JSON body (carrying an explicit `userId`, checked with zod) or an inbound-email webhook via
 `?provider=…`, in which case `lib/inboundEmail.ts` normalises the provider's payload and the
-user is resolved from the recipient's plus-tag token. It then accepts a forwarded email, creates a placeholder inbox item, calls Claude Haiku to extract booking details, and updates the item with parsed data or marks it `needs_review` if confidence is below 0.5. The inbox subscribes to Supabase Realtime so the UI updates automatically when items are inserted or updated.
+user is resolved from the recipient's plus-tag token. It writes a placeholder inbox item, asks the model for the booking details, checks the reply (`parseModelReply`) and updates the item with the reading, or marks it `needs_review` when confidence is below 0.5, the reply does not match the expected shape, or the model could not be reached. The item's id is a hash of the email, so **the same email delivered twice is one inbox item**. Each delivery first *claims* the item in one atomic statement (insert, ignoring a row that is already there). A delivery that does not win the claim changes nothing, so a failed or overlapping second delivery cannot erase a good result: if the email was already read it answers 200 with the same item, and if another delivery is still reading it, it answers 503 with `Retry-After: 600`, so the provider delivers it again instead of treating it as done. A repeat of an email whose earlier attempt ended without a reading (the model was down) takes the item over again in one conditional update, and so does one left "parsing" for more than ten minutes, which is a crash, not a slow call. The model sits behind a provider adapter (`anthropicProvider.ts`, with `mockModelProvider.ts` for tests and for running with no key); a provider's raw error is logged, never stored on the item, which the browser can read. The inbox subscribes to Supabase Realtime so the UI updates automatically when items are inserted or updated.
 
 ## Development workflow
 

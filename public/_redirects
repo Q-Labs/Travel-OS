@@ -1,3 +1,5 @@
-# Single-page apps only: put this file at public/_redirects. Every path that is
-# not a real file serves the app, which then routes in the browser.
+# Single-page app: every path that is not a real file serves the app, which then routes in the browser.
+# The calendar feed comes first so a subscribed calendar keeps its address on this domain: it is proxied
+# (status 200, not a redirect) to the Edge Function, which sets `Cache-Control: private`.
+/api/calendar/:token  https://xqathnasmlfzfgtqtqav.supabase.co/functions/v1/calendar-feed?token=:token  200
 /*  /index.html  200

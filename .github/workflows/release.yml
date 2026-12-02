@@ -299,6 +299,24 @@ jobs:
           fi
           npm run db:migrate -- --yes
 
+      # After the migrations, so a function never runs against a schema older than
+      # the one it was written for. Also on a manual redeploy: a function is code,
+      # so rolling the tag back rolls the functions back with it. Server-side bundling
+      # (--use-api) needs no Docker. The access token is given to this step only.
+      # Every function in supabase/functions is deployed; its settings (JWT
+      # verification, import map) are in supabase/config.toml. (#120)
+      - name: Deploy Edge Functions
+        if: steps.fresh.outputs.stale != 'true'
+        env:
+          SUPABASE_ACCESS_TOKEN: ${{ secrets.SUPABASE_ACCESS_TOKEN }}
+          SUPABASE_PROJECT_REF: ${{ vars.SUPABASE_PROJECT_REF }}
+        run: |
+          if [ -z "$SUPABASE_ACCESS_TOKEN" ] || [ -z "$SUPABASE_PROJECT_REF" ]; then
+            echo "::error::SUPABASE_ACCESS_TOKEN / SUPABASE_PROJECT_REF are not set, so the Edge Functions can't be deployed. See README \"Deployment on Netlify\"."
+            exit 1
+          fi
+          npx --yes supabase@3.4.0 functions deploy --use-api --project-ref "$SUPABASE_PROJECT_REF"
+
       # A demo build runs on sample data and says "Demo data" on every screen
       # (#119, lib/demo.ts). Production must never ship one, so a variable that
       # turns it on stops the release here, before anything is built.

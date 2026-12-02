@@ -1,5 +1,5 @@
 import type { z } from 'zod';
-import type * as S from './schemas';
+import type * as S from './schemas.ts';
 
 /**
  * The app's types are inferred from the zod schemas in `schemas.ts`, so a type

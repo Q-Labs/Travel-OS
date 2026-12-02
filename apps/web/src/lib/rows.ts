@@ -10,8 +10,8 @@ import {
   tripDocumentSchema,
   tripRowSchema,
   tripSplitSchema,
-} from './schemas';
-import type { InboxItem, Insight, Traveler, Trip, TripDetail } from './types';
+} from './schemas.ts';
+import type { InboxItem, Insight, Traveler, Trip, TripDetail } from './types.ts';
 
 /**
  * Postgres rows → domain objects, checked against the schemas in `schemas.ts`.
