@@ -23,3 +23,17 @@ describe('the calendar address on the site’s own domain', () => {
     );
   });
 });
+
+describe('the same address while Vercel still hosts the site (until #124)', () => {
+  const vercel = JSON.parse(readFileSync(new URL('../../../vercel.json', import.meta.url), 'utf8')) as {
+    rewrites: { source: string; destination: string }[];
+  };
+
+  it('is rewritten to the same function address as on Netlify, ahead of the rule that serves the app', () => {
+    const netlifyTarget = rules[0]?.[1];
+    const index = vercel.rewrites.findIndex((r) => r.source === '/api/calendar/:token');
+    expect(index).toBe(0);
+    expect(vercel.rewrites[index]?.destination).toBe(netlifyTarget);
+    expect(index).toBeLessThan(vercel.rewrites.findIndex((r) => r.source.startsWith('/((?!api/)')));
+  });
+});

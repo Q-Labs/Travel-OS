@@ -139,7 +139,7 @@ Bump `package.json`'s version (`npm version <patch|minor|major> --no-git-tag-ver
 
 **A release must never be a demo build.** `release.yml` stops, with a message, if a `VITE_DEMO` variable is `true`, and after building it refuses a bundle that contains the demo user. Do not set `VITE_DEMO` on the repository or the `production` environment.
 
-Vercel still hosts the app until #124 moves it. `vercel.json` stays until then.
+Vercel still hosts the app until #124 moves it. `vercel.json` stays until then, and carries the same calendar rewrite as `public/_redirects` (a proxy to the `calendar-feed` Edge Function), so the calendar link works on either host; remove it with #124.
 
 ### 4. Vercel (deployment)
 
