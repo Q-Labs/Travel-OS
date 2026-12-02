@@ -237,6 +237,27 @@ The model's reply is checked before anything is written (`supabase/functions/_sh
 
 The email is untrusted input to the model, so the prompt puts it inside `<email>` tags the system prompt names as data and defangs any tag the email contains (#43); the check above is what holds if the model is persuaded anyway. Each parse logs its latency, tokens, attempts and stop reason (#44), and a transient API error is retried once, with the SDK's own retries turned off. What is and is not defended, with the residual risk, is in the README under "Email parsing". The evaluation harness and its dataset are `scripts/eval/`; **its results have not been produced** (no API key where this was written).
 
+## Site files: headers and routing
+
+Netlify reads two files from the prebuilt upload (`dist/_redirects`, `dist/_headers`, copied from `public/` by the build), so a preview and production send the same thing (#123).
+
+| File | Does |
+| --- | --- |
+| `public/_redirects` | Proxies `/api/calendar/:token` (status 200) to the `calendar-feed` Edge Function, then serves `/index.html` for every other path, so a deep link such as `/app/trip/<id>` loads the app |
+| `public/_headers` | On every path: `Strict-Transport-Security` (one year), `X-Content-Type-Options: nosniff`, `X-Frame-Options: DENY`, `Referrer-Policy: strict-origin-when-cross-origin`, a `Permissions-Policy` that turns off camera, microphone, location, payment and USB, and the Content-Security-Policy below |
+
+| Directive | Allows | Because |
+| --- | --- | --- |
+| `default-src`, `base-uri`, `form-action` | the site | Everything not named is denied |
+| `script-src` | the site only: no inline script, no `eval` | The app is one bundle. `lib/zodConfig.ts` stops zod probing for `eval`, which the policy would report |
+| `style-src` | the site, inline styles, `fonts.googleapis.com` | React and Cobalt set inline style attributes; Cobalt's stylesheet imports its fonts |
+| `font-src` | the site, `data:`, `fonts.gstatic.com` | The font files |
+| `img-src` | the site, `data:`, `upload.wikimedia.org` | Wikipedia's thumbnails |
+| `connect-src` | the site, the Supabase project (https and wss, for Realtime), `api.open-meteo.com`, `geocoding-api.open-meteo.com`, `api.frankfurter.dev`, `en.wikipedia.org` | The only origins the browser calls with `fetch` or a websocket |
+| `object-src`, `frame-ancestors` | nothing | No plugins; the app cannot be framed |
+
+Sign-in with Google or Apple leaves the site by navigation, which `connect-src` does not govern. **What was run:** the unit tests read both files (`siteHeaders.test.ts`); the Playwright suite fetches the built `/_headers`, applies it to every response, opens every screen in demo mode with no violation reported, and confirms an unlisted origin and an inline script are blocked (`e2e/integration/csp.spec.ts`). **Not run:** the headers as Netlify serves them (no site yet), and the signed-in path against the real Supabase project and the three keyless APIs, because demo mode has no Supabase client and the session had no outside network; a unit test pins each origin the browser clients name against the policy instead.
+
 ## Outside services and what they cost
 
 | Service | Used for | Called from | Key | Cost today | What would make it cost money |
@@ -247,6 +268,7 @@ The email is untrusted input to the model, so the prompt puts it inside `<email>
 | Open-Meteo | Weather insights, destination geocoding | Browser and `insights-refresh` | None | Free | **Its free tier is for non-commercial use.** A product that charges, or carries ads, needs their paid plan. Check the terms before launch |
 | Frankfurter | Exchange rates (European Central Bank reference rates) | Browser | None | Free | Nothing known |
 | Wikipedia | Destination summaries | Browser | None | Free | Nothing. The text is CC BY-SA: the attribution link on each blurb is a licence condition |
+| Google Fonts | Cobalt's three typefaces (Space Grotesk, DM Sans, JetBrains Mono), imported by Cobalt's stylesheet | Browser | None | Free | Nothing. Each page view tells Google the visitor's address; self-hosting the fonts would stop that, and is not done |
 | GitHub Actions and Pages | CI; the Playwright report | — | — | Free for a public repository | The repository going private |
 | An inbound-email provider | Receiving forwarded confirmations | Calls `inbox-ingest` | — | Not set up, as far as the repository shows | Depends on the provider chosen |
 

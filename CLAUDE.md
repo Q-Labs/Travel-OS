@@ -26,7 +26,10 @@ apps/web/
                    supabasePort.ts + memoryPort.ts (its two adapters), data.ts (fixtures),
                    db.ts (auth, plus the data functions as the Supabase port),
                    trips.ts (pure trip selectors), supabase.ts (client), utils.ts,
-                   flags.ts (feature flags: VITE_FLAG_*, off unless "true")
+                   flags.ts (feature flags: VITE_FLAG_*, off unless "true"),
+                   zodConfig.ts (turns zod's code generation off; main.tsx imports it first)
+public/          — _redirects and _headers: what Netlify reads from the prebuilt upload (routing, the
+                   calendar proxy, security headers and the Content-Security-Policy)
 supabase/
   functions/     — Supabase Edge Functions (Deno): calendar-feed, inbox-ingest, insights-refresh. <name>/index.ts is only `Deno.serve(handler)`;
                    the handler and its ports live in _shared/ and run under Vitest. Modules shared
@@ -128,6 +131,7 @@ When addressing feedback on a pull request:
 - Code outside the MVP is behind a feature flag or removed. A flag is an exported `FLAG_*` constant in `lib/flags.ts`, read from `VITE_FLAG_<NAME>` and off unless it is exactly `true`; components import it and never read `VITE_FLAG_*` themselves. Keep each flag's comparison inline in its own constant (no helper, no object), or the bundler cannot drop the code behind an off flag. Name the owning issue in a comment, and delete the flag when its feature ships or is cut
 - Every component ships with its story: a `Name.stories.tsx` beside it, one story per variant and state it can really show (default, empty, loading, error, as the component has them), built by `npm run build-storybook` in CI. `components/stories.test.ts` fails and names a component that has none. In a story, set the app's data with `parameters.app`, the URL with `parameters.route`, answer an outside API with `mockFetch` from `src/storybook/fetch.ts`, and make a `lib/db` call answer with `mocked(fn).mockResolvedValue(...)`. Stories are exempt from coverage and from the JSDoc rule
 - Every export under `apps/web/src` has a JSDoc comment saying what it does and, when it is not obvious, why. No types in it: TypeScript owns them. `npm run lint` fails on a missing one (`eslint-plugin-jsdoc`, handbook D27). Tests and stories are exempt. `@param` and `@returns` tags are not required, because for a component with destructured props they only repeat the type, but a tag you do write needs a description
+- The Content-Security-Policy in `public/_headers` lists every outside origin the browser may reach, and forbids inline script and `eval`. A change that calls a new origin, loads a font or image from one, or adds inline script updates that file in the same change (`siteHeaders.test.ts` and `e2e/integration/csp.spec.ts` fail otherwise). Do not add `'unsafe-eval'` or `'unsafe-inline'` to `script-src`: find what needs it
 - No new dependencies without discussion (`@q-labs/cobalt` is the agreed design-system dependency; installing it needs a `read:packages` token, see README)
 - Commit messages: `type(#issue): short description` (e.g. `feat(#7): add AddTripModal wizard`)
 
