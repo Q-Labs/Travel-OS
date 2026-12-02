@@ -22,11 +22,17 @@ describe('createAnthropicProvider', () => {
   });
 
   it('returns the text and the tokens used', async () => {
-    const { client } = fakeClient({ content: [{ type: 'text', text: 'hello' }], usage: { input_tokens: 10, output_tokens: 4 } });
+    const { client } = fakeClient({ content: [{ type: 'text', text: 'hello' }], usage: { input_tokens: 10, output_tokens: 4 }, stop_reason: 'end_turn' });
     expect(await createAnthropicProvider({ client, model: 'm' }).complete(request)).toEqual({
       text: 'hello',
       usage: { inputTokens: 10, outputTokens: 4 },
+      stopReason: 'end_turn',
     });
+  });
+
+  it('leaves the stop reason out when the API gives none', async () => {
+    const { client } = fakeClient({ content: [], usage: { input_tokens: 1, output_tokens: 1 }, stop_reason: null });
+    expect(await createAnthropicProvider({ client, model: 'm' }).complete(request)).not.toHaveProperty('stopReason', expect.anything());
   });
 
   it('reads a reply with no text block as empty text', async () => {

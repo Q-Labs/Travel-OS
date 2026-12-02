@@ -2,6 +2,9 @@ import { z } from 'zod';
 import { bookingCategorySchema } from '../../../apps/web/src/lib/schemas.ts';
 import { fail, ok, type Result } from '../../../apps/web/src/lib/result.ts';
 
+/** A reading with at least this confidence is filed as parsed; below it, the item waits for review. */
+export const REVIEW_THRESHOLD = 0.5;
+
 /** What the model read out of a forwarded email, checked. A missing optional field is already its default. */
 export interface ParsedEmail {
   vendor: string;

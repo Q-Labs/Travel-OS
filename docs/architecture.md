@@ -235,13 +235,15 @@ The pattern settled by the calendar feed, the first function to move (#120). Dec
 
 The model's reply is checked before anything is written (`supabase/functions/_shared/parseModelReply.ts`, #41): a code fence is stripped, then zod checks every field. A reply that fails, whether for a `type` outside the six categories, a `cost` that is not a finite number or null, a `suggested_trip` that is not one of the trips the model was shown, or a `suggested_confidence` outside 0 to 1 (refused, not clamped), sends the item to `needs_review` with a note that names the fields and none of the model's text. A missing cost is stored as 0, because the stored shape has no unknown cost.
 
+The email is untrusted input to the model, so the prompt puts it inside `<email>` tags the system prompt names as data and defangs any tag the email contains (#43); the check above is what holds if the model is persuaded anyway. Each parse logs its latency, tokens, attempts and stop reason (#44), and a transient API error is retried once, with the SDK's own retries turned off. What is and is not defended, with the residual risk, is in the README under "Email parsing". The evaluation harness and its dataset are `scripts/eval/`; **its results have not been produced** (no API key where this was written).
+
 ## Outside services and what they cost
 
 | Service | Used for | Called from | Key | Cost today | What would make it cost money |
 | --- | --- | --- | --- | --- | --- |
 | Supabase | Database, sign-in, Realtime | Browser and functions | Publishable key in the bundle; service-role key on the server | Free plan | Leaving the free plan's limits; a second project; file storage (not used, by decision) |
 | Vercel | Static hosting only, until #124 moves it. The three functions and the daily job have moved to Supabase | — | — | Free plan | Being replaced: see the target |
-| Anthropic | Parsing one forwarded email per call | `inbox-ingest` | Server only | Per email parsed | Volume. Latency, tokens and cost per parse are not measured yet (#44) |
+| Anthropic | Parsing one forwarded email per call | `inbox-ingest` | Server only | Per email parsed: Claude Haiku 4.5 is $1 in / $5 out per million tokens ([Anthropic, read 2 Dec 2026](https://www.anthropic.com/news/claude-haiku-4-5)), about $0.001 for an email of 800 tokens and a 100-token reply by that arithmetic. Not measured on real mail yet (#44's `npm run eval:parser` does it, with a key) | Volume. Note that Haiku 4.5 is now a legacy model; the model is one setting (`INGEST_MODEL`, default in `ingestConfig.ts`) |
 | Open-Meteo | Weather insights, destination geocoding | Browser and `insights-refresh` | None | Free | **Its free tier is for non-commercial use.** A product that charges, or carries ads, needs their paid plan. Check the terms before launch |
 | Frankfurter | Exchange rates (European Central Bank reference rates) | Browser | None | Free | Nothing known |
 | Wikipedia | Destination summaries | Browser | None | Free | Nothing. The text is CC BY-SA: the attribution link on each blurb is a licence condition |
@@ -322,4 +324,5 @@ Stack-level gaps only. Each has an issue.
 | Whether any email provider is pointed at an ingest address | Not recorded in the repository | The owner |
 | GitHub Actions secrets, variables and environments | Not readable from the session that wrote this page | Repository settings |
 | How a hibernating Supabase project treats a scheduled job or an inbound call | Supabase documents the pausing rule and does not document either case. The schedule not running while the database is paused is inference. What the gateway answers an inbound email or a calendar poll while paused was not tested | Pausing a throwaway Free project and watching `cron.job_run_details` and a function call |
+| The injection evaluation (#43) and the latency, token and cost report (#44) | `npm run eval:parser` needs an Anthropic key and a route to the API, which the session that wrote it had neither of. The harness is tested and runs against a mock | Running it with a key, with `--runs=5`, and pasting the output into the pull request or here |
 | Whether the Cron migration, the Vault lookups and `pg_net` work on the live project | The CI stand-ins prove the migration is repeatable and the command is valid SQL, not that Supabase's pg_cron, pg_net and Vault accept it. The session had no write access to the live project | The first release applying the migration, then creating the two Vault secrets and reading `cron.job_run_details` |

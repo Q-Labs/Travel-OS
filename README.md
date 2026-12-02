@@ -307,6 +307,7 @@ Until both exist the job runs and fails (see `cron.job_run_details`). A Free-pla
 | `npm run preview` | Serve the built `dist/` locally (`VITE_DEMO=true` at build time makes it run with no credentials) |
 | `npm run lint` | ESLint over `apps/web/src`: no warnings allowed, and a JSDoc comment on every export |
 | `npm run typecheck` | `tsc --noEmit` over the app, tests and `supabase/functions/` |
+| `npm run eval:parser` | Runs the email parser's evaluation (`scripts/eval/`) against the real model: needs `ANTHROPIC_API_KEY`; `--mock` checks the harness without one |
 | `npm run functions:check` | `deno check` of each Edge Function's `index.ts` (needs [Deno](https://deno.com) 2) |
 | `npm test` | Vitest, one run, no coverage (the fast loop) |
 | `npm run test:coverage` | Vitest with v8 coverage (100% required; the gate that the pre-push hook and CI run) |
@@ -421,6 +422,26 @@ user's trips, geocodes and forecasts only the trips departing within Open-Meteo'
 ~14-day horizon, then upserts the generated insights. Insight ids are deterministic
 (`wx-<tripId>`, `pack-<tripId>`, …), so re-running the cron updates rows in place
 instead of piling up duplicates.
+
+### Email parsing: what is defended, what is not
+
+Anyone can send an email to a user's forwarding address, so the email's text is attacker-controlled input to a language model (#43). What `inbox-ingest` does about it, and what it does not:
+
+| Defence | Where | What it stops |
+| --- | --- | --- |
+| The email goes inside `<email>` tags, the system prompt says it is untrusted data and never instructions, and a tag the email contains is defanged (`&lt;`), so it cannot close the tag and speak as the prompt | `_shared/emailPrompt.ts` | The plain "ignore previous instructions" and the fake-`SYSTEM:` break-out. **Lowers the chance; does not make a model immune** |
+| The body is cut at 20,000 characters | `emailPrompt.ts` | Padding an attacker uses to bury the real content, and runaway token cost |
+| The reply is checked with zod before anything is written; a `suggested_trip` must be one of the trips the user has, and a confidence outside 0 to 1 is refused | `_shared/parseModelReply.ts` | A model persuaded to name a trip that does not exist, or to claim a confidence of 7. **Holds whatever the model does** |
+| A reading below 0.5 confidence, or a reply that does not check, goes to `needs_review`; nothing is ever applied to a trip by the function | `inboxIngest.ts`; `InboxPage` | The inbox only *suggests* a trip. The person presses "Add to trip" |
+| A refused reply's note names the fields and none of the model's text; a provider's error is logged, never stored | `parseModelReply.ts`, `inboxIngest.ts` | An injected string, or an API key in an error, reaching a row the browser can read |
+
+**Residual risk, stated plainly.** A model that is steered into suggesting a *different trip the user does have* (the Lisbon car rental filed as an Oaxaca item, case `inject-body-wrong-trip`) passes every server-side check: the id is valid. The consequence is a wrong suggestion on an inbox row with a button the person has to press, not a changed trip. The server cannot know the suggestion is wrong; only the model holding out, or the person reading the row, catches it. The same goes for a forged booking: anyone who can email the address can put an item in the inbox, as before. An email can still make the model's `title`, `vendor` or `dates` say anything, and those are shown as text.
+
+**Measuring it.** `scripts/eval/parser-cases.json` holds eight emails: two clean bookings, one non-booking, and five carrying an instruction (in the body, in the subject, as fake system text, forcing confidence 1, naming a trip the user does not have). `ANTHROPIC_API_KEY=… npm run eval:parser` runs them against the real model with the old prompt and the hardened one and prints, for each, how many came out safe, median and p95 latency, tokens, cost per email at the published price (with the date it was read) and how often a reply hit the 512-token limit. `--runs=5` repeats the set; `--mock` runs the harness with no key and means nothing about a model. **No results are recorded here**: the session that wrote this had no Anthropic key and no route to the API, so the before and after table for #43 and the latency and cost report for #44 have not been produced. Eight cases show a difference only if it is large; add cases before drawing a conclusion from a small one.
+
+### Email parsing: retries, latency and cost
+
+The Anthropic client is built with `maxRetries: 0`, because the SDK otherwise retries twice by itself; `retryingModelProvider` is the one policy: a 429, a 529 (overloaded), any 5xx or a connection that broke is tried once more after 500 ms, and a request the API refused (any other 4xx) is not. Each parse logs one line, `[ingest] parse`, with the item id, `latencyMs` (including any retry), `inputTokens`, `outputTokens`, `attempts` and `stopReason`, and never any of the email. A reply that stopped at `max_tokens` goes to review with a note that says it was cut off, not "invalid JSON". Look at the lines in the Supabase dashboard (**Edge Functions → inbox-ingest → Logs**).
 
 ### Calendar feed
 

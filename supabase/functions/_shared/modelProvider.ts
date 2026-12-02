@@ -5,10 +5,14 @@ export interface ModelRequest {
   maxTokens: number;
 }
 
-/** What came back: the reply text, and how many tokens it cost when the provider says. */
+/** What came back: the reply text, and, when the provider says, what it cost and why it stopped. */
 export interface ModelReply {
   text: string;
   usage?: { inputTokens: number; outputTokens: number };
+  /** Why the model stopped. `max_tokens` means the reply was cut off at the limit. */
+  stopReason?: string;
+  /** How many calls it took, when a retry wrapper made them. */
+  attempts?: number;
 }
 
 /**

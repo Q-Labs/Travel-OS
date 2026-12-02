@@ -21,6 +21,7 @@ export function createAnthropicProvider({
       return {
         text: first?.type === 'text' ? first.text : '',
         usage: { inputTokens: message.usage.input_tokens, outputTokens: message.usage.output_tokens },
+        ...(message.stop_reason ? { stopReason: message.stop_reason } : {}),
       };
     },
   };

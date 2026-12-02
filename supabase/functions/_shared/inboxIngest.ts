@@ -3,8 +3,8 @@ import { extractInboxToken, normalizeInboundEmail } from '../../../apps/web/src/
 import { bookingSourceSchema } from '../../../apps/web/src/lib/schemas.ts';
 import type { Result } from '../../../apps/web/src/lib/result.ts';
 import { buildPrompt, type TripOffer } from './emailPrompt.ts';
-import type { ModelProvider } from './modelProvider.ts';
-import { parseModelReply } from './parseModelReply.ts';
+import type { ModelProvider, ModelReply } from './modelProvider.ts';
+import { parseModelReply, REVIEW_THRESHOLD } from './parseModelReply.ts';
 import { secretsMatch } from './secret.ts';
 
 /** An inbox item as it is first written: the email, not yet read. */
@@ -190,7 +190,7 @@ export function createIngestHandler({
     }
 
     const trips = await store.activeTrips(userId);
-    const update = await readEmail(provider, email, trips);
+    const update = await readEmail({ provider, email, trips, id, now });
     const finished = await store.finishItem(userId, id, update);
     if (!finished.ok) {
       return Response.json({ error: 'Failed to persist parsed item', id }, { status: 500 });
@@ -199,28 +199,59 @@ export function createIngestHandler({
   };
 }
 
-/** Asks the model and checks the answer. Anything that goes wrong becomes a note on the item, not an error to the caller. */
-async function readEmail(
-  provider: ModelProvider,
-  email: { from: string; subject: string; text: string },
-  trips: TripOffer[],
-): Promise<ItemUpdate> {
-  let text: string;
+/**
+ * Asks the model and checks the answer. Anything that goes wrong becomes a note
+ * on the item, not an error to the caller. How long the call took and what it
+ * cost in tokens is logged either way (#44), without a word of the email.
+ */
+async function readEmail({
+  provider,
+  email,
+  trips,
+  id,
+  now,
+}: {
+  provider: ModelProvider;
+  email: { from: string; subject: string; text: string };
+  trips: TripOffer[];
+  id: string;
+  now: () => Date;
+}): Promise<ItemUpdate> {
+  const started = now().getTime();
+  let reply: ModelReply;
   try {
-    ({ text } = await provider.complete(buildPrompt(email, trips)));
+    reply = await provider.complete(buildPrompt(email, trips));
   } catch (err) {
     console.error('[ingest] model call failed', err);
+    console.info('[ingest] parse', {
+      id, latencyMs: now().getTime() - started, inputTokens: null, outputTokens: null,
+      attempts: null, stopReason: null, failed: true,
+    });
     return { status: 'needs_review', note: MODEL_UNAVAILABLE_NOTE };
+  }
+  console.info('[ingest] parse', {
+    id,
+    latencyMs: now().getTime() - started,
+    inputTokens: reply.usage?.inputTokens ?? null,
+    outputTokens: reply.usage?.outputTokens ?? null,
+    attempts: reply.attempts ?? 1,
+    stopReason: reply.stopReason ?? null,
+  });
+
+  // A reply cut off at the token limit is not JSON, and "not valid JSON" would send
+  // whoever reads the note looking for the wrong thing.
+  if (reply.stopReason === 'max_tokens') {
+    return { status: 'needs_review', note: 'The reply was cut off at the length limit. Review the email by hand.' };
   }
 
   // Checked before anything is written (#41): a reply that does not match goes to
   // review with a note naming the field, instead of being filed as it is.
-  const reply = parseModelReply(text, trips.map((trip) => trip.id));
-  if (!reply.ok) return { status: 'needs_review', note: reply.error.message };
+  const checked = parseModelReply(reply.text, trips.map((trip) => trip.id));
+  if (!checked.ok) return { status: 'needs_review', note: checked.error.message };
 
-  const { data } = reply;
+  const { data } = checked;
   return {
-    status: data.suggested_confidence >= 0.5 ? 'parsed' : 'needs_review',
+    status: data.suggested_confidence >= REVIEW_THRESHOLD ? 'parsed' : 'needs_review',
     vendor: data.vendor,
     parsed: {
       type: data.type,

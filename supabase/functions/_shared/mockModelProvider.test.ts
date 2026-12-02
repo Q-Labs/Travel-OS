@@ -11,6 +11,11 @@ describe('mockModelProvider', () => {
     expect(provider.requests).toEqual([request]);
   });
 
+  it('can also report usage, a stop reason and attempts, as the real adapters do', async () => {
+    const extra = { usage: { inputTokens: 3, outputTokens: 4 }, stopReason: 'max_tokens', attempts: 2 };
+    expect(await mockModelProvider('x', extra).complete(request)).toEqual({ text: 'x', ...extra });
+  });
+
   it('can compute the reply, or throw', async () => {
     expect((await mockModelProvider((r) => r.user + '!').complete(request)).text).toBe('u!');
     await expect(mockModelProvider(() => { throw new Error('down'); }).complete(request)).rejects.toThrow('down');

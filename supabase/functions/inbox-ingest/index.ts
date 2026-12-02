@@ -6,6 +6,7 @@ import { createAnthropicProvider } from '../_shared/anthropicProvider.ts';
 import { loadIngestConfig } from '../_shared/ingestConfig.ts';
 import { createIngestHandler } from '../_shared/inboxIngest.ts';
 import { mockModelProvider } from '../_shared/mockModelProvider.ts';
+import { retryingModelProvider } from '../_shared/retryingModelProvider.ts';
 import { supabaseInboxStore } from '../_shared/supabaseInboxStore.ts';
 
 // Throws, naming the variable, when a secret is missing: the function does not start half-configured.
@@ -20,7 +21,13 @@ Deno.serve(
     provider:
       config.provider === 'mock'
         ? mockModelProvider()
-        : createAnthropicProvider({ client: new Anthropic({ apiKey: config.anthropicApiKey }), model: config.model }),
+        : // maxRetries: 0 turns off the SDK's own retries, so the retry policy is the one in retryingModelProvider.
+          retryingModelProvider(
+            createAnthropicProvider({
+              client: new Anthropic({ apiKey: config.anthropicApiKey, maxRetries: 0 }),
+              model: config.model,
+            }),
+          ),
     secret: config.ingestSecret,
     now: () => new Date(),
   }),

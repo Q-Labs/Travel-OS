@@ -35,6 +35,8 @@ supabase/
                    deno.json is the import map; keep its versions equal to package.json's.
                    `npm run functions:check` type-checks every index.ts on Deno.
   config.toml    — per-function settings (verify_jwt, import map)
+scripts/eval/    — the email parser's evaluation: parser-cases.json (dataset) and parser.ts (run with a key); the
+                   scoring and statistics are in supabase/functions/_shared/parserEval.ts, which has tests
   migrations/
 docs/
   architecture.md    — the system as built; updated in the same PR as the code it describes

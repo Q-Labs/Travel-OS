@@ -56,10 +56,10 @@ function makeStore(opts: { trips?: typeof TRIP[]; token?: string | null; startFa
   return { store, items };
 }
 
-function setup(opts: Parameters<typeof makeStore>[0] & { reply?: unknown; provider?: ReturnType<typeof mockModelProvider> } = {}) {
+function setup(opts: Parameters<typeof makeStore>[0] & { reply?: unknown; provider?: ReturnType<typeof mockModelProvider>; clock?: () => Date } = {}) {
   const { store, items } = makeStore(opts);
   const provider = opts.provider ?? mockModelProvider(JSON.stringify('reply' in opts ? opts.reply : REPLY));
-  const handler = createIngestHandler({ store, provider, secret: SECRET, now: () => NOW });
+  const handler = createIngestHandler({ store, provider, secret: SECRET, now: opts.clock ?? (() => NOW) });
   return { handler, store, items, provider };
 }
 
@@ -365,6 +365,51 @@ describe('what the model returned', () => {
     const { handler, items } = setup({ provider: mockModelProvider(() => { throw 'down'; }) });
     expect((await handler(post(VALID_BODY))).status).toBe(200);
     expect(lastUpdate(items)).toMatchObject({ status: 'needs_review' });
+  });
+});
+
+describe('what is recorded about each parse (#44)', () => {
+  /** A clock that moves by `stepMs` each time it is read. */
+  const steppingClock = (stepMs: number) => {
+    let t = NOW.getTime();
+    return () => new Date((t += stepMs));
+  };
+
+  it('logs how long the parse took and what it cost in tokens, and nothing from the email', async () => {
+    const info = vi.spyOn(console, 'info').mockImplementation(() => {});
+    const provider = mockModelProvider(JSON.stringify(REPLY), { usage: { inputTokens: 812, outputTokens: 96 }, stopReason: 'end_turn', attempts: 2 });
+    const { handler } = setup({ provider, clock: steppingClock(40) });
+    const { id } = (await (await handler(post(VALID_BODY))).json()) as { id: string };
+    expect(info).toHaveBeenCalledTimes(1);
+    const [label, record] = info.mock.calls[0] as [string, Record<string, unknown>];
+    expect(label).toBe('[ingest] parse');
+    expect(record).toEqual({ id, latencyMs: expect.any(Number), inputTokens: 812, outputTokens: 96, attempts: 2, stopReason: 'end_turn' });
+    expect(record['latencyMs']).toBeGreaterThan(0);
+    expect(JSON.stringify(record)).not.toContain('Flight AA123');
+  });
+
+  it('logs a parse whose provider reports no usage, with the fields it has', async () => {
+    const info = vi.spyOn(console, 'info').mockImplementation(() => {});
+    const { handler } = setup();
+    await handler(post(VALID_BODY));
+    const [, record] = info.mock.calls[0] as [string, Record<string, unknown>];
+    expect(record).toMatchObject({ latencyMs: 0, inputTokens: null, outputTokens: null, attempts: 1, stopReason: null });
+  });
+
+  it('sends a reply that was cut off at the length limit to review, and says why', async () => {
+    vi.spyOn(console, 'info').mockImplementation(() => {});
+    const cut = mockModelProvider('{"vendor": "AA", "type"', { stopReason: 'max_tokens' });
+    const { handler, items } = setup({ provider: cut });
+    expect((await handler(post(VALID_BODY))).status).toBe(200);
+    expect(lastUpdate(items)).toEqual({ status: 'needs_review', note: expect.stringMatching(/cut off/i) });
+  });
+
+  it('still logs when the model call fails, with no usage', async () => {
+    vi.spyOn(console, 'error').mockImplementation(() => {});
+    const info = vi.spyOn(console, 'info').mockImplementation(() => {});
+    const { handler } = setup({ provider: mockModelProvider(() => { throw new Error('down'); }), clock: steppingClock(5) });
+    await handler(post(VALID_BODY));
+    expect(info.mock.calls[0]?.[1]).toMatchObject({ outputTokens: null, failed: true });
   });
 });
 
