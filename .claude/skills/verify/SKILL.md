@@ -74,7 +74,7 @@ For a UI change, check it against the Front-End Checklist and fix Critical and H
 ## What this sandbox cannot do
 
 - There are no Supabase credentials here, so the real sign-in, the Realtime updates and every write to the database cannot be tried. The bypass skips auth and the app runs on fixtures.
-- The serverless functions in `api/` (inbox ingest, insights refresh, calendar feed) are covered by their unit tests only. Outbound internet is allow-listed, so the Claude API and Open-Meteo calls cannot be tried live.
+- The Edge Functions in `supabase/functions/` (inbox ingest, insights refresh, calendar feed) are covered by their unit tests, plus `npm run functions:check`, which type-checks them on Deno. Outbound internet is allow-listed, so the Claude API and Open-Meteo calls cannot be tried live.
 - Nothing here checks migrations against a real Postgres. Do not claim that for a change under `supabase/`.
 
 Say which of these you could not check when you write the Verification section of the PR.

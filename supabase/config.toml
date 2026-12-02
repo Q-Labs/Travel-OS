@@ -12,3 +12,9 @@ import_map = "./functions/deno.json"
 [functions.inbox-ingest]
 verify_jwt = false
 import_map = "./functions/deno.json"
+
+# Supabase Cron calls this daily with a secret header (see the migration that schedules it); it
+# cannot send a Supabase JWT. The function checks INSIGHTS_REFRESH_SECRET itself, first.
+[functions.insights-refresh]
+verify_jwt = false
+import_map = "./functions/deno.json"

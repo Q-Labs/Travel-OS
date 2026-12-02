@@ -13,6 +13,6 @@
     "strict": true,
     "types": ["vite/client", "vitest/globals", "@testing-library/jest-dom", "node"]
   },
-  "include": ["apps/web/src", "apps/web/vitest.setup.ts", "apps/web/src/**/*.test.ts", "apps/web/src/**/*.test.tsx", "api", "supabase/functions", ".storybook"],
+  "include": ["apps/web/src", "apps/web/vitest.setup.ts", "apps/web/src/**/*.test.ts", "apps/web/src/**/*.test.tsx", "supabase/functions", ".storybook"],
   "exclude": ["supabase/functions/*/index.ts"]
 }

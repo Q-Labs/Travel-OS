@@ -18,13 +18,13 @@ flowchart LR
 
     subgraph host["Vercel"]
         spa["Single-page app<br/>React + Vite, static files"]
-        refresh["api/insights/refresh"]
-        cron["Vercel Cron<br/>daily 06:00 UTC"]
     end
 
     subgraph supa["Supabase"]
         feed["Edge Function<br/>calendar-feed"]
         ingest["Edge Function<br/>inbox-ingest"]
+        refresh["Edge Function<br/>insights-refresh"]
+        cron["Supabase Cron<br/>daily 06:00 UTC"]
         auth["Auth"]
         api["Data API<br/>row-level security"]
         rt["Realtime"]
@@ -57,7 +57,7 @@ flowchart LR
 | The app | The browser, served as static files | The signed-in user, through row-level security | `apps/web/src/` |
 | Sign-in | Supabase Auth: magic link, password, Google, Apple | — | `lib/db.ts` |
 | Inbox ingest | A Supabase Edge Function (#121) | The service role | `supabase/functions/inbox-ingest/index.ts`, logic in `supabase/functions/_shared/inboxIngest.ts` |
-| Insights refresh | A Vercel Function, started by Vercel Cron | The service role | `api/insights/refresh.ts` |
+| Insights refresh | A Supabase Edge Function, started by Supabase Cron (#122) | The service role | `supabase/functions/insights-refresh/index.ts`, logic in `supabase/functions/_shared/insightsRefresh.ts`; the schedule is `supabase/migrations/20261202000000_schedule_insights_refresh.sql` |
 | Calendar feed | A Supabase Edge Function, reached through the site's own domain (#120) | The service role | `supabase/functions/calendar-feed/index.ts`, logic in `supabase/functions/_shared/calendarFeed.ts` |
 | Schema | SQL files, tested in CI and applied by the release (`npm run db:migrate`) | — | `supabase/migrations/` |
 
@@ -73,7 +73,7 @@ flowchart TB
     ctx --> dbts["lib/db.ts<br/><i>every Supabase call</i>"]
     dbts --> client["lib/supabase.ts"]
     dbts --> rows["lib/rows.ts<br/><i>row to domain mappers</i>"]
-    fns["api/*<br/><i>server functions</i>"] --> rows
+    fns["supabase/functions/*<br/><i>server functions</i>"] --> rows
     fns --> pure["lib/insights.ts · lib/ical.ts · lib/inboundEmail.ts<br/>lib/clients/*<br/><i>pure, dependencies injected</i>"]
     molecules -. "two molecules fetch keyless APIs" .-> pure
 ```
@@ -83,7 +83,7 @@ flowchart TB
 | A component level imports from its own level or below, never above | `components/layers.test.ts` |
 | Anything Cobalt provides is imported, not rebuilt | `components/cobalt-usage.test.ts` |
 | Only organisms and pages call `useApp()` | Convention in `CLAUDE.md` |
-| Pure logic takes its clock and its `fetch` as arguments | Convention; every `lib/clients/*` and `api/*` handler does |
+| Pure logic takes its clock and its `fetch` as arguments | Convention; every `lib/clients/*` and `supabase/functions/_shared/*` handler does |
 | The server functions import pure modules from `apps/web/src/lib/` by relative path; a module an Edge Function reaches imports its neighbours with the `.ts` extension | `npm run functions:check` (Deno resolves every import) |
 | Every component has a story file beside it, one story per variant and state, and Storybook builds in CI (D26) | `components/stories.test.ts`, and the `build-storybook` step in CI (#128) |
 | Every export under `apps/web/src` has a JSDoc comment (what it does and why, no types), with no lint warnings allowed. The kit's `@param` and `@returns` rules are off: for a component with destructured props they only repeat the type | `eslint-plugin-jsdoc` in `eslint.config.js` (D27, #129) |
@@ -150,7 +150,7 @@ Every read and write goes through one `DataPort` (`lib/dataPort.ts`), and every 
 
 ## Boundaries and their schemas
 
-Every place data enters or leaves the app's own code is guarded by a schema in `lib/schemas.ts`. The browser and the serverless functions under `api/` import that one file. Unknown keys are dropped, not refused, and a field added later is optional, so a document saved before the change still parses.
+Every place data enters or leaves the app's own code is guarded by a schema in `lib/schemas.ts`. The browser and the Edge Functions under `supabase/functions/` import that one file. Unknown keys are dropped, not refused, and a field added later is optional, so a document saved before the change still parses.
 
 | Boundary | Direction | Guarded by | When it does not parse |
 | --- | --- | --- | --- |
@@ -204,10 +204,18 @@ erDiagram
 | Function | Started by | Caller proves itself with | Reads | Writes | Outside call |
 | --- | --- | --- | --- | --- | --- |
 | `inbox-ingest` (Edge Function) | An email provider's webhook (Postmark, SendGrid or Cloudflare shapes), or a direct post | A shared secret, checked before the body is read (JWT verification is off) | The user's active trips; the inbox token | `inbox_items`: one row per email, keyed by a hash of it | The model, through a provider adapter, to parse the email |
-| `insights/refresh` | Vercel Cron daily, or by hand | A secret from the scheduler, or the shared secret | Trips and trip details for every user | `insights`: upsert generated rows, prune stale ones | Open-Meteo: geocode and forecast |
+| `insights-refresh` (Edge Function) | Supabase Cron daily at 06:00 UTC, or by hand | The `x-cron-secret` header, checked against `INSIGHTS_REFRESH_SECRET` (JWT verification is off) | Trips and trip details for every user | `insights`: upsert generated rows, prune stale ones | Open-Meteo: geocode and forecast |
 | `calendar-feed` (Edge Function) | A calendar app, on its own schedule, at `/api/calendar/<token>` on the site | The user's token in the address | Trips and trip details for one user | Nothing | None |
 
-Each is written as a factory that takes its ports (the database, the clock, `fetch`), with the production wiring beside it. That is why they are fully tested without a network, and why the calendar feed moved from Vercel to Deno without a rewrite. The feed (#120) and the ingest (#121) have moved; the insights refresh is still a Vercel Function under `api/` until #122.
+Each is written as a factory that takes its ports (the database, the clock, `fetch`), with the production wiring beside it. That is why they are fully tested without a network, and why the calendar feed moved from Vercel to Deno without a rewrite. All three have moved (#120, #121, #122); `api/` is gone and Vercel now only serves the static site until #124.
+
+### The daily job on Supabase Cron
+
+`20261202000000_schedule_insights_refresh.sql` calls `cron.schedule('insights-refresh', '0 6 * * *', …)`. A schedule with an existing name is replaced, so the migration can run twice and leave one job; CI checks that after both runs (`scripts/ci/supabase-cron-stub.sql` stands in for pg_cron, pg_net and Vault on the plain Postgres the job uses). The job's command has `pg_net` POST to `<project_url>/functions/v1/insights-refresh` with the header `x-cron-secret`; both values come from Supabase Vault at run time (`project_url` and `insights_refresh_secret`), so the migration, which is public, holds no credential. A missing Vault secret makes the job fail and say so in `cron.job_run_details`; it does not stop anything else.
+
+**What a hibernating free-tier project does with the schedule.** Supabase pauses a Free-plan project that has had too little activity for a week, and never pauses a paid one ([Supabase FAQ](https://supabase.com/kb/faqs/platform/free-project-pausing)). A paused project has no running database, and `pg_cron` runs inside the database, so **no scheduled run happens while the project is paused**. That is the reasoning, not a Supabase statement: Supabase does not document what a scheduled job does in a paused project, nor whether a job's own queries count as activity, so this page does not rely on the job keeping the project awake. What does count is real requests from the app and visits to the dashboard, and the calendar feed and the signed-in app both make them. Consequences, checked against the docs on 2 Dec 2026: a project nobody opens for a week will pause and the daily job will stop with it; restoring the project from the dashboard resumes the schedule, and the next 06:00 run refreshes everything (the job rewrites all insights, so a missed run costs staleness, not data). An inbound email or a calendar poll to a paused project is a request to a database that is not running; this page has not verified what the gateway answers. The fixes, if it matters, are a paid plan or an external daily request; neither is in this change.
+
+**Edge Function limits that apply to the refresh** ([Supabase limits](https://supabase.com/docs/guides/functions/limits)): 150 seconds of wall-clock time on the Free plan and 2 seconds of CPU per worker, not counting waiting on the network. The refresh is almost all waiting (database and Open-Meteo calls), but it does one forecast and one geocode per near-term trip per user in turn, so it will reach the wall-clock limit at some number of users. Not measured; at today's volume (one account) it is far from it. The job reports `failed` per user rather than stopping, and a partial run is safe to repeat.
 
 ### Edge Functions: shared code and deployment
 
@@ -232,9 +240,9 @@ The model's reply is checked before anything is written (`supabase/functions/_sh
 | Service | Used for | Called from | Key | Cost today | What would make it cost money |
 | --- | --- | --- | --- | --- | --- |
 | Supabase | Database, sign-in, Realtime | Browser and functions | Publishable key in the bundle; service-role key on the server | Free plan | Leaving the free plan's limits; a second project; file storage (not used, by decision) |
-| Vercel | Static hosting, three functions, one daily job | — | — | Free plan | Being replaced: see the target |
+| Vercel | Static hosting only, until #124 moves it. The three functions and the daily job have moved to Supabase | — | — | Free plan | Being replaced: see the target |
 | Anthropic | Parsing one forwarded email per call | `inbox-ingest` | Server only | Per email parsed | Volume. Latency, tokens and cost per parse are not measured yet (#44) |
-| Open-Meteo | Weather insights, destination geocoding | Browser and `insights/refresh` | None | Free | **Its free tier is for non-commercial use.** A product that charges, or carries ads, needs their paid plan. Check the terms before launch |
+| Open-Meteo | Weather insights, destination geocoding | Browser and `insights-refresh` | None | Free | **Its free tier is for non-commercial use.** A product that charges, or carries ads, needs their paid plan. Check the terms before launch |
 | Frankfurter | Exchange rates (European Central Bank reference rates) | Browser | None | Free | Nothing known |
 | Wikipedia | Destination summaries | Browser | None | Free | Nothing. The text is CC BY-SA: the attribution link on each blurb is a licence condition |
 | GitHub Actions and Pages | CI; the Playwright report | — | — | Free for a public repository | The repository going private |
@@ -262,7 +270,7 @@ flowchart LR
 | Deploy | Outside the repository | Vercel's own build. CI does not gate it |
 | Migrations | Nowhere | No job applies or tests them |
 
-Coverage is measured over `app/`, `components/`, `lib/` and `api/`. Five files are excluded: `lib/types.ts`, `lib/data.ts`, `lib/utils.ts`, `lib/supabase.ts` and `app/AppContext.tsx`.
+Coverage is measured over `app/`, `components/`, `lib/` and `supabase/functions/` (not each function's `index.ts`). Five files are excluded: `lib/types.ts`, `lib/data.ts`, `lib/utils.ts`, `lib/supabase.ts` and `app/AppContext.tsx`.
 
 | Tool | Version here | Handbook baseline |
 | --- | --- | --- |
@@ -296,7 +304,7 @@ Stack-level gaps only. Each has an issue.
 | Standard | Here | Issue |
 | --- | --- | --- |
 | Netlify, built on GitHub Actions; previews per pull request; release from a tag | The workflows are in the repository (#60) but not switched on: no Netlify site or secrets yet, and Vercel's Git build is still the host. See "Deployment on Netlify" in the README | #123, #124 |
-| Server code in Supabase Edge Functions; scheduled jobs on Supabase Cron | The calendar feed (#120) and inbox ingest (#121) are Edge Functions. The insights refresh is still a Vercel Function, and the daily job is still Vercel Cron | #122 |
+| Server code in Supabase Edge Functions; scheduled jobs on Supabase Cron | All three functions are Edge Functions (#120, #121, #122) and the daily job is a Supabase Cron entry created by a migration. The schedule's address and secret are read from Supabase Vault when it runs, so the owner creates two Vault secrets once (README, "Insights") | — |
 | Migrations tested in CI and applied on release | Tested in CI (#116). The release applies them before a deploy, but the release is not switched on yet: it needs `DIRECT_URL` and the Netlify secrets | #115, #124 |
 | zod at every boundary | Rows, stored documents and writes are parsed (#117), and so is the model's reply (#41). Nothing at a boundary is cast | — |
 | Model calls behind a provider adapter with a mock; model name from configuration | Done (#121): `ModelProvider`, `anthropicProvider.ts`, `mockModelProvider.ts`, and `ingestConfig.ts`, the one file that names a model or reads a secret | — |
@@ -313,4 +321,5 @@ Stack-level gaps only. Each has an issue.
 | Why Vercel stopped deploying | Read from one field of the deployment record | The Vercel project's Git settings |
 | Whether any email provider is pointed at an ingest address | Not recorded in the repository | The owner |
 | GitHub Actions secrets, variables and environments | Not readable from the session that wrote this page | Repository settings |
-| How a hibernating Supabase project treats a scheduled job or an inbound call | Not looked up | #122 |
+| How a hibernating Supabase project treats a scheduled job or an inbound call | Supabase documents the pausing rule and does not document either case. The schedule not running while the database is paused is inference. What the gateway answers an inbound email or a calendar poll while paused was not tested | Pausing a throwaway Free project and watching `cron.job_run_details` and a function call |
+| Whether the Cron migration, the Vault lookups and `pg_net` work on the live project | The CI stand-ins prove the migration is repeatable and the command is valid SQL, not that Supabase's pg_cron, pg_net and Vault accept it. The session had no write access to the live project | The first release applying the migration, then creating the two Vault secrets and reading `cron.job_run_details` |

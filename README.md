@@ -144,9 +144,9 @@ Vercel still hosts the app until #124 moves it. `vercel.json` stays until then.
 ### 4. Vercel (deployment)
 
 1. Import the repository in the [Vercel dashboard](https://vercel.com/new).
-2. Set the **Root Directory** to `.` (the repo root) — Vite and the API functions are both configured from `vite.config.ts` and `vercel.json`.
+2. Set the **Root Directory** to `.` (the repo root) — Vite is configured from `vite.config.ts` and `vercel.json`; the server functions are Supabase Edge Functions, not Vercel's.
 3. Add all environment variables from the table below in **Settings → Environment Variables**.
-4. Deploy. Vercel turns each file under the repo-root `api/` directory into a serverless function — that location is the convention it discovers, which is why the functions live there rather than beside the app source.
+4. Deploy. Vercel serves only the static site; the server functions are deployed to Supabase by the release workflow.
 
 To send a test email to the ingest endpoint after deploying:
 
@@ -209,12 +209,12 @@ curl -X POST "https://<project-ref>.supabase.co/functions/v1/inbox-ingest?provid
   }'
 ```
 
-To trigger an insights refresh by hand (the cron does this daily at 06:00 UTC):
+To trigger an insights refresh by hand (Supabase Cron does this daily at 06:00 UTC):
 
 ```bash
-curl -X POST https://<your-vercel-domain>/api/insights/refresh \
+curl -X POST https://<project-ref>.supabase.co/functions/v1/insights-refresh \
   -H "Content-Type: application/json" \
-  -H "x-ingest-secret: <INGEST_SECRET>" \
+  -H "x-cron-secret: <INSIGHTS_REFRESH_SECRET>" \
   -d '{ "userId": "<supabase-user-uuid>" }'
 ```
 
@@ -280,14 +280,20 @@ Components import the flag from `lib/flags.ts` and never read the variable; `fla
 | `INGEST_MODEL` | Optional. The model's name; the default is in `ingestConfig.ts`, the only place a model is named |
 | `INGEST_MODEL_PROVIDER` | Optional. `anthropic` (default) or `mock`, which answers a reading that goes to review and needs no key: for running the function locally |
 
-**The insights refresh** is still a Vercel Function until #122, and reads these from Vercel's environment:
+**The insights refresh Edge Function** (`insights-refresh`, #122) reads one secret, set the same way:
 
 | Variable | Description |
 |---|---|
-| `SUPABASE_URL` | Your Supabase project URL (server-side, without `VITE_` prefix) |
-| `SUPABASE_SERVICE_ROLE_KEY` | Supabase service-role key — bypasses RLS; keep secret |
-| `INGEST_SECRET` | The same shared secret, sent in the `x-ingest-secret` header for a manual refresh |
-| `CRON_SECRET` | Secret Vercel Cron sends as `Authorization: Bearer …` when invoking the insights refresh |
+| `INSIGHTS_REFRESH_SECRET` | Required. What the scheduler (or you) sends in the `x-cron-secret` header. An unset secret refuses every caller |
+
+**The daily schedule** is created by the migration `20261202000000_schedule_insights_refresh.sql`, which holds no secret. It reads two **Vault** secrets when it runs, which you create once in the Supabase SQL editor (**Settings → Vault** works too):
+
+```sql
+select vault.create_secret('https://<project-ref>.supabase.co', 'project_url');
+select vault.create_secret('<the value of INSIGHTS_REFRESH_SECRET>', 'insights_refresh_secret');
+```
+
+Until both exist the job runs and fails (see `cron.job_run_details`). A Free-plan project that nobody opens for a week is paused, and no schedule runs while it is paused: see "The daily job on Supabase Cron" in `docs/architecture.md`.
 
 `SUPABASE_SERVICE_ROLE_KEY` and `ANTHROPIC_API_KEY` are available in your Supabase project (**Settings → API**) and [Anthropic Console](https://console.anthropic.com) respectively.
 
@@ -300,7 +306,7 @@ Components import the flag from `lib/flags.ts` and never read the variable; `fla
 | `npm run db:migrate` | Apply pending `supabase/migrations/` to the database in `DIRECT_URL` (the Supabase CLI, pinned; it asks first) |
 | `npm run preview` | Serve the built `dist/` locally (`VITE_DEMO=true` at build time makes it run with no credentials) |
 | `npm run lint` | ESLint over `apps/web/src`: no warnings allowed, and a JSDoc comment on every export |
-| `npm run typecheck` | `tsc --noEmit` over the app, tests, `api/` and `supabase/functions/` |
+| `npm run typecheck` | `tsc --noEmit` over the app, tests and `supabase/functions/` |
 | `npm run functions:check` | `deno check` of each Edge Function's `index.ts` (needs [Deno](https://deno.com) 2) |
 | `npm test` | Vitest, one run, no coverage (the fast loop) |
 | `npm run test:coverage` | Vitest with v8 coverage (100% required; the gate that the pre-push hook and CI run) |
@@ -349,10 +355,10 @@ graph TD
     Ingest -->|"parse email body"| Claude["Anthropic\nClaude Haiku"]
     Claude -->|"structured booking JSON"| Ingest
     Ingest -->|"insert / update inbox_items"| Supabase
-    Cron["Vercel Cron\ndaily 06:00 UTC"] -->|"GET /api/insights/refresh"| Vercel
-    Vercel -->|"geocode + forecast"| OpenMeteo["Open-Meteo\n(no API key)"]
-    OpenMeteo -->|"daily forecast"| Vercel
-    Vercel -->|"upsert insights"| Supabase
+    Cron["Supabase Cron\ndaily 06:00 UTC"] -->|"POST, x-cron-secret"| Refresh["Supabase Edge Function\ninsights-refresh"]
+    Refresh -->|"geocode + forecast"| OpenMeteo["Open-Meteo\n(no API key)"]
+    OpenMeteo -->|"daily forecast"| Refresh
+    Refresh -->|"upsert insights"| Supabase
 ```
 
 ### Code layout
@@ -386,14 +392,12 @@ apps/web/
                    flags.ts (feature flags, off by default),
                    clients/ — openMeteo.ts (weather + geocoding), frankfurter.ts (FX),
                               wikipedia.ts (destination summaries)
-api/             — Vercel serverless function still to move (#122; must sit at the repo root)
-  insights/
-    refresh.ts   — GET/POST /api/insights/refresh (daily cron; regenerates insights)
 supabase/
   config.toml    — Edge Function settings (JWT verification, import map)
   functions/
     calendar-feed/index.ts — Edge Function: read-only iCal feed (only wiring)
     inbox-ingest/index.ts  — Edge Function: inbound email → parsed inbox item (only wiring)
+    insights-refresh/index.ts — Edge Function: regenerates insights; run daily by Supabase Cron (only wiring)
     _shared/     — handlers and their ports, tested under Vitest; deno.json is the import map
   migrations/    — schema, RLS policies, Realtime publication
 .github/         — ci.yml, pull_request_template.md, ISSUE_TEMPLATE/ (Feature, Bug and Task forms)
@@ -401,7 +405,7 @@ supabase/
 .storybook/      — Storybook's config: how stories are found, and the providers each one runs inside
 ```
 
-Every row read from Supabase is parsed with a zod schema from `lib/schemas.ts`, and every write is parsed before it is sent. A row or a stored document item that does not match is left out and named in the `unreadable` list the fetch returns; the rest of the trip still loads. A write that does not match is refused before any network call and comes back as `{ ok: false, error: { code: 'invalid', … } }`. Every data call returns a `Result` (`{ ok: true, data }` or `{ ok: false, error: { code, message } }`) and nothing throws: a read that fails is `read_failed`, not an empty list. The calls sit behind one `DataPort` with two adapters, Supabase and in-memory (`createMemoryPort`, for tests and demo mode). The serverless functions under `api/` import the same schemas.
+Every row read from Supabase is parsed with a zod schema from `lib/schemas.ts`, and every write is parsed before it is sent. A row or a stored document item that does not match is left out and named in the `unreadable` list the fetch returns; the rest of the trip still loads. A write that does not match is refused before any network call and comes back as `{ ok: false, error: { code: 'invalid', … } }`. Every data call returns a `Result` (`{ ok: true, data }` or `{ ok: false, error: { code, message } }`) and nothing throws: a read that fails is `read_failed`, not an empty list. The calls sit behind one `DataPort` with two adapters, Supabase and in-memory (`createMemoryPort`, for tests and demo mode). The Edge Functions under `supabase/functions/` import the same schemas.
 
 Interface state lives in `AppContext`; the account's data (trips, details, insights, inbox) is loaded and saved by `useAccountData`. Every mutation flows through an `AppContext` action → `commit` → `lib/db.ts` → Supabase, and **shows only once the server confirms it**: a failed save leaves the screen as it was and shows "Not saved" with the reason. A failed read shows "Could not load your trips" with Try again, not an empty list. Components read state via the `useApp()` hook and never manage trip data locally.
 
@@ -412,7 +416,7 @@ data plus an explicit `today`, so they are deterministic and need no network. On
 weather rule needs an external source; `lib/clients/openMeteo.ts` fetches it, taking an
 injected `fetch` so tests stub it and CI never touches the network.
 
-`api/insights/refresh.ts` glues the two together on a daily Vercel cron: it loads each
+The `insights-refresh` Edge Function (`_shared/insightsRefresh.ts`) glues the two together on a daily Supabase Cron schedule: it loads each
 user's trips, geocodes and forecasts only the trips departing within Open-Meteo's
 ~14-day horizon, then upserts the generated insights. Insight ids are deterministic
 (`wx-<tripId>`, `pack-<tripId>`, …), so re-running the cron updates rows in place
