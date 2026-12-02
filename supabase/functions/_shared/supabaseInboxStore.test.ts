@@ -3,15 +3,19 @@ import { describe, expect, it, vi } from 'vitest';
 import type { SupabaseClient } from '@supabase/supabase-js';
 import { supabaseInboxStore } from './supabaseInboxStore.ts';
 
-/** Records each call on the chain: from(table).op(args).eq(col, value)…, and answers with `result`. */
-function fakeClient(result: { data?: unknown; error?: unknown } = {}) {
+/**
+ * Records each call on the chain, from(table).op(args)..., and answers each query with the next
+ * of `results` (the last one repeats), so a function that makes several queries can be scripted.
+ */
+function fakeClient(...results: { data?: unknown; error?: unknown }[]) {
   const calls: unknown[][] = [];
-  const answer = { data: null, error: null, ...result };
+  let next = 0;
   const client = {
     from(table: string) {
       calls.push(['from', table]);
+      const answer = { data: null, error: null, ...(results[Math.min(next++, results.length - 1)] ?? {}) };
       const chain: Record<string, unknown> = {};
-      for (const op of ['select', 'upsert', 'update', 'eq', 'neq']) {
+      for (const op of ['select', 'upsert', 'update', 'eq', 'neq', 'is', 'or']) {
         chain[op] = (...args: unknown[]) => { calls.push([op, ...args]); return chain; };
       }
       chain['maybeSingle'] = async () => answer;
@@ -43,35 +47,50 @@ describe('supabaseInboxStore', () => {
     expect(await supabaseInboxStore(fakeClient({ data: null, error: { message: 'x' } }).client).activeTrips('u1')).toEqual([]);
   });
 
-  it('starts an item as parsing, replacing a row that holds no reading', async () => {
-    const { client, calls } = fakeClient({ data: null });
-    const result = await supabaseInboxStore(client).startItem({
-      id: 'msg-1', userId: 'u1', source: 'email', subject: 'S', from: 'a@b.c', receivedAt: '2026-04-25T00:00:00.000Z',
-    });
-    expect(result).toEqual({ ok: true, data: { alreadyParsed: false } });
+  const NEW_ITEM = { id: 'msg-1', userId: 'u1', source: 'email', subject: 'S', from: 'a@b.c', receivedAt: '2026-04-25T00:00:00.000Z' };
+  const NOW = () => new Date('2026-12-02T12:00:00.000Z');
+  const FRESH = {
+    source: 'email', subject: 'S', from_address: 'a@b.c', received_ago: '2026-04-25T00:00:00.000Z', status: 'parsing',
+    parsed: null, vendor: null, suggested_trip: null, suggested_confidence: null, note: null,
+  };
+
+  it('claims a new row with one insert that ignores a row that is already there', async () => {
+    const { client, calls } = fakeClient({ data: [{ id: 'msg-1' }] });
+    expect(await supabaseInboxStore(client, NOW).startItem(NEW_ITEM)).toEqual({ ok: true, data: { claimed: true } });
     expect(calls).toEqual([
-      ['from', 'inbox_items'], ['select', 'parsed'], ['eq', 'id', 'msg-1'], ['eq', 'user_id', 'u1'],
       ['from', 'inbox_items'],
-      ['upsert', {
-        id: 'msg-1', user_id: 'u1', source: 'email', subject: 'S', from_address: 'a@b.c',
-        received_ago: '2026-04-25T00:00:00.000Z', status: 'parsing', parsed: null, vendor: null,
-        suggested_trip: null, suggested_confidence: null, note: null,
-      }, { onConflict: 'id,user_id' }],
+      ['upsert', { id: 'msg-1', user_id: 'u1', ...FRESH }, { onConflict: 'id,user_id', ignoreDuplicates: true }],
+      ['select', 'id'],
     ]);
   });
 
-  it('also restarts a row that exists but holds no reading, such as one parsing or left for review', async () => {
-    const { client, calls } = fakeClient({ data: { parsed: null } });
-    const result = await supabaseInboxStore(client).startItem({ id: 'i', userId: 'u', source: 'email', subject: 's', from: 'f', receivedAt: 'r' });
-    expect(result).toEqual({ ok: true, data: { alreadyParsed: false } });
-    expect(calls.some((c) => c[0] === 'upsert')).toBe(true);
+  it('takes over an existing row in one conditional update: unread, and either left for review or untouched for ten minutes', async () => {
+    const { client, calls } = fakeClient({ data: [] }, { data: [{ id: 'msg-1' }] });
+    expect(await supabaseInboxStore(client, NOW).startItem(NEW_ITEM)).toEqual({ ok: true, data: { claimed: true } });
+    expect(calls.slice(3)).toEqual([
+      ['from', 'inbox_items'],
+      // created_at is moved to now, so a second caller's identical update no longer matches.
+      ['update', { ...FRESH, created_at: '2026-12-02T12:00:00.000Z' }],
+      ['eq', 'id', 'msg-1'],
+      ['eq', 'user_id', 'u1'],
+      ['is', 'parsed', null],
+      ['or', 'status.eq.needs_review,created_at.lt.2026-12-02T11:50:00.000Z'],
+      ['select', 'id'],
+    ]);
   });
 
-  it('leaves a row that already holds a reading alone, and says so', async () => {
-    const { client, calls } = fakeClient({ data: { parsed: { type: 'flight' } } });
-    const result = await supabaseInboxStore(client).startItem({ id: 'i', userId: 'u', source: 'email', subject: 's', from: 'f', receivedAt: 'r' });
-    expect(result).toEqual({ ok: true, data: { alreadyParsed: true } });
-    expect(calls.some((c) => c[0] === 'upsert')).toBe(false);
+  it('does not claim a row that is being read, or already was', async () => {
+    const { client } = fakeClient({ data: [] }, { data: [] });
+    expect(await supabaseInboxStore(client, NOW).startItem(NEW_ITEM)).toEqual({ ok: true, data: { claimed: false } });
+    const { client: nothing } = fakeClient({ data: null }, { data: null });
+    expect(await supabaseInboxStore(nothing, NOW).startItem(NEW_ITEM)).toEqual({ ok: true, data: { claimed: false } });
+  });
+
+  it('uses the real clock when none is given', async () => {
+    const { client, calls } = fakeClient({ data: [] }, { data: [] });
+    await supabaseInboxStore(client).startItem(NEW_ITEM);
+    const update = calls.find((c) => c[0] === 'update')?.[1] as { created_at: string };
+    expect(Math.abs(new Date(update.created_at).getTime() - Date.now())).toBeLessThan(5000);
   });
 
   it('finishes an item for its owner only', async () => {
@@ -83,11 +102,14 @@ describe('supabaseInboxStore', () => {
 
   it('reports a failed write as a result, without the database’s own message', async () => {
     vi.spyOn(console, 'error').mockImplementation(() => {});
-    const { client } = fakeClient({ error: { message: 'secret detail' } });
-    const store = supabaseInboxStore(client);
-    const start = await store.startItem({ id: 'i', userId: 'u', source: 'email', subject: 's', from: 'f', receivedAt: 'r' });
-    const finish = await store.finishItem('u', 'i', { status: 'needs_review', note: 'n' });
-    for (const result of [start, finish]) {
+    const store = (...r: { data?: unknown; error?: unknown }[]) => supabaseInboxStore(fakeClient(...r).client, NOW);
+    const broken = { error: { message: 'secret detail' } };
+    const results = [
+      await store(broken).startItem(NEW_ITEM),
+      await store({ data: [] }, broken).startItem(NEW_ITEM),
+      await store(broken).finishItem('u', 'i', { status: 'needs_review', note: 'n' }),
+    ];
+    for (const result of results) {
       expect(result).toEqual({ ok: false, error: { code: 'write_failed', message: expect.not.stringContaining('secret') } });
     }
   });

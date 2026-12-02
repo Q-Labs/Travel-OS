@@ -36,12 +36,13 @@ export interface InboxStore {
   /** The user's trips that are not archived: the only ones the model may suggest. Empty when they cannot be read. */
   activeTrips(userId: string): Promise<TripOffer[]>;
   /**
-   * Writes the item as "parsing". An item with the same id and no reading yet is
-   * replaced, which is how a repeated delivery lands on the same row. One that
-   * already holds a reading is left as it is, and `alreadyParsed` says so: a
-   * redelivery must not erase a good result to try for another.
+   * Claims the item for reading: writes it as "parsing" and says `claimed: true`, or says
+   * `claimed: false` when the same email has been claimed already, because it is being
+   * read, or was. The claim is atomic, so two overlapping deliveries of one email cannot
+   * both win it, and a row that already holds a reading is never reset. A row whose
+   * earlier attempt ended without a reading (the model was down) can be claimed again.
    */
-  startItem(item: NewInboxItem): Promise<Result<{ alreadyParsed: boolean }>>;
+  startItem(item: NewInboxItem): Promise<Result<{ claimed: boolean }>>;
   /** Writes what the model made of it, to that user's item only. */
   finishItem(userId: string, id: string, update: ItemUpdate): Promise<Result<null>>;
 }
@@ -193,8 +194,8 @@ export function createIngestHandler({
     if (!started.ok) {
       return Response.json({ error: 'Failed to create inbox item' }, { status: 500 });
     }
-    // The same email, already read: the answer is the item it already is.
-    if (started.data.alreadyParsed) return Response.json({ id }, { status: 200 });
+    // The same email is already being read, or was: the answer is the item it already is.
+    if (!started.data.claimed) return Response.json({ id }, { status: 200 });
 
     const trips = await store.activeTrips(userId);
     const update = await readEmail({ provider, email, trips, id, now });

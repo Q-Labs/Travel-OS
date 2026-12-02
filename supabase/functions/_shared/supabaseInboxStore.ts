@@ -2,8 +2,11 @@ import type { SupabaseClient } from '@supabase/supabase-js';
 import { fail, ok, type Result } from '../../../apps/web/src/lib/result.ts';
 import type { InboxStore } from './inboxIngest.ts';
 
+/** How long an item may sit "parsing" before a redelivery is allowed to take it over. An Edge Function stops at 150 seconds, so ten minutes is a crash, not a slow call. */
+const STALE_AFTER_MS = 10 * 60 * 1000;
+
 /** The ingest function's database port, answered by Supabase through the service-role client. */
-export function supabaseInboxStore(supabase: SupabaseClient): InboxStore {
+export function supabaseInboxStore(supabase: SupabaseClient, now: () => Date = () => new Date()): InboxStore {
   /** The database's message can name columns and constraints; it is logged here and not passed on. */
   function failed(what: string, error: { message: string }): Result<never> {
     console.error(`[ingest] ${what} failed`, error.message);
@@ -28,35 +31,43 @@ export function supabaseInboxStore(supabase: SupabaseClient): InboxStore {
       return data ?? [];
     },
     async startItem(item) {
-      // A row that already holds a reading is not touched. Without this, a redelivery would
-      // blank a good result before asking the model again, and lose it if that call failed.
-      const { data: existing } = await supabase
+      const fresh = {
+        source: item.source,
+        subject: item.subject,
+        from_address: item.from,
+        received_ago: item.receivedAt,
+        status: 'parsing',
+        parsed: null,
+        vendor: null,
+        suggested_trip: null,
+        suggested_confidence: null,
+        note: null,
+      };
+
+      // Claim a new row: one statement, and a row that is already there is left alone.
+      const inserted = await supabase
         .from('inbox_items')
-        .select('parsed')
+        .upsert({ id: item.id, user_id: item.userId, ...fresh }, { onConflict: 'id,user_id', ignoreDuplicates: true })
+        .select('id');
+      if (inserted.error) return failed('creating the inbox item', inserted.error);
+      if (inserted.data && inserted.data.length > 0) return ok({ claimed: true });
+
+      // The row exists. Take it over only if nothing has read it and nobody is working on it:
+      // its last attempt ended in review, or it has sat "parsing" for longer than a function can
+      // run (a crash). One conditional update, so only one of two overlapping deliveries gets a
+      // row back; `created_at` moves to now, so the other's identical update no longer matches.
+      const at = now();
+      const cutoff = new Date(at.getTime() - STALE_AFTER_MS).toISOString();
+      const taken = await supabase
+        .from('inbox_items')
+        .update({ ...fresh, created_at: at.toISOString() })
         .eq('id', item.id)
         .eq('user_id', item.userId)
-        .maybeSingle();
-      if ((existing as { parsed: unknown } | null)?.parsed) return ok({ alreadyParsed: true });
-
-      // An upsert, not an insert: a delivery repeated before it was read lands on the same row.
-      const { error } = await supabase.from('inbox_items').upsert(
-        {
-          id: item.id,
-          user_id: item.userId,
-          source: item.source,
-          subject: item.subject,
-          from_address: item.from,
-          received_ago: item.receivedAt,
-          status: 'parsing',
-          parsed: null,
-          vendor: null,
-          suggested_trip: null,
-          suggested_confidence: null,
-          note: null,
-        },
-        { onConflict: 'id,user_id' },
-      );
-      return error ? failed('creating the inbox item', error) : ok({ alreadyParsed: false });
+        .is('parsed', null)
+        .or(`status.eq.needs_review,created_at.lt.${cutoff}`)
+        .select('id');
+      if (taken.error) return failed('claiming the inbox item', taken.error);
+      return ok({ claimed: (taken.data?.length ?? 0) > 0 });
     },
     async finishItem(userId, id, update) {
       const { error } = await supabase

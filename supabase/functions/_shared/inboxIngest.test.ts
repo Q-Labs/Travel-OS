@@ -37,19 +37,21 @@ const POSTMARK = {
 };
 
 /** A store that remembers what it was asked, keyed the way the table is: by user and id. */
-function makeStore(opts: { trips?: typeof TRIP[]; token?: string | null; startFails?: boolean; finishFails?: boolean } = {}) {
+function makeStore(opts: { trips?: typeof TRIP[]; token?: string | null; startFails?: boolean; finishFails?: boolean; claimLost?: boolean } = {}) {
   const items = new Map<string, { item: NewInboxItem; updates: ItemUpdate[] }>();
   const store: InboxStore = {
     userIdForToken: vi.fn(async () => ('token' in opts ? opts.token ?? null : 'user-9')),
     activeTrips: vi.fn(async () => opts.trips ?? [TRIP]),
     startItem: vi.fn(async (item) => {
       if (opts.startFails) return fail('write_failed', 'insert failed');
+      // Another delivery of the same email holds the claim: it is reading it, or has.
+      if (opts.claimLost) return ok({ claimed: false });
       const key = `${item.userId}/${item.id}`;
       const existing = items.get(key);
-      // As the table does: a row that already holds a reading is left as it is.
-      if (existing?.updates.some((u) => 'parsed' in u)) return ok({ alreadyParsed: true });
+      // As the table does: a row that already holds a reading is not handed out again.
+      if (existing?.updates.some((u) => 'parsed' in u)) return ok({ claimed: false });
       items.set(key, { item, updates: [] });
-      return ok({ alreadyParsed: false });
+      return ok({ claimed: true });
     }),
     finishItem: vi.fn(async (userId, id, update) => {
       if (opts.finishFails) return fail('write_failed', 'update failed');
@@ -277,6 +279,15 @@ describe('one inbox item per email', () => {
     expect(provider.requests).toHaveLength(1);
     // The reading the first delivery produced is untouched.
     expect([...items.values()][0]?.updates).toHaveLength(1);
+  });
+
+  it('answers a delivery that lost the claim to an overlapping one with the item id, and neither asks the model nor writes', async () => {
+    const { handler, store, provider } = setup({ claimLost: true });
+    const res = await handler(post(VALID_BODY));
+    expect(res.status).toBe(200);
+    expect(await res.json()).toEqual({ id: expect.stringMatching(/^msg-[0-9a-f]{32}$/) });
+    expect(provider.requests).toHaveLength(0);
+    expect(store.finishItem).not.toHaveBeenCalled();
   });
 
   it('keeps the first reading even when a second delivery would have failed', async () => {
