@@ -110,8 +110,11 @@ describe('the Content-Security-Policy', () => {
     }
   });
 
-  it('allows images from the site, and Wikipedia’s thumbnails only', () => {
-    expect(new Set(policy()['img-src'])).toEqual(new Set(["'self'", 'data:', 'https://upload.wikimedia.org']));
+  it('allows images from the site, and Wikipedia’s two image hosts only', () => {
+    // The summary API serves thumbnails from thumb.wikimedia.org and full images from upload.wikimedia.org.
+    expect(new Set(policy()['img-src'])).toEqual(
+      new Set(["'self'", 'data:', 'https://upload.wikimedia.org', 'https://thumb.wikimedia.org']),
+    );
   });
 
   it('takes styles from the site, and Cobalt’s web fonts from Google Fonts only', () => {

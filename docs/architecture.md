@@ -252,7 +252,7 @@ Netlify reads two files from the prebuilt upload (`dist/_redirects`, `dist/_head
 | `script-src` | the site only: no inline script, no `eval` | The app is one bundle. `lib/zodConfig.ts` stops zod probing for `eval`, which the policy would report |
 | `style-src` | the site, inline styles, `fonts.googleapis.com` | React and Cobalt set inline style attributes; Cobalt's stylesheet imports its fonts |
 | `font-src` | the site, `data:`, `fonts.gstatic.com` | The font files |
-| `img-src` | the site, `data:`, `upload.wikimedia.org` | Wikipedia's thumbnails |
+| `img-src` | the site, `data:`, `thumb.wikimedia.org`, `upload.wikimedia.org` | Wikipedia's thumbnails and full images. The first version listed only `upload.`; the CI run, with real network, showed the summary API serves thumbnails from `thumb.` |
 | `connect-src` | the site, the Supabase project (https and wss, for Realtime), `api.open-meteo.com`, `geocoding-api.open-meteo.com`, `api.frankfurter.dev`, `en.wikipedia.org` | The only origins the browser calls with `fetch` or a websocket |
 | `object-src`, `frame-ancestors` | nothing | No plugins; the app cannot be framed |
 

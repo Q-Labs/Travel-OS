@@ -6,7 +6,7 @@
 #   - the Supabase project (REST, Auth, Storage; wss: is Realtime). It is the same project the
 #     calendar proxy in _redirects points at. If the project changes, change both files.
 #   - Open-Meteo (forecast and geocoding), Frankfurter (exchange rates) and Wikipedia (summaries),
-#     all called from the browser with no key; Wikipedia's thumbnails come from upload.wikimedia.org.
+#     all called from the browser with no key; Wikipedia's thumbnails come from thumb.wikimedia.org and its full images from upload.wikimedia.org.
 # Sign-in with Google or Apple leaves the site by navigation, which connect-src does not govern.
 #
 # Cobalt's stylesheet imports its typefaces (Space Grotesk, DM Sans, JetBrains Mono) from Google
@@ -19,4 +19,4 @@
   X-Frame-Options: DENY
   Referrer-Policy: strict-origin-when-cross-origin
   Permissions-Policy: camera=(), microphone=(), geolocation=(), payment=(), usb=()
-  Content-Security-Policy: default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline' https://fonts.googleapis.com; img-src 'self' data: https://upload.wikimedia.org; font-src 'self' data: https://fonts.gstatic.com; connect-src 'self' https://xqathnasmlfzfgtqtqav.supabase.co wss://xqathnasmlfzfgtqtqav.supabase.co https://api.open-meteo.com https://geocoding-api.open-meteo.com https://api.frankfurter.dev https://en.wikipedia.org; object-src 'none'; base-uri 'self'; form-action 'self'; frame-ancestors 'none'
+  Content-Security-Policy: default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline' https://fonts.googleapis.com; img-src 'self' data: https://upload.wikimedia.org https://thumb.wikimedia.org; font-src 'self' data: https://fonts.gstatic.com; connect-src 'self' https://xqathnasmlfzfgtqtqav.supabase.co wss://xqathnasmlfzfgtqtqav.supabase.co https://api.open-meteo.com https://geocoding-api.open-meteo.com https://api.frankfurter.dev https://en.wikipedia.org; object-src 'none'; base-uri 'self'; form-action 'self'; frame-ancestors 'none'
