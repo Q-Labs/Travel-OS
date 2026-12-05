@@ -70,10 +70,10 @@ flowchart LR
 
 | Layer | Today | Target | Story |
 | --- | --- | --- | --- |
-| Host | Vercel, building from Git | Netlify, uploaded prebuilt from a tagged release | #60, #124 |
-| Previews | Vercel's, against the live database | A per-PR Netlify preview in demo mode | #60, #119 |
-| Server functions | Three Vercel Functions under `api/` | Three Edge Functions under `supabase/functions/`, logic in `_shared/` | #120, #121, #122 |
-| Daily job | `vercel.json` cron | Supabase Cron, created by a migration | #122 |
+| Host | The first host, building from Git | Netlify, uploaded prebuilt from a tagged release | #60, #124 |
+| Previews | The first host's, against the live database | A per-PR Netlify preview in demo mode | #60, #119 |
+| Server functions | Three serverless functions under `api/` | Three Edge Functions under `supabase/functions/`, logic in `_shared/` | #120, #121, #122 |
+| Daily job | A cron entry in the first host's config file | Supabase Cron, created by a migration | #122 |
 | Calendar address | `/api/calendar/<token>`, served by the host's function | The same address on the site's own domain, proxied to the Edge Function | #120, #123 |
 | Migrations | By hand | Tested twice in CI; applied by the release before the deploy | #115, #116 |
 | Data access | `lib/db.ts` calls Supabase and swallows errors | A data port with a Supabase adapter and an in-memory adapter; every call returns a result | #118 |
@@ -261,7 +261,7 @@ Workstream 3 (the ledger) needs only waves 0 to 2. It can start while waves 3 an
 
 | Change | Effect on cost |
 | --- | --- |
-| Leaving Vercel for Netlify | Free plan to free plan |
+| Moving the host to Netlify | Free plan to free plan |
 | Edge Functions and Supabase Cron | Inside the Supabase free plan at this volume. Not verified against the current plan limits |
 | Demo-mode previews | Avoids a second Supabase project |
 | No file storage, no offline queue | Avoids Supabase Storage (#112) |
