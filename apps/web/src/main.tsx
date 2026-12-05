@@ -1,3 +1,6 @@
+// First, on purpose: the site's Content-Security-Policy forbids eval (public/_headers), and zod
+// probes for it as each schema is built. See lib/zodConfig.ts.
+import './lib/zodConfig';
 import React from 'react';
 import ReactDOM from 'react-dom/client';
 import { RouterProvider } from 'react-router-dom';

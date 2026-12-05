@@ -1,0 +1,22 @@
+# Response headers for every path. Netlify reads this from the prebuilt upload (dist/_headers),
+# so a preview and production send the same headers (#123). Tested in
+# apps/web/src/siteHeaders.test.ts and, against the built app, in e2e/integration/csp.spec.ts.
+#
+# The Content-Security-Policy lists the only origins the browser may reach:
+#   - the Supabase project (REST, Auth, Storage; wss: is Realtime). It is the same project the
+#     calendar proxy in _redirects points at. If the project changes, change both files.
+#   - Open-Meteo (forecast and geocoding), Frankfurter (exchange rates) and Wikipedia (summaries),
+#     all called from the browser with no key; Wikipedia's thumbnails come from thumb.wikimedia.org and its full images from upload.wikimedia.org.
+# Sign-in with Google or Apple leaves the site by navigation, which connect-src does not govern.
+#
+# Cobalt's stylesheet imports its typefaces (Space Grotesk, DM Sans, JetBrains Mono) from Google
+# Fonts: the stylesheet from fonts.googleapis.com, the font files from fonts.gstatic.com.
+# style-src keeps 'unsafe-inline' because React and Cobalt set inline style attributes; scripts
+# stay 'self' only, with no eval (lib/zodConfig.ts keeps zod from probing for it). Adding a new outside origin means adding it here in the same change.
+/*
+  Strict-Transport-Security: max-age=31536000; includeSubDomains
+  X-Content-Type-Options: nosniff
+  X-Frame-Options: DENY
+  Referrer-Policy: strict-origin-when-cross-origin
+  Permissions-Policy: camera=(), microphone=(), geolocation=(), payment=(), usb=()
+  Content-Security-Policy: default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline' https://fonts.googleapis.com; img-src 'self' data: https://upload.wikimedia.org https://thumb.wikimedia.org; font-src 'self' data: https://fonts.gstatic.com; connect-src 'self' https://xqathnasmlfzfgtqtqav.supabase.co wss://xqathnasmlfzfgtqtqav.supabase.co https://api.open-meteo.com https://geocoding-api.open-meteo.com https://api.frankfurter.dev https://en.wikipedia.org; object-src 'none'; base-uri 'self'; form-action 'self'; frame-ancestors 'none'
