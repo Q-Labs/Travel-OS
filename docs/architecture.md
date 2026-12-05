@@ -6,7 +6,7 @@ What Travel OS is made of today, where each part runs, and why. This page descri
 - **Why each choice was made:** [`decisions/`](decisions/README.md).
 - **The standard this is measured against:** the [Engineering Handbook](https://github.com/qiheme/handbook), [Web app](https://github.com/qiheme/handbook/blob/master/blueprints/web-app.md) blueprint.
 
-**Checked on 27 Nov 2026** against `main` at `e9e9c23`, the Vercel deployment record and the Supabase project. The handbook comparison uses its default branch as of the same day, after the Storybook and JSDoc rules (D26, D27) were added. Anything that could not be checked is listed under [Not verified](#not-verified).
+**Checked on 27 Nov 2026** against `main` at `e9e9c23`, the old host's deployment record and the Supabase project. The handbook comparison uses its default branch as of the same day, after the Storybook and JSDoc rules (D26, D27) were added. Anything that could not be checked is listed under [Not verified](#not-verified).
 
 ## The system in one picture
 
@@ -16,7 +16,7 @@ flowchart LR
     mail(["Email provider<br/>inbound webhook"])
     cal(["Calendar app<br/>polls a feed"])
 
-    subgraph host["Vercel"]
+    subgraph host["Netlify"]
         spa["Single-page app<br/>React + Vite, static files"]
     end
 
@@ -207,7 +207,7 @@ erDiagram
 | `insights-refresh` (Edge Function) | Supabase Cron daily at 06:00 UTC, or by hand | The `x-cron-secret` header, checked against `INSIGHTS_REFRESH_SECRET` (JWT verification is off) | Trips and trip details for every user | `insights`: upsert generated rows, prune stale ones | Open-Meteo: geocode and forecast |
 | `calendar-feed` (Edge Function) | A calendar app, on its own schedule, at `/api/calendar/<token>` on the site | The user's token in the address | Trips and trip details for one user | Nothing | None |
 
-Each is written as a factory that takes its ports (the database, the clock, `fetch`), with the production wiring beside it. That is why they are fully tested without a network, and why the calendar feed moved from Vercel to Deno without a rewrite. All three have moved (#120, #121, #122); `api/` is gone and Vercel now only serves the static site until #124.
+Each is written as a factory that takes its ports (the database, the clock, `fetch`), with the production wiring beside it. That is why they are fully tested without a network, and why the calendar feed moved to Deno without a rewrite. All three have moved (#120, #121, #122); `api/` and the old host's configuration are gone (#124), and the host serves only the static site.
 
 ### The daily job on Supabase Cron
 
@@ -229,9 +229,9 @@ The pattern settled by the calendar feed, the first function to move (#120). Dec
 | Imports in both runtimes | Relative imports in a module a function reaches carry the **`.ts` extension**; `tsconfig.app.json` sets `allowImportingTsExtensions`. Deno needs the extension and Vite and Vitest accept it. Bare imports (`zod`, `@supabase/supabase-js`) resolve through `supabase/functions/deno.json` on Deno and through `node_modules` in Node; the versions in the two must match `package.json` | A module outside that set may still import without an extension |
 | Settings | `supabase/config.toml` | `verify_jwt = false` for `calendar-feed` and `inbox-ingest`: a calendar app and an email provider cannot send a Supabase token. The calendar feed's credential is the token in its address; ingest checks its shared secret itself, first |
 | Deployment | `release.yml`, step "Deploy Edge Functions", after the migrations | `supabase functions deploy --use-api` for every function, using the repository secret `SUPABASE_ACCESS_TOKEN` and the variable `SUPABASE_PROJECT_REF`. This is handbook open decision O3 |
-| Address on the site | `public/_redirects`: `/api/calendar/:token` is proxied (status 200) to `https://<project>.supabase.co/functions/v1/calendar-feed?token=:token` | A subscribed calendar keeps its link. The function answers `Cache-Control: private, max-age=3600`; Netlify does not cache a private response at its edge. `vercel.json` has the same rewrite while Vercel still hosts the site, until #124. `supabase/functions/_shared/proxyRule.test.ts` pins both |
+| Address on the site | `public/_redirects`: `/api/calendar/:token` is proxied (status 200) to `https://<project>.supabase.co/functions/v1/calendar-feed?token=:token` | A subscribed calendar keeps its link. The function answers `Cache-Control: private, max-age=3600`; Netlify does not cache a private response at its edge. `supabase/functions/_shared/proxyRule.test.ts` pins the rule and its order |
 
-**What was and was not run when this was written.** Run: the handler under Vitest and under Deno 2.9 (its output for a fixture is byte-for-byte the old Vercel handler's, and unknown and missing tokens give the same `404 {"error":"Not found"}`); `deno check` of `index.ts` with every import resolved. **Not run**, because the session had no Docker, no Supabase access token and no Netlify site: `supabase functions serve`, a deploy, and a request through the Netlify proxy on a preview. The first release (or `supabase functions serve` on the owner's machine) is what settles them; if the proxy cannot keep the response private, the reopen condition in decision 0002 applies.
+**What was and was not run when this was written.** Run: the handler under Vitest and under Deno 2.9 (its output for a fixture is byte-for-byte the old handler's, and unknown and missing tokens give the same `404 {"error":"Not found"}`); `deno check` of `index.ts` with every import resolved. **Not run**, because the session had no Docker, no Supabase access token and no Netlify site: `supabase functions serve`, a deploy, and a request through the Netlify proxy on a preview. The first release (or `supabase functions serve` on the owner's machine) is what settles them; if the proxy cannot keep the response private, the reopen condition in decision 0002 applies.
 
 The model's reply is checked before anything is written (`supabase/functions/_shared/parseModelReply.ts`, #41): a code fence is stripped, then zod checks every field. A reply that fails, whether for a `type` outside the six categories, a `cost` that is not a finite number or null, a `suggested_trip` that is not one of the trips the model was shown, or a `suggested_confidence` outside 0 to 1 (refused, not clamped), sends the item to `needs_review` with a note that names the fields and none of the model's text. A missing cost is stored as 0, because the stored shape has no unknown cost.
 
@@ -263,7 +263,7 @@ Sign-in with Google or Apple leaves the site by navigation, which `connect-src` 
 | Service | Used for | Called from | Key | Cost today | What would make it cost money |
 | --- | --- | --- | --- | --- | --- |
 | Supabase | Database, sign-in, Realtime | Browser and functions | Publishable key in the bundle; service-role key on the server | Free plan | Leaving the free plan's limits; a second project; file storage (not used, by decision) |
-| Vercel | Static hosting only, until #124 moves it. The three functions and the daily job have moved to Supabase | — | — | Free plan | Being replaced: see the target |
+| Netlify | Static hosting of the prebuilt app, and a preview per pull request. GitHub Actions uploads the build with the Netlify CLI; Netlify builds nothing | CI, with a token held as a repository secret | Plan not recorded in the repository | Not known from the repository: check the plan's limits before launch |
 | Anthropic | Parsing one forwarded email per call | `inbox-ingest` | Server only | Per email parsed: Claude Haiku 4.5 is $1 in / $5 out per million tokens ([Anthropic, read 2 Dec 2026](https://www.anthropic.com/news/claude-haiku-4-5)), about $0.001 for an email of 800 tokens and a 100-token reply by that arithmetic. Not measured on real mail yet (#44's `npm run eval:parser` does it, with a key) | Volume. Note that Haiku 4.5 is now a legacy model; the model is one setting (`INGEST_MODEL`, default in `ingestConfig.ts`) |
 | Open-Meteo | Weather insights, destination geocoding | Browser and `insights-refresh` | None | Free | **Its free tier is for non-commercial use.** A product that charges, or carries ads, needs their paid plan. Check the terms before launch |
 | Frankfurter | Exchange rates (European Central Bank reference rates) | Browser | None | Free | Nothing known |
@@ -278,9 +278,8 @@ Sign-in with Google or Apple leaves the site by navigation, which `connect-src` 
 flowchart LR
     commit["git commit<br/><i>husky: lint-staged</i>"] --> push["git push<br/><i>husky: typecheck, test with coverage</i>"] --> ci["ci.yml on every branch<br/>lint → typecheck → test with coverage → build → Storybook build<br/>then Playwright"]
     ci -->|"main only"| pages["Playwright report<br/>to GitHub Pages"]
-    merge(["merge to main"]) -. "Git integration" .-> vercel["Vercel builds and deploys"]
-    ci -. "pull request: demo build as the preview artifact" .-> prev["deploy-preview.yml<br/>Netlify preview (not switched on)"]
-    ci -. "main, CI green" .-> rel["release.yml<br/>tag, then Netlify deploy (not switched on)"]
+    ci -. "pull request: demo build as the preview artifact" .-> prev["deploy-preview.yml<br/>Netlify preview"]
+    ci -. "main, CI green" .-> rel["release.yml<br/>tag, migrate, deploy Edge Functions, then Netlify deploy"]
     sql["supabase/migrations/*.sql"] -. "CI: throwaway Postgres, twice" .-> ci
     sql -. "release.yml, before the deploy (not switched on)" .-> db[("Live database")]
 ```
@@ -291,8 +290,8 @@ flowchart LR
 | pre-push hook | Locally | `npm run typecheck && npm run test:coverage` |
 | CI `check` | Every push and pull request, on the Node in `.nvmrc` | Lint, typecheck, unit tests with 100% coverage on all four measures, build, Storybook build |
 | CI `playwright` | After `check` | Integration specs and nine visual snapshots, Chromium, 1280 × 800, against the built app in demo mode (`VITE_DEMO=true`, served by `npm run preview`) |
-| Deploy | Outside the repository | Vercel's own build. CI does not gate it |
-| Migrations | Nowhere | No job applies or tests them |
+| Deploy | `deploy-preview.yml` after CI on a pull request; `release.yml` after CI on `main` | Uploads the build CI made: a demo build per pull request, a tagged production build from `main`. Tests gate every deploy, so a rollback is a re-run with an older tag |
+| Migrations | CI `Migrations` job; `release.yml` | CI applies every file to a throwaway Postgres, twice. The release applies the pending files to the live database before it deploys, and a failed migration stops the deploy |
 
 Coverage is measured over `app/`, `components/`, `lib/` and `supabase/functions/` (not each function's `index.ts`). Five files are excluded: `lib/types.ts`, `lib/data.ts`, `lib/utils.ts`, `lib/supabase.ts` and `app/AppContext.tsx`.
 
@@ -310,10 +309,9 @@ Coverage is measured over `app/`, `components/`, `lib/` and `supabase/functions/
 
 | Fact | Evidence |
 | --- | --- |
-| The live build is from **25 Apr 2026**, commit `c4148a6` | Vercel deployment record |
+| The last build the old host deployed is from **25 Apr 2026**, commit `c4148a6` | The old host's deployment record, read 27 Nov 2026 |
 | Four merges on `main` have not been deployed: Node 24 (#28), the `CLAUDE.md` expansion (#30), the keyless integrations with the migration files, calendar feed and daily insights job (#32), and the Cobalt and sign-in work (#47) | `git log` against that commit |
-| The deployment record names the repository under its previous owner | Vercel deployment record. That this is why deploys stopped is an inference |
-| There is no custom domain, and deployment protection covers every address the project has | Vercel project record. An email provider or a calendar app could not reach the functions as it stands |
+| The old host had no custom domain, and its deployment protection covered every address it had. The Netlify site is `https://travel-os-r8sg.netlify.app`; whether it has a custom domain or protection is not recorded | The old host's project record; the Netlify deploy record for #189 (2 Dec 2026) |
 | No Edge Functions exist in the Supabase project | Supabase project record |
 | The database reported itself as hibernated and did not answer schema queries | Supabase, 27 Nov 2026 |
 | On 28 Nov 2026 the project (`travel-os`, Postgres 17) was `ACTIVE_HEALTHY` and **empty**: no tables in `public`, no users in `auth`, no migration history (no `supabase_migrations` schema). None of the migration files has ever run on it. Its API logs begin on 28 Nov at wake-up and show no application traffic | Supabase connector: `list_tables`, `list_migrations`, a read-only catalogue query and `query_logs` (#115). The owner confirmed this is the live project |
@@ -327,12 +325,12 @@ Stack-level gaps only. Each has an issue.
 
 | Standard | Here | Issue |
 | --- | --- | --- |
-| Netlify, built on GitHub Actions; previews per pull request; release from a tag | The workflows are in the repository (#60) but not switched on: no Netlify site or secrets yet, and Vercel's Git build is still the host. See "Deployment on Netlify" in the README | #123, #124 |
+| Netlify, built on GitHub Actions; previews per pull request; release from a tag | Done in the repository (#60, #123, #124). The Netlify site exists and previews deploy (the one for #189, 2 Dec 2026). **No production release has completed:** the last run, on the merge of #187, stopped at "Deploy Edge Functions" because `SUPABASE_ACCESS_TOKEN` and `SUPABASE_PROJECT_REF` are not set (README, "Deployment on Netlify", step 4). That is an owner step | #124 |
 | Server code in Supabase Edge Functions; scheduled jobs on Supabase Cron | All three functions are Edge Functions (#120, #121, #122) and the daily job is a Supabase Cron entry created by a migration. The schedule's address and secret are read from Supabase Vault when it runs, so the owner creates two Vault secrets once (README, "Insights") | — |
 | Migrations tested in CI and applied on release | Tested in CI (#116). The release applies them before a deploy, but the release is not switched on yet: it needs `DIRECT_URL` and the Netlify secrets | #115, #124 |
 | zod at every boundary | Rows, stored documents and writes are parsed (#117), and so is the model's reply (#41). Nothing at a boundary is cast | — |
 | Model calls behind a provider adapter with a mock; model name from configuration | Done (#121): `ModelProvider`, `anthropicProvider.ts`, `mockModelProvider.ts`, and `ingestConfig.ts`, the one file that names a model or reads a secret | — |
-| Security headers and a Content-Security-Policy | None in the repository | #123 |
+| Security headers and a Content-Security-Policy | Done (#123): `public/_headers`, checked by `siteHeaders.test.ts` and `e2e/integration/csp.spec.ts`. Netlify accepted the file on the #189 preview ("1 header rule processed"). The headers as served have not yet been read by a person | #123 (one check open) |
 | End-to-end tests against the built output | Built app in demo mode, desktop only. A phone project is still to come | #106 |
 | `docs/architecture.md` | This page | #114 |
 
@@ -340,9 +338,8 @@ Stack-level gaps only. Each has an issue.
 
 | What | Why not | What would settle it |
 | --- | --- | --- |
-| That the live site's build is configured with this Supabase project | Vercel refused to list the project's environment variables (403) | The owner; `VITE_SUPABASE_URL` in the Vercel project settings |
+| That the production build is configured with this Supabase project | No production release has completed from the pipeline | The first release, with `VITE_SUPABASE_URL` set as a repository variable |
 | That the live project's migration history matches the files | Not run: the first release run, with `DIRECT_URL` set, applies all the files with the pinned CLI, which records each file's own version. CI proves the same on a throwaway database. After that run, `supabase migration list` should show every file applied and nothing remote-only | #115, the first release |
-| Why Vercel stopped deploying | Read from one field of the deployment record | The Vercel project's Git settings |
 | Whether any email provider is pointed at an ingest address | Not recorded in the repository | The owner |
 | GitHub Actions secrets, variables and environments | Not readable from the session that wrote this page | Repository settings |
 | How a hibernating Supabase project treats a scheduled job or an inbound call | Supabase documents the pausing rule and does not document either case. The schedule not running while the database is paused is inference. What the gateway answers an inbound email or a calendar poll while paused was not tested | Pausing a throwaway Free project and watching `cron.job_run_details` and a function call |

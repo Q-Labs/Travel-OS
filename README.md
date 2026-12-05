@@ -32,14 +32,14 @@ A personal trip-management app — pipeline, inbox, calendar, budget, packing, a
 | Component explorer | Storybook 10: a story file for every component, built in CI |
 | Design system | [Cobalt](https://github.com/Q-Labs/cobalt) (`@q-labs/cobalt`): Quincy OS tokens + components |
 | Styling | App CSS on top of Cobalt's design tokens |
-| Deployment | Vercel |
+| Deployment | Netlify, uploaded prebuilt by GitHub Actions (see "Deployment on Netlify") |
 
 ## Prerequisites
 
 - Node.js ≥ 24 (see `.nvmrc`)
 - A [Supabase](https://supabase.com) account
 - An [Anthropic](https://console.anthropic.com) account (for the email ingestion API)
-- A [Vercel](https://vercel.com) account (for deployment)
+- A [Netlify](https://www.netlify.com) account (for deployment; only the owner needs it, see "Deployment on Netlify")
 - A GitHub token with `read:packages` scope, to install the private [Cobalt](https://github.com/Q-Labs/cobalt) design system (see below)
 
 ## Design system (Cobalt)
@@ -60,7 +60,7 @@ and otherwise with the built-in `GITHUB_TOKEN`. That works because the `@q-labs/
 repository Actions access (package settings, Manage Actions access). Without that grant the install fails with
 `permission_denied: read_package`. Runs from a fork or from Dependabot get no repository secrets; whether the
 built-in token reads the package for them has not been tested (#152).
-**Vercel** needs an `NPM_RC` environment variable containing the two `.npmrc` lines above, with the real token.
+Netlify never installs anything: it receives the build GitHub Actions already made, so it needs no package token.
 
 How it is used:
 
@@ -117,7 +117,7 @@ Nothing to set up. All three are keyless:
 
 None require an account, API key, or billing details.
 
-### Deployment on Netlify (the pipeline, not yet switched on)
+### Deployment on Netlify
 
 The repository carries the Netlify pipeline from the Engineering Handbook (#60): `netlify.toml`, `.github/workflows/deploy-preview.yml` and `.github/workflows/release.yml`. **Netlify never builds this repo.** GitHub Actions builds it and uploads the result with the Netlify CLI, so tests gate every deploy.
 
@@ -129,26 +129,17 @@ The repository carries the Netlify pipeline from the Engineering Handbook (#60):
 
 Bump `package.json`'s version (`npm version <patch|minor|major> --no-git-tag-version`) in a pull request when a change is user-facing; nothing commits back to `main`.
 
-**One-time setup, by the owner.** Until it is done the previews skip with a notice, and the release tags the commit and then fails at "Check deploy secrets" (this is what a merge to `main` shows today).
+**One-time setup, by the owner.** Where it stands, from the workflow runs on 2 Dec 2026: the Netlify site and its two secrets exist (a preview deployed for #189), and the last release run, on the merge of #187, got as far as "Deploy Edge Functions" and stopped there because step 4 below was not done. Until it is, no production release completes. Without steps 1 and 2 the previews skip with a notice, and the release fails at "Check deploy secrets".
 
 1. Create the Netlify site, and stop Netlify building it (turn builds off in the Netlify project, or leave it unlinked from Git).
 2. Repository **secrets**: `NETLIFY_AUTH_TOKEN` and `NETLIFY_SITE_ID`, and `DIRECT_URL`, the Supabase session pooler connection string, which only the release's migrate step ever sees. `COBALT_PACKAGES_TOKEN` is optional (the built-in token reads `@q-labs/cobalt`, #152).
 3. Repository **variables** (public values, they end up in the bundle): `VITE_SUPABASE_URL` and `VITE_SUPABASE_ANON_KEY`.
-4. For the Edge Functions: the repository **secret** `SUPABASE_ACCESS_TOKEN` (a Supabase personal access token; the release's "Deploy Edge Functions" step is the only one that sees it) and the repository **variable** `SUPABASE_PROJECT_REF`. If the Supabase project changes, update the address in `public/_redirects` too.
+4. For the Edge Functions: the repository **secret** `SUPABASE_ACCESS_TOKEN` (a Supabase personal access token; the release's "Deploy Edge Functions" step is the only one that sees it) and the repository **variable** `SUPABASE_PROJECT_REF`. If the Supabase project changes, update its address in `public/_redirects` and `public/_headers` too.
 5. Optional: add required reviewers to the `production` environment (Settings → Environments) to put a click in front of every production deploy.
 
 **The site's own files (#123).** `public/_redirects` serves the app for every path that is not a file (so a deep link such as `/app/trip/<id>` loads) and proxies `/api/calendar/:token` to the `calendar-feed` Edge Function. `public/_headers` sends HSTS, `X-Content-Type-Options`, `X-Frame-Options`, `Referrer-Policy`, `Permissions-Policy` and a Content-Security-Policy on every path. Both travel inside the prebuilt upload, so a preview and production behave the same. The policy names the only outside origins the browser may reach: the Supabase project, Open-Meteo, Frankfurter, Wikipedia (and its two image hosts), and Google Fonts for Cobalt's typefaces. **Adding a call to a new outside origin means adding it to `public/_headers` in the same change**, or the browser blocks it; `apps/web/src/siteHeaders.test.ts` and `e2e/integration/csp.spec.ts` fail until you do. If the Supabase project changes, update the address in both `_redirects` and `_headers`.
 
 **A release must never be a demo build.** `release.yml` stops, with a message, if a `VITE_DEMO` variable is `true`, and after building it refuses a bundle that contains the demo user. Do not set `VITE_DEMO` on the repository or the `production` environment.
-
-Vercel still hosts the app until #124 moves it. `vercel.json` stays until then, and carries the same calendar rewrite as `public/_redirects` (a proxy to the `calendar-feed` Edge Function), so the calendar link works on either host; remove it with #124.
-
-### 4. Vercel (deployment)
-
-1. Import the repository in the [Vercel dashboard](https://vercel.com/new).
-2. Set the **Root Directory** to `.` (the repo root) — Vite is configured from `vite.config.ts` and `vercel.json`; the server functions are Supabase Edge Functions, not Vercel's.
-3. Add all environment variables from the table below in **Settings → Environment Variables**.
-4. Deploy. Vercel serves only the static site; the server functions are deployed to Supabase by the release workflow.
 
 To send a test email to the ingest endpoint after deploying:
 
@@ -351,9 +342,9 @@ The full description is in [`docs/architecture.md`](docs/architecture.md): what 
 
 ```mermaid
 graph TD
-    Browser["User Browser"] -->|"React SPA (Vite)"| Vercel["Vercel\nStatic + Functions"]
-    Vercel -->|"auth / CRUD"| Supabase["Supabase\nPostgres · Auth · Realtime"]
-    Supabase -->|"Realtime inbox_items changes"| Vercel
+    Browser["User Browser"] -->|"React SPA (Vite)"| Netlify["Netlify\nstatic files, prebuilt by GitHub Actions"]
+    Browser -->|"auth / CRUD (supabase-js)"| Supabase["Supabase\nPostgres · Auth · Realtime"]
+    Supabase -->|"Realtime inbox_items changes"| Browser
     Email["Email client\n(forward / webhook)"] -->|"POST /functions/v1/inbox-ingest\nshared secret"| Ingest["Supabase Edge Function\ninbox-ingest"]
     Ingest -->|"parse email body"| Claude["Anthropic\nClaude Haiku"]
     Claude -->|"structured booking JSON"| Ingest
