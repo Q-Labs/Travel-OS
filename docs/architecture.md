@@ -2,7 +2,7 @@
 
 What Travel OS is made of today, where each part runs, and why. This page describes `main` and production as they are. It changes in the same pull request as the code it describes (docs parity).
 
-- **Where the app is going:** [`architecture/52-execution-grade-trips.md`](architecture/52-execution-grade-trips.md).
+- **Where the app is going:** [`architecture/52-execution-grade-trips.md`](architecture/52-execution-grade-trips.md), and for logging [`architecture/188-logging.md`](architecture/188-logging.md).
 - **Why each choice was made:** [`decisions/`](decisions/README.md).
 - **The standard this is measured against:** the [Engineering Handbook](https://github.com/qiheme/handbook), [Web app](https://github.com/qiheme/handbook/blob/master/blueprints/web-app.md) blueprint.
 
@@ -257,6 +257,22 @@ Netlify reads two files from the prebuilt upload (`dist/_redirects`, `dist/_head
 | `object-src`, `frame-ancestors` | nothing | No plugins; the app cannot be framed |
 
 Sign-in with Google or Apple leaves the site by navigation, which `connect-src` does not govern. **What was run:** the unit tests read both files (`siteHeaders.test.ts`); the Playwright suite fetches the built `/_headers`, applies it to every response, opens every screen in demo mode with no violation reported, and confirms an unlisted origin and an inline script are blocked (`e2e/integration/csp.spec.ts`). **Not run:** the headers as Netlify serves them (no site yet), and the signed-in path against the real Supabase project and the three keyless APIs, because demo mode has no Supabase client and the session had no outside network; a unit test pins each origin the browser clients name against the policy instead.
+
+## What it records
+
+Checked on 6 Dec 2026 against `main` at `08e6589`. **No events, no error reports, no request ids.** The only records are tagged `console` lines:
+
+| Where | File | Level | Says |
+| --- | --- | --- | --- |
+| Browser | `app/AppContext.tsx` | warn | A trip is not edited because part of its stored detail could not be read |
+| Browser | `app/useAccountData.ts` | warn | Rows that would not parse, with the rows |
+| Browser | `lib/supabasePort.ts` (2) | warn | A data call failed, with Supabase's message; an inbox change that would not parse |
+| Function | `_shared/inboxIngest.ts` (3) | error, info | The model call failed, with the error; one line per parse with latency, tokens, attempts and stop reason |
+| Function | `_shared/supabaseInboxStore.ts` | error | A database call failed, with Supabase's message |
+| Function | `_shared/calendarFeed.ts` | warn | Rows that would not parse, with the rows |
+| Function | `_shared/insightsRefresh.ts` | error | A refresh failed for a user, with the user id and the error |
+
+Several of these write another service's error text or a whole row, which the handbook's never-list forbids. How long Supabase keeps function logs on this plan is not verified. The target, with PostHog for events and one logger per runtime, is [`architecture/188-logging.md`](architecture/188-logging.md) (#188); #184 and #185 build it.
 
 ## Outside services and what they cost
 
