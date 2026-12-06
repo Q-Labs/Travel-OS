@@ -112,3 +112,17 @@ describe('IntegrationsModal calendar feed', () => {
     expect(state.setShowIntegrations).toHaveBeenCalledWith(false);
   });
 });
+
+// #137: the list shows only what works, or says plainly to forward the email.
+describe('IntegrationsModal rows', () => {
+  it('lists the inbox, the calendar feed and the two forward-the-email notes, and nothing unbuilt', () => {
+    render(<IntegrationsModal />);
+    const names = Array.from(document.querySelectorAll('.integ-row strong')).map((n) => n.textContent);
+    expect(names).toEqual(['Forwarding inbox', 'Calendar export', 'Airbnb', 'OpenTable']);
+    expect(screen.queryByText(/not built|not wired/i)).toBeNull();
+    for (const gone of ['Gmail', 'Flight tracking', 'Browser extension', 'Viator / GetYourGuide']) {
+      expect(screen.queryByText(gone)).toBeNull();
+    }
+  });
+});
+

@@ -1,13 +1,12 @@
 import { expect, test } from '@playwright/test';
 
 test.describe('Login page', () => {
-  test('renders email input, mode chips, and social buttons', async ({ page }) => {
+  test('renders email input and mode chips, and no outside provider with no flags set (#137)', async ({ page }) => {
     await page.goto('/login');
     await expect(page.getByLabel('Email address')).toBeVisible();
     await expect(page.getByRole('button', { name: 'Magic link', exact: true })).toBeVisible();
     await expect(page.getByRole('button', { name: 'Password' })).toBeVisible();
-    await expect(page.getByRole('button', { name: /Continue with Google/i })).toBeVisible();
-    await expect(page.getByRole('button', { name: /Continue with Apple/i })).toBeVisible();
+    await expect(page.getByRole('button', { name: /Continue with/i })).toHaveCount(0);
     await expect(page.locator('.brand-name')).toBeVisible();
   });
 

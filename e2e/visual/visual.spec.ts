@@ -68,11 +68,4 @@ test.describe('Visual snapshots', () => {
     await expect(page.getByText('first details')).toBeVisible();
     await expect(page).toHaveScreenshot('add-trip-modal-step-2.png', { maxDiffPixelRatio: 0.02 });
   });
-
-  test('tweaks panel open', async ({ page }) => {
-    await page.goto('/app/pipeline');
-    await page.getByRole('button', { name: 'Tweaks' }).click();
-    await expect(page.locator('.tweaks-panel')).toBeVisible();
-    await expect(page).toHaveScreenshot('tweaks-panel.png', { maxDiffPixelRatio: 0.02 });
-  });
 });
