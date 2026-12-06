@@ -1,6 +1,7 @@
 import { Outlet, useLocation } from 'react-router-dom';
 import { useApp } from '../../app/AppContext';
 import { TODAY } from '../../lib/data';
+import { FLAG_TWEAKS } from '../../lib/flags';
 import { daysBetween } from '../../lib/utils';
 import type { Trip } from '../../lib/types';
 import { DashboardLayout } from '@q-labs/cobalt';
@@ -33,7 +34,7 @@ export function greeting(h = new Date().getHours()) {
 /**
  * The signed-in frame: the sidebar, a top bar whose title and subtitle depend
  * on the page, the page itself, and the new-trip dialog, the integrations
- * dialog and the tweaks panel while they are open.
+ * dialog and, when its flag is on, the tweaks panel while they are open.
  */
 export function AppLayout() {
   const { trips, inbox, showModal, showIntegrations, tweaksOpen, loadError, saveError, reload, dismissSaveError } = useApp();
@@ -83,7 +84,7 @@ export function AppLayout() {
       </DashboardLayout>
       {showModal && <AddTripModal />}
       {showIntegrations && <IntegrationsModal />}
-      {tweaksOpen && <TweaksPanel />}
+      {FLAG_TWEAKS && tweaksOpen && <TweaksPanel />}
     </>
   );
 }

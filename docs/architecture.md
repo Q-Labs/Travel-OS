@@ -55,7 +55,7 @@ flowchart LR
 | Part | Runs on | Talks to the database as | Source |
 | --- | --- | --- | --- |
 | The app | The browser, served as static files | The signed-in user, through row-level security | `apps/web/src/` |
-| Sign-in | Supabase Auth: magic link, password, Google, Apple | — | `lib/db.ts` |
+| Sign-in | Supabase Auth: magic link and password; Google behind `FLAG_SIGNIN_GOOGLE` (off) | — | `lib/db.ts` |
 | Inbox ingest | A Supabase Edge Function (#121) | The service role | `supabase/functions/inbox-ingest/index.ts`, logic in `supabase/functions/_shared/inboxIngest.ts` |
 | Insights refresh | A Supabase Edge Function, started by Supabase Cron (#122) | The service role | `supabase/functions/insights-refresh/index.ts`, logic in `supabase/functions/_shared/insightsRefresh.ts`; the schedule is `supabase/migrations/20261202000000_schedule_insights_refresh.sql` |
 | Calendar feed | A Supabase Edge Function, reached through the site's own domain (#120) | The service role | `supabase/functions/calendar-feed/index.ts`, logic in `supabase/functions/_shared/calendarFeed.ts` |
@@ -89,7 +89,7 @@ flowchart TB
 | Every export under `apps/web/src` has a JSDoc comment (what it does and why, no types), with no lint warnings allowed. The kit's `@param` and `@returns` rules are off: for a component with destructured props they only repeat the type | `eslint-plugin-jsdoc` in `eslint.config.js` (D27, #129) |
 | Code outside the MVP is behind a build-time flag from `lib/flags.ts` (`VITE_FLAG_<NAME>`, off unless `true`), and only that module reads `VITE_FLAG_*` | `lib/flags.test.ts` |
 
-Flags are fixed at build time, so turning one on is a rebuild and a redeploy, not a runtime switch. Each flag is its own exported constant with the comparison written inline. When `lib/flags.ts` was written, a throwaway probe string was put behind a flag and the bundle searched: with the flag off, the string was gone only for that shape, and stayed in the bundle when the flags were gathered into an object, compared inline inside an object, or read through a shared helper. The probe was not a real screen. **Nothing reads the two flags yet:** both are owned by issues outside the first release (#142, #143) and #137 will wire them in, so until then the Tweaks panel and the Google button are on screen whatever the flags say.
+Flags are fixed at build time, so turning one on is a rebuild and a redeploy, not a runtime switch. Each flag is its own exported constant with the comparison written inline. When `lib/flags.ts` was written, a throwaway probe string was put behind a flag and the bundle searched: with the flag off, the string was gone only for that shape, and stayed in the bundle when the flags were gathered into an object, compared inline inside an object, or read through a shared helper. The probe was not a real screen. Since #137, `FLAG_TWEAKS` gates the Tweaks entry and panel and `FLAG_SIGNIN_GOOGLE` gates the Google button; a build with both off was searched and contains neither ("tweaks-panel", "Continue with Google"), and a build with both on contains both. The end-to-end suite runs a second, flags-on build so the code behind a flag is still driven in a browser.
 
 ## State and the write path
 
@@ -256,7 +256,7 @@ Netlify reads two files from the prebuilt upload (`dist/_redirects`, `dist/_head
 | `connect-src` | the site, the Supabase project (https and wss, for Realtime), `api.open-meteo.com`, `geocoding-api.open-meteo.com`, `api.frankfurter.dev`, `en.wikipedia.org` | The only origins the browser calls with `fetch` or a websocket |
 | `object-src`, `frame-ancestors` | nothing | No plugins; the app cannot be framed |
 
-Sign-in with Google or Apple leaves the site by navigation, which `connect-src` does not govern. **What was run:** the unit tests read both files (`siteHeaders.test.ts`); the Playwright suite fetches the built `/_headers`, applies it to every response, opens every screen in demo mode with no violation reported, and confirms an unlisted origin and an inline script are blocked (`e2e/integration/csp.spec.ts`). **Not run:** the headers as Netlify serves them (no site yet), and the signed-in path against the real Supabase project and the three keyless APIs, because demo mode has no Supabase client and the session had no outside network; a unit test pins each origin the browser clients name against the policy instead.
+Sign-in with Google (when its flag is on) leaves the site by navigation, which `connect-src` does not govern. **What was run:** the unit tests read both files (`siteHeaders.test.ts`); the Playwright suite fetches the built `/_headers`, applies it to every response, opens every screen in demo mode with no violation reported, and confirms an unlisted origin and an inline script are blocked (`e2e/integration/csp.spec.ts`). **Not run:** the headers as Netlify serves them (no site yet), and the signed-in path against the real Supabase project and the three keyless APIs, because demo mode has no Supabase client and the session had no outside network; a unit test pins each origin the browser clients name against the policy instead.
 
 ## Outside services and what they cost
 

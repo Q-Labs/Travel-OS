@@ -17,7 +17,8 @@ export default defineConfig({
   // Two builds of the app. `chromium` runs against the build as production ships
   // it, with every feature flag off. `chromium-flags-on` runs only the
   // `*.flags-on.spec.ts` files, against a second build with every flag on, so the
-  // code behind a flag is still exercised in a real browser (#137).
+  // code behind a flag is still exercised in a real browser (#137). Vite allows one
+  // preview per project unless told otherwise, hence --bypass-lock on the second.
   projects: [
     {
       name: 'chromium',
@@ -44,7 +45,7 @@ export default defineConfig({
       },
     },
     {
-      command: 'npx vite build --outDir dist-flags-on && npx vite preview --outDir dist-flags-on --port 4174 --strictPort',
+      command: 'npx vite build --outDir dist-flags-on && npx vite preview --outDir dist-flags-on --port 4174 --strictPort --bypass-lock',
       url: 'http://localhost:4174',
       reuseExistingServer: !process.env['CI'],
       timeout: 180_000,

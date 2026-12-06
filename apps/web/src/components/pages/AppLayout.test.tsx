@@ -21,6 +21,8 @@ vi.mock('../../lib/clients/frankfurter', () => ({
   fetchRates: vi.fn().mockResolvedValue(null),
 }));
 
+// The tweaks panel is behind a flag (#137); this suite drives it, so the flag is on.
+vi.mock('../../lib/flags', () => ({ FLAG_TWEAKS: true, FLAG_SIGNIN_GOOGLE: false }));
 vi.mock('../../lib/db', () => ({
   getSession: vi.fn(),
   signOut: vi.fn().mockResolvedValue(undefined),
