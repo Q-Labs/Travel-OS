@@ -21,7 +21,7 @@ A personal trip-management app — pipeline, inbox, calendar, budget, packing, a
 | Build / dev server | Vite 8 |
 | Routing | React Router v6 |
 | Server data | [TanStack Query](https://tanstack.com/query): loads the account and runs saves in turn (`app/useAccountData.ts`) |
-| Backend | Supabase (Postgres + Auth: magic link, password, Google, Apple + Realtime) |
+| Backend | Supabase (Postgres + Auth: magic link and password; Google behind a flag + Realtime) |
 | Validation | [zod](https://zod.dev): one schema per stored row and JSON document (`lib/schemas.ts`) |
 | AI | Anthropic Claude Haiku (email parsing via `@anthropic-ai/sdk`) |
 | Weather / geocoding | [Open-Meteo](https://open-meteo.com) — no API key, no account |
@@ -64,10 +64,10 @@ built-in token reads the package for them has not been tested (#152).
 
 How it is used:
 
-- `main.tsx` imports `@q-labs/cobalt/styles.css` and `app/CobaltRoot.tsx` wraps the app in `CobaltProvider`, driven by the theme in `AppContext` (dark by default; light is available in Tweaks).
+- `main.tsx` imports `@q-labs/cobalt/styles.css` and `app/CobaltRoot.tsx` wraps the app in `CobaltProvider`, driven by the theme in `AppContext` (dark by default; light is available in Tweaks, which is behind the `tweaks` flag).
 - Use Cobalt's components (`Button`, `Input`, `Avatar`, `ProgressMini`, `MetricCard`, `Sidebar`, `NavItem`, `Topbar`, `DashboardLayout`, `LogoMark`, …) before writing your own. `components/cobalt-usage.test.ts` fails if a hand-rolled equivalent creeps back in.
 - Colours, fonts, radii and shadows come from Cobalt's tokens. The older variable names in `styles.css` (`--bg`, `--ink`, `--accent`, …) are aliases onto them; do not define a new palette.
-- Tweaks keeps Cobalt's accent as the default and offers three alternates that override Cobalt's `--accent-*` tokens.
+- Tweaks (behind the `tweaks` flag, off in production) keeps Cobalt's accent as the default and offers three alternates that override Cobalt's `--accent-*` tokens.
 - Things Cobalt does not provide (kanban board, year ribbon, trip card, bookings table, calendar grid) live in `components/` and are styled with Cobalt tokens only.
 
 ## Service setup
@@ -79,7 +79,7 @@ Supabase provides the database, authentication, and real-time subscriptions.
 1. Go to [supabase.com](https://supabase.com) and create a new project.
 2. Once provisioned, open **Authentication → Providers** and enable the sign-in methods the login screen offers:
    - **Email** — covers both the magic link and the email + password mode. Create password users under **Authentication → Users**.
-   - **Google** and **Apple** — each needs OAuth credentials from the provider's console. A provider that is not enabled makes its button show an error instead of signing in.
+   - **Google**, only if you build with `VITE_FLAG_SIGNIN_GOOGLE=true` — it needs OAuth credentials from Google's console. If the provider is not enabled, the button shows an error instead of signing in. Apple is not offered (owner's decision, 28 Nov 2026, #137).
 
    Then open **Authentication → URL Configuration** and add `http://localhost:5173/app/pipeline` and your production URL's `/app/pipeline` to **Redirect URLs**. Every sign-in method sends the user back there; without it Supabase falls back to the Site URL.
 3. Open **Settings → API** and copy:
@@ -232,7 +232,7 @@ cp .env.example .env   # fill in your credentials (see Environment variables bel
 npm run dev
 ```
 
-Open [http://localhost:5173](http://localhost:5173) and sign in with a magic link, email + password, Google or Apple.
+Open [http://localhost:5173](http://localhost:5173) and sign in with a magic link or email + password (and Google, if you set its flag).
 
 A new account starts empty: nothing is written into it that you did not put there, and the sample trips never show on a real account. To explore the app with sample data, run it in demo mode (`VITE_DEMO=true`, see below). Accounts that were seeded by an earlier version keep their trips; nothing removes them.
 
@@ -262,9 +262,9 @@ VITE_DEMO=true npm run build && npm run preview     # the built app, as the end-
 
 Code outside the MVP sits behind a flag or is removed. Each flag is a `VITE_FLAG_<NAME>` variable that is **off unless it is exactly `true`** (`TRUE`, `1` and `yes` do not count). Vite fixes the value when it builds, so turning a flag on means a rebuild and a redeploy. Once something reads a flag, a build with it off leaves the code behind it out of the production bundle (that is why each flag is written the way `lib/flags.ts` explains).
 
-**Nothing reads either flag yet.** #137 wires them in, so until then the Tweaks panel and the Google button show whatever the flags say, which is nothing: both are on screen regardless.
+A production build sets no flag. To see what a flag hides, build with it: `VITE_FLAG_TWEAKS=true npm run dev`. The end-to-end suite builds the app twice: once with no flags (the `chromium` project, which is also the pull request preview) and once with every flag on (`chromium-flags-on`, which runs only `*.flags-on.spec.ts`).
 
-| Variable | Flag in `lib/flags.ts` | Owner | Will gate (#137) |
+| Variable | Flag in `lib/flags.ts` | Owner | Gates |
 |---|---|---|---|
 | `VITE_FLAG_TWEAKS` | `FLAG_TWEAKS` | #142 | The Tweaks panel (theme, density, accents) |
 | `VITE_FLAG_SIGNIN_GOOGLE` | `FLAG_SIGNIN_GOOGLE` | #143 | "Continue with Google" on the sign-in page |
@@ -388,6 +388,7 @@ apps/web/
                    and JSON document), db.ts (auth, plus the data functions as the Supabase port),
                    dataPort.ts (the DataPort type), supabasePort.ts and memoryPort.ts (its two
                    adapters), result.ts (the result every data call returns), data.ts (fixtures), utils.ts,
+                   integrations.ts (the rows of the Integrations dialog),
                    rows.ts (row → domain readers; a row that does not parse is reported, not thrown),
                    insights.ts (pure insight rules),
                    inboundEmail.ts (provider webhook adapters), ical.ts (RFC 5545 writer),
@@ -461,8 +462,8 @@ renders in its native currency and the Overview simply has no blurb. The Add Tri
 geocodes the destination on blur to fill region and country, never overwriting what the user
 already typed.
 
-`price_drop` insights remain fixtures — every flight-price API (Duffel, Amadeus)
-requires a registered key, which this integration deliberately avoids.
+The app never shows a `price_drop` insight, even one stored in the database (#137): nothing produces one,
+and an invented alert about money is harmful. The type stays in the schema so an old row still reads.
 
 The `inbox-ingest` Edge Function (`supabase/functions/inbox-ingest/index.ts`, logic in `_shared/inboxIngest.ts`) runs server-side on Supabase. It checks the shared secret first, then accepts either a
 direct JSON body (carrying an explicit `userId`, checked with zod) or an inbound-email webhook via

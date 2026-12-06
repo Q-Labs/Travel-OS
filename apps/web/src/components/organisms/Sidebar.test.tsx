@@ -14,6 +14,8 @@ const state = {
 };
 vi.mock('../../app/AppContext', () => ({ useApp: () => state }));
 vi.mock('../../lib/db', () => ({ signOut: vi.fn().mockResolvedValue(undefined) }));
+const flags = vi.hoisted(() => ({ FLAG_TWEAKS: false }));
+vi.mock('../../lib/flags', () => flags);
 
 import { signOut } from '../../lib/db';
 import { Sidebar } from './Sidebar';
@@ -33,6 +35,7 @@ beforeEach(() => {
   vi.clearAllMocks();
   state.categoryFilter = [];
   state.tweaksOpen = false;
+  flags.FLAG_TWEAKS = false;
 });
 
 describe('Sidebar (built from Cobalt)', () => {
@@ -64,17 +67,31 @@ describe('Sidebar (built from Cobalt)', () => {
     expect(state.toggleCategoryFilter).toHaveBeenCalledWith('family');
   });
 
-  it('opens integrations and toggles the tweaks panel', () => {
+  it('opens integrations', () => {
     renderSidebar();
     fireEvent.click(screen.getByRole('button', { name: 'Integrations' }));
     expect(state.setShowIntegrations).toHaveBeenCalledWith(true);
+  });
+
+  // #137: a production build shows no prototype controls.
+  it('shows no Tweaks entry while the tweaks flag is off', () => {
+    renderSidebar();
+    expect(screen.queryByRole('button', { name: 'Tweaks' })).toBeNull();
+  });
+
+  it('toggles the tweaks panel while the tweaks flag is on', () => {
+    flags.FLAG_TWEAKS = true;
+    renderSidebar();
     fireEvent.click(screen.getByRole('button', { name: 'Tweaks' }));
     expect(state.setTweaksOpen).toHaveBeenCalledWith(true);
   });
 
-  it('settings is reachable but has nothing to open yet', () => {
+  // #137: a link that does nothing is removed until settings exist (#142).
+  it('has no Settings link', () => {
+    flags.FLAG_TWEAKS = true;
     renderSidebar();
-    expect(() => fireEvent.click(screen.getByRole('button', { name: 'Settings' }))).not.toThrow();
+    expect(screen.queryByRole('button', { name: 'Settings' })).toBeNull();
+    expect(screen.queryByText('Settings')).toBeNull();
   });
 
   it('signs out and returns to the login page', async () => {

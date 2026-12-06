@@ -55,6 +55,15 @@ describe('with nobody signed in', () => {
 });
 
 describe('signing in', () => {
+  // #137: nothing produces a price-drop alert, and a made-up alert about money is harmful.
+  it('never shows a price-drop insight, even when one is stored', async () => {
+    const drop = { id: 'i-drop', trip_id: 'tr-lisbon', type: 'price_drop' as const, severity: 'urgent' as const, title: 'Flights dropped $180', body: 'Rebook now.' };
+    const { result } = signedIn({ fetchInsights: async () => ok({ value: [...INSIGHTS, drop], unreadable: [] }) });
+    await waitFor(() => expect(result.current.account.insights.length).toBeGreaterThan(0));
+    expect(result.current.account.insights.map((i) => i.type)).not.toContain('price_drop');
+    expect(result.current.account.insights).toHaveLength(INSIGHTS.filter((i) => i.type !== 'price_drop').length);
+  });
+
   it('loads the account, with the inbox token and no error', async () => {
     const { result } = signedIn();
     await waitFor(() => expect(result.current.account.trips).toEqual(TRIPS));
