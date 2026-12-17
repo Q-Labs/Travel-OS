@@ -393,6 +393,7 @@ apps/web/
                    inboundEmail.ts (provider webhook adapters), ical.ts (RFC 5545 writer),
                    currency.ts (conversion + formatting),
                    flags.ts (feature flags, off by default),
+                   airports.ts + airports.data.ts (the bundled airport list and its lookups, loaded on demand),
                    time.ts (the one helper for every clock time: the airport's local time with its zone, the device's 12 or 24-hour setting, "+1" for a later day, "Time not known"),
                    clock.ts (what "today" is: the device's day, or the sample data's while on sample data),
                    clients/ — openMeteo.ts (weather + geocoding), frankfurter.ts (FX),
@@ -454,6 +455,21 @@ a read-only feed needs is narrow. It handles the parts calendar clients are stri
 CRLF endings, 75-octet line folding that never splits a multi-byte character, exclusive
 `DTEND` for all-day events, and escaping of `\`, `;`, `,` and newlines. UIDs are derived from
 trip and booking ids, so re-subscribing updates events rather than duplicating them.
+
+### Airports
+
+`lib/airports.ts` holds the airport lookups and `lib/airports.data.ts` the data: **7,917 airports that have an IATA code**, each with code, name, city, ISO country, IANA time zone, coordinates, and EU and Schengen flags (worked out from the country, in `airports.ts`). `AirportField` is the field that searches it: type a code, a city or part of a name, move with the arrow keys, pick with Enter. A code that is not in the list is accepted, and anything that depends on it reads "Unknown" and says why.
+
+| | |
+| --- | --- |
+| Source | [mwgg/Airports](https://github.com/mwgg/Airports) `airports.json`, fetched 17 Dec 2026 (sha256 prefix `a7754cbe722ea21f`) |
+| Licence | MIT, © 2014 mwgg. The notice is in the header of `airports.data.ts` |
+| Regenerate | `node scripts/airports/build.mjs airports.json` (steps in the script's header) |
+| Size, measured with `npm run build` | **542.66 kB raw, 202.25 kB gzip**, one chunk of its own (`airports.data-*.js`) |
+| When it loads | The first time an `AirportField` is focused, or a readiness or rights check asks `loadAirports()`. The Pipeline never requests it |
+| EU and Schengen | 27 EU states, plus France's outermost regions for EU rights only; 29 Schengen states, as last confirmed in May 2025 (Cyprus is the open candidate). Re-check with the readiness rules (#109) |
+
+The data is not in the database and is not fetched from a service (decision [0007](docs/decisions/0007-reference-data-in-code.md)). The insights function can import the same file.
 
 ### Enrichment
 

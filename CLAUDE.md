@@ -27,6 +27,7 @@ apps/web/
                    db.ts (auth, plus the data functions as the Supabase port),
                    trips.ts (pure trip selectors), supabase.ts (client), utils.ts,
                    flags.ts (feature flags: VITE_FLAG_*, off unless "true"),
+                   airports.ts + airports.data.ts (bundled airport list, lookups; loaded on demand),
                    time.ts (every clock time: airport-local, zone labelled, 12 or 24-hour, +1 day mark; decision 0008),
                    clock.ts (today: startOfDay, isoDate, DEMO_TODAY; read once into AppContext as `today`),
                    zodConfig.ts (turns zod's code generation off; main.tsx imports it first)

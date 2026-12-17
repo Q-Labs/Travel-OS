@@ -36,7 +36,9 @@ function wallParts(time: ScheduledTime): { y: number; mo: number; d: number; h: 
  * a person choose passes that choice as `clock` and this is only the default.
  */
 export function deviceClock(locale?: string | string[]): ClockSetting {
-  const cycle = new Intl.DateTimeFormat(locale, { hour: 'numeric' }).resolvedOptions().hourCycle;
+  // `hourCycle` is in the platform but not yet in the TypeScript library types.
+  const resolved = new Intl.DateTimeFormat(locale, { hour: 'numeric' }).resolvedOptions() as { hourCycle?: string };
+  const cycle = resolved.hourCycle;
   return cycle === 'h11' || cycle === 'h12' ? '12h' : '24h';
 }
 
