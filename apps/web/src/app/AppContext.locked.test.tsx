@@ -9,6 +9,9 @@ vi.mock('../lib/db', () => ({
   fetchTripDetails: vi.fn(),
   fetchInsights: vi.fn(),
   fetchInboxItems: vi.fn(),
+  fetchTravelers: vi.fn(),
+  upsertTraveler: vi.fn(),
+  deleteTraveler: vi.fn(),
   fetchInboxToken: vi.fn().mockResolvedValue(null),
   upsertTrip: vi.fn(),
   upsertTripDetail: vi.fn(),
@@ -54,6 +57,7 @@ async function signIn(unreadable: Unreadable[], opts: { tripsFail?: boolean } = 
   vi.mocked(db.fetchTripDetails).mockResolvedValue(read({ 'tr-a': detail, 'tr-b': detail }, unreadable));
   vi.mocked(db.fetchInsights).mockResolvedValue(read([]));
   vi.mocked(db.fetchInboxItems).mockResolvedValue(read([]));
+  vi.mocked(db.fetchTravelers).mockResolvedValue(read([]));
   vi.mocked(db.fetchInboxToken).mockResolvedValue({ ok: true, data: null });
   vi.mocked(db.upsertTripDetail).mockResolvedValue({ ok: true, data: undefined });
   let onAuth: (s: { user: { id: string } } | null) => Promise<void> = async () => {};

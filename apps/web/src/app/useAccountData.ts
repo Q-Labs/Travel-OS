@@ -3,7 +3,7 @@ import { useCallback, useEffect, useRef, useState } from 'react';
 import type { DataPort, InboxChange } from '../lib/dataPort';
 import { fail, ok, type DataError, type Result } from '../lib/result';
 import { unreadableDetailIds } from '../lib/rows';
-import type { InboxItem, Insight, Trip, TripDetail } from '../lib/types';
+import type { InboxItem, Insight, Traveler, Trip, TripDetail } from '../lib/types';
 
 /** What the account loads and saves: its trips, their details, insights, inbox, routing token, and the trips whose stored detail lost something when read and so cannot be saved. */
 export type Account = {
@@ -12,13 +12,15 @@ export type Account = {
   insights: Insight[];
   inbox: InboxItem[];
   inboxToken: string | null;
+  /** The people on the account, as saved. The account holder may not be among them yet; see `withHolder`. */
+  travelers: Traveler[];
   lockedDetails: string[];
 };
 
 /** The parts of the data port the account needs. */
 export type AccountPort = Pick<
   DataPort,
-  | 'fetchTrips' | 'fetchTripDetails' | 'fetchInsights' | 'fetchInboxItems' | 'fetchInboxToken' | 'subscribeInbox'
+  | 'fetchTrips' | 'fetchTripDetails' | 'fetchInsights' | 'fetchInboxItems' | 'fetchTravelers' | 'fetchInboxToken' | 'subscribeInbox'
 >;
 
 /** One change to the account: how to save it, and what it does to the account once saved. */
@@ -30,7 +32,7 @@ export type Change = {
 /** Works out a change from the account as it stands when the change's turn comes, or returns null when there is nothing to do. */
 export type Op = (account: Account) => Change | null;
 
-const EMPTY: Account = { trips: [], tripDetails: {}, insights: [], inbox: [], inboxToken: null, lockedDetails: [] };
+const EMPTY: Account = { trips: [], tripDetails: {}, insights: [], inbox: [], inboxToken: null, travelers: [], lockedDetails: [] };
 
 /**
  * Loads one user's account through the port. A new account is empty: nothing is
@@ -40,22 +42,24 @@ const EMPTY: Account = { trips: [], tripDetails: {}, insights: [], inbox: [], in
  * left out and logged.
  */
 async function loadAccount(port: AccountPort, userId: string): Promise<Result<Account>> {
-  const [trips, details, insights, inbox, token] = await Promise.all([
+  const [trips, details, insights, inbox, travelers, token] = await Promise.all([
     port.fetchTrips(userId), port.fetchTripDetails(userId), port.fetchInsights(userId),
-    port.fetchInboxItems(userId), port.fetchInboxToken(userId),
+    port.fetchInboxItems(userId), port.fetchTravelers(userId), port.fetchInboxToken(userId),
   ]);
   if (!trips.ok) return trips;
   if (!details.ok) return details;
   if (!insights.ok) return insights;
   if (!inbox.ok) return inbox;
+  if (!travelers.ok) return travelers;
   if (!token.ok) return token;
-  const unreadable = [...trips.data.unreadable, ...details.data.unreadable, ...insights.data.unreadable, ...inbox.data.unreadable];
+  const unreadable = [...trips.data.unreadable, ...details.data.unreadable, ...insights.data.unreadable, ...inbox.data.unreadable, ...travelers.data.unreadable];
   if (unreadable.length > 0) console.warn('[app] unreadable rows:', unreadable);
   return ok({
     trips: trips.data.value,
     tripDetails: details.data.value,
     insights: insights.data.value,
     inbox: inbox.data.value,
+    travelers: travelers.data.value,
     inboxToken: token.data,
     lockedDetails: [...unreadableDetailIds(details.data.unreadable)],
   });

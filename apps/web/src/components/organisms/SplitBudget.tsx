@@ -1,7 +1,7 @@
 import { useState } from 'react';
 import { fmtMoneyIn } from '../../lib/currency';
-import { TRAVELERS } from '../../lib/data';
-import type { Trip, TripSplit } from '../../lib/types';
+import { useApp } from '../../app/AppContext';
+import type { Traveler, Trip, TripSplit } from '../../lib/types';
 import { Icon } from '../atoms/Icon';
 import { Avatar, Button } from '@q-labs/cobalt';
 
@@ -33,9 +33,10 @@ function computeSettle(splits: TripSplit[]): SettleRow[] {
  * draws nothing.
  */
 export function SplitBudget({ splits, trip }: { splits: TripSplit[] | undefined; trip: Trip }) {
+  const { travelers: everyone } = useApp();
   const travelers = trip.travelers
-    .map((id) => TRAVELERS.find((t) => t.id === id))
-    .filter((t): t is (typeof TRAVELERS)[number] => Boolean(t));
+    .map((id) => everyone.find((t) => t.id === id))
+    .filter((t): t is Traveler => Boolean(t));
   const [dismissed, setDismissed] = useState<Set<string>>(new Set());
 
   if (!splits || splits.length === 0) {
@@ -54,7 +55,7 @@ export function SplitBudget({ splits, trip }: { splits: TripSplit[] | undefined;
   }
 
   const settle = computeSettle(splits).filter((r) => !dismissed.has(`${r.fromId}-${r.toId}`));
-  /* v8 ignore next -- defensive fallback: traveler IDs in fixture data always exist in TRAVELERS */
+  /* v8 ignore next -- defensive fallback: a split names a traveler who is on the account */
   const getName = (id: string) => travelers.find((t) => t.id === id)?.name ?? id;
 
   return (

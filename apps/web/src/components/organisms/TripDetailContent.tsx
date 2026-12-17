@@ -1,9 +1,8 @@
 import { useEffect, useRef, useState } from 'react';
 import { Link } from 'react-router-dom';
 import { fmtMoneyIn } from '../../lib/currency';
-import { TRAVELERS } from '../../lib/data';
 import { CAT_MAP, coverStyle, daysBetween, fmtDate, fmtDateRange } from '../../lib/utils';
-import type { PackingCategory, Trip, TripDetail } from '../../lib/types';
+import type { PackingCategory, Traveler, Trip, TripDetail } from '../../lib/types';
 import type { useApp } from '../../app/AppContext';
 import { CatPip } from '../atoms/CatPip';
 import { Icon } from '../atoms/Icon';
@@ -59,6 +58,7 @@ export function TripDetailContent({
   tripId,
   detail,
   today,
+  travelers: everyone,
   updateTrip,
   togglePacked,
   toggleBookingStatus,
@@ -68,6 +68,8 @@ export function TripDetailContent({
   detail: TripDetail;
   /** The day countdowns and document expiry are worked out from. */
   today: Date;
+  /** The people on the account, to name the ones on this trip. */
+  travelers: Traveler[];
   updateTrip: ReturnType<typeof useApp>['updateTrip'];
   togglePacked: ReturnType<typeof useApp>['togglePacked'];
   toggleBookingStatus: ReturnType<typeof useApp>['toggleBookingStatus'];
@@ -83,8 +85,8 @@ export function TripDetailContent({
   }, [tab, tripId]);
 
   const travelers = trip.travelers
-    .map((travelerId) => TRAVELERS.find((traveler) => traveler.id === travelerId))
-    .filter((traveler): traveler is (typeof TRAVELERS)[number] => Boolean(traveler));
+    .map((travelerId) => everyone.find((traveler) => traveler.id === travelerId))
+    .filter((traveler): traveler is Traveler => Boolean(traveler));
   const countdown = trip.start_date ? daysBetween(today, trip.start_date) : null;
   const bookingDone = detail.bookings.filter((booking) => booking.status === 'done').length;
   const bookingPct = detail.bookings.length ? Math.round((bookingDone / detail.bookings.length) * 100) : 0;

@@ -1,7 +1,7 @@
 import type { DataPort, InboxChange } from './dataPort';
 import { fail, ok, type DataError, type Result } from './result';
 import { describeError } from './rows';
-import { inboxItemSchema, tripDetailSchema, tripSchema } from './schemas';
+import { inboxItemSchema, tripDetailSchema, tripSchema, travelerSchema } from './schemas';
 import type { InboxItem, Insight, Traveler, Trip, TripDetail } from './types';
 
 /** What the in-memory port starts with. Anything left out starts empty. `failWith` makes every call fail, so a test or story can show the error state. */
@@ -31,7 +31,7 @@ export function createMemoryPort(seed: MemorySeed = {}): DataPort {
   let details: Record<string, TripDetail> = copy(seed.tripDetails ?? {});
   const insights: Insight[] = copy(seed.insights ?? []);
   let inbox: InboxItem[] = copy(seed.inbox ?? []);
-  const travelers: Traveler[] = copy(seed.travelers ?? []);
+  let travelers: Traveler[] = copy(seed.travelers ?? []);
   const inboxToken = seed.inboxToken ?? null;
   const listeners = new Set<(change: InboxChange) => void>();
   const dismissed = new Set<string>();
@@ -83,6 +83,24 @@ export function createMemoryPort(seed: MemorySeed = {}): DataPort {
       const checked = tripDetailSchema.safeParse(detail);
       if (!checked.success) return fail('invalid', describeError(checked.error));
       details = { ...details, [tripId]: copy(detail) };
+      return ok(undefined);
+    },
+
+    async upsertTraveler(_userId, traveler) {
+      const blocked = failure();
+      if (blocked) return blocked;
+      const checked = travelerSchema.safeParse(traveler);
+      if (!checked.success) return fail('invalid', describeError(checked.error));
+      travelers = travelers.some((t) => t.id === traveler.id)
+        ? travelers.map((t) => (t.id === traveler.id ? copy(traveler) : t))
+        : [...travelers, copy(traveler)];
+      return ok(undefined);
+    },
+
+    async deleteTraveler(_userId, id) {
+      const blocked = failure();
+      if (blocked) return blocked;
+      travelers = travelers.filter((t) => t.id !== id);
       return ok(undefined);
     },
 

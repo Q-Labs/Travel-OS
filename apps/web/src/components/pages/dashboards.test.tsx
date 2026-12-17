@@ -17,7 +17,7 @@ vi.mock('../../lib/db', () => ({
 }));
 
 import { AppProvider, useApp, type InitialAppData } from '../../app/AppContext';
-import { INBOX, INSIGHTS, INTEGRATIONS, TRIPS } from '../../lib/data';
+import { INBOX, INSIGHTS, INTEGRATIONS, TRAVELERS, TRIPS } from '../../lib/data';
 import type { Trip } from '../../lib/types';
 import { Avatars } from '../molecules/Avatars';
 import { CategoryPips } from '../molecules/CategoryPips';
@@ -99,7 +99,7 @@ describe('small components', () => {
   it('renders avatars, hidden counts, category pips, stage dot, and every icon', () => {
     render(
       <>
-        <Avatars ids={['t1', 't2', 't3', 't4', 't5']} />
+        <Avatars ids={['t1', 't2', 't3', 't4', 't5']} travelers={TRAVELERS} />
         <CategoryPips cats={['family', 'solo']} />
         <StageDot stage="booked" />
         {Object.entries(Icon).map(([name, Comp]) => (

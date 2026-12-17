@@ -2273,3 +2273,14 @@ input, textarea, select {
   background: var(--bg-sunken); color: var(--ink); border-bottom: 1px solid var(--divider-strong);
 }
 .sheet-error { margin-top: 12px; }
+
+/* Travelers page (#135). */
+.traveler-list { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 8px; }
+.traveler-row {
+  display: flex; align-items: center; gap: 12px;
+  padding: 12px 14px; border-radius: 10px;
+  background: var(--surface); border: 1px solid var(--divider);
+}
+.traveler-info { flex: 1; display: flex; flex-direction: column; gap: 2px; }
+.traveler-info span { font-size: 12.5px; color: var(--ink-3); }
+.field-error { margin: 0; font-size: 12px; color: var(--danger-default); }

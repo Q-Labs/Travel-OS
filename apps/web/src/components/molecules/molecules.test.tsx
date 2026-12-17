@@ -1,6 +1,7 @@
 import { render, screen } from '@testing-library/react';
 import { describe, expect, it } from 'vitest';
 import { DEMO_TODAY, isoDate } from '../../lib/clock';
+import { TRAVELERS } from '../../lib/data';
 import { Avatars } from './Avatars';
 import { CategoryPips } from './CategoryPips';
 import { DocumentCard } from './DocumentCard';
@@ -17,7 +18,7 @@ const isoDaysFromToday = (days: number) => {
 
 describe('molecules', () => {
   it('Avatars shows travelers up to the max and counts the rest', () => {
-    render(<Avatars ids={['t1', 't2', 't3', 't4', 't5', 'nobody']} max={2} />);
+    render(<Avatars ids={['t1', 't2', 't3', 't4', 't5', 'nobody']} travelers={TRAVELERS} max={2} />);
     expect(screen.getByTitle('Quincy')).toHaveTextContent('Q');
     expect(screen.getByTitle('Maren')).toHaveTextContent('M');
     expect(screen.queryByTitle('Ezra')).not.toBeInTheDocument();
@@ -25,7 +26,7 @@ describe('molecules', () => {
   });
 
   it('Avatars shows no overflow count when everyone fits', () => {
-    render(<Avatars ids={['t1']} />);
+    render(<Avatars ids={['t1']} travelers={TRAVELERS} />);
     expect(screen.getByTitle('Quincy')).toBeInTheDocument();
     expect(screen.queryByText(/^\+/)).not.toBeInTheDocument();
   });

@@ -53,6 +53,7 @@ export function AppLayout() {
     inbox: { title: 'Inbox.', subtitle: `Forwarded confirmations · ${inbox.length} items` },
     calendar: { title: 'Calendar.', subtitle: 'Everything in motion on one page' },
     archive: { title: 'Archive.', subtitle: "Every trip you've completed" },
+    travelers: { title: 'Travelers.', subtitle: 'The people on your trips' },
   };
   const topbar = topbarContent[segment];
 

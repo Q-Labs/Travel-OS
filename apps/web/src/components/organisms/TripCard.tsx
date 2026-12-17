@@ -19,7 +19,7 @@ type Props = {
  * budget bar. It can be dragged between columns when `onDragStart` is given.
  */
 export function TripCard({ trip, onClick, onDragStart, onDragEnd, isDragging }: Props) {
-  const { today } = useApp();
+  const { today, travelers } = useApp();
   let countdown: string | null = null;
   let range: string | null = null;
 
@@ -66,7 +66,7 @@ export function TripCard({ trip, onClick, onDragStart, onDragEnd, isDragging }: 
               <span key={k} className="cat-pip" style={{ background: CAT_MAP[k]?.color }} title={CAT_MAP[k]?.label} />
             ))}
           </div>
-          <Avatars ids={trip.travelers} />
+          <Avatars ids={trip.travelers} travelers={travelers} />
         </div>
 
         {(trip.stage === 'booked' || trip.stage === 'upcoming') && trip.budget_total > 0 && (

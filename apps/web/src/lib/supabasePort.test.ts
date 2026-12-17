@@ -356,6 +356,45 @@ describe('deleteInsight', () => {
   });
 });
 
+describe('upsertTraveler and deleteTraveler', () => {
+  const traveler = { id: 'tv-1', name: 'Nia', relationship: 'friend' as const, initials: 'N' };
+
+  it('saves a traveler under the user, keyed on id and user', async () => {
+    const chain = makeChain({ data: null, error: null });
+    mockFrom.mockReturnValue(chain);
+    expect(await port.upsertTraveler('u1', traveler)).toEqual({ ok: true, data: undefined });
+    expect(mockFrom).toHaveBeenCalledWith('travelers');
+    expect(chain.upsert).toHaveBeenCalledWith(
+      { id: 'tv-1', user_id: 'u1', name: 'Nia', relationship: 'friend', initials: 'N' },
+      { onConflict: 'id,user_id' },
+    );
+  });
+
+  it('refuses a traveler that does not pass its schema before any network call', async () => {
+    mockFrom.mockClear();
+    expect(await port.upsertTraveler('u1', { ...traveler, relationship: 'cousin' } as never))
+      .toMatchObject({ ok: false, error: { code: 'invalid' } });
+    expect(mockFrom).not.toHaveBeenCalled();
+  });
+
+  it('deletes a traveler by id and user', async () => {
+    const chain = makeChain({ data: null, error: null });
+    mockFrom.mockReturnValue(chain);
+    expect(await port.deleteTraveler('u1', 'tv-1')).toEqual({ ok: true, data: undefined });
+    expect(chain.delete).toHaveBeenCalled();
+    expect(chain.eq).toHaveBeenCalledWith('id', 'tv-1');
+    expect(chain.eq).toHaveBeenCalledWith('user_id', 'u1');
+  });
+
+  it('returns a failure for either call when the server refuses, and when the connection is gone', async () => {
+    vi.spyOn(console, 'warn').mockImplementation(() => {});
+    mockFrom.mockReturnValue(makeChain({ data: null, error: new Error('fail') }));
+    expect(await port.upsertTraveler('u1', traveler)).toMatchObject({ ok: false, error: { code: 'write_failed' } });
+    mockFrom.mockReturnValue(makeChain({ data: null, error: new Error('Failed to fetch') }));
+    expect(await port.deleteTraveler('u1', 'tv-1')).toMatchObject({ ok: false, error: { code: 'offline' } });
+  });
+});
+
 describe('deleteInboxItem', () => {
   it('calls delete with matching id and user_id', async () => {
     const chain = makeChain({ data: null, error: null });

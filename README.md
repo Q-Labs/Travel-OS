@@ -10,6 +10,7 @@ A personal trip-management app — pipeline, inbox, calendar, budget, packing, a
 - **Insights** — live weather, packing, passport-expiry and stale-trip nudges, regenerated daily
 - **Calendar** — month view showing all trip date ranges at a glance, plus a subscribable iCal feed for Google/Apple Calendar
 - **Add Trip wizard** — 3-step modal: destination, categories/travelers, dates/budget, with region and country auto-filled from the destination
+- **Travelers** — the people on your account: add, rename, and remove them, with your own entry first and marked "You"
 - **Trip context** — a Wikipedia summary on each trip's Overview, and a home-currency equivalent for budgets held in another currency
 - **Theming** — light/dark mode, 5 accent colors (Clay, Olive, Ink, Plum, Sand), 3 density levels
 
@@ -456,6 +457,10 @@ a read-only feed needs is narrow. It handles the parts calendar clients are stri
 CRLF endings, 75-octet line folding that never splits a multi-byte character, exclusive
 `DTEND` for all-day events, and escaping of `\`, `;`, `,` and newlines. UIDs are derived from
 trip and booking ids, so re-subscribing updates events rather than duplicating them.
+
+### Travelers
+
+`/app/travelers` lists everyone on the account and lets you add, rename and remove people. A new account has one traveler, you, marked "You" and named from your sign-in email until you rename yourself. A traveler who is on a booking or an expense cannot be removed (the sheet says how many of each); removing anyone else takes them off their trips and says their passports and entry authorisations are deleted too. The rules are in `lib/travelers.ts`; the rows are the `travelers` table.
 
 ### Airports
 

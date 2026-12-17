@@ -1,7 +1,8 @@
 import type { Meta, StoryObj } from '@storybook/react-vite';
+import { fixtureTravelers } from '../../storybook/fixtures';
 import { Avatars } from './Avatars';
 
-const meta = { component: Avatars } satisfies Meta<typeof Avatars>;
+const meta = { component: Avatars, args: { travelers: fixtureTravelers } } satisfies Meta<typeof Avatars>;
 export default meta;
 type Story = StoryObj<typeof meta>;
 

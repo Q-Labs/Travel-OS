@@ -32,6 +32,7 @@ function renderContent() {
         tripId={trip.id}
         detail={detail}
         today={new Date(2026, 3, 20)}
+        travelers={[]}
         updateTrip={updateTrip}
         togglePacked={vi.fn()}
         toggleBookingStatus={vi.fn()}

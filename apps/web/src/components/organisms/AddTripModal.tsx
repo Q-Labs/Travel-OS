@@ -2,7 +2,6 @@ import { useRef, useState } from 'react';
 import { useApp } from '../../app/AppContext';
 import { notSavedMessage, useSubmit } from '../../app/useSubmit';
 import { newId } from '../../lib/ids';
-import { TRAVELERS } from '../../lib/data';
 import type { Trip, TripCategory } from '../../lib/types';
 import { CATEGORIES } from '../../lib/utils';
 import { geocode } from '../../lib/clients/openMeteo';
@@ -36,7 +35,7 @@ const COVER_HUES = [20, 180, 350, 260, 60, 110, 300];
  * the user typed.
  */
 export function AddTripModal() {
-  const { addTrip, setShowModal, notify } = useApp();
+  const { addTrip, setShowModal, notify, travelers } = useApp();
   // Made once, when the form opens: pressing Save again after a lost reply sends the same id, so it cannot save twice.
   const [tripId] = useState(() => newId('tr'));
   const [step, setStep] = useState(0);
@@ -48,7 +47,8 @@ export function AddTripModal() {
     start_date: '',
     end_date: '',
     categories: [],
-    travelers: ['t1'],
+    // The account holder is on the trip to begin with; the first step down can untick them.
+    travelers: travelers.filter((t) => t.relationship === 'self').map((t) => t.id),
     budget_total: '',
     budget_currency: HOME_CURRENCY,
   });
@@ -226,7 +226,7 @@ export function AddTripModal() {
               <div className="field">
                 <label>Travelers</label>
                 <div className="cat-pick">
-                  {TRAVELERS.map((t) => (
+                  {travelers.map((t) => (
                     <button
                       key={t.id}
                       className={`c${data.travelers.includes(t.id) ? ' on' : ''}`}

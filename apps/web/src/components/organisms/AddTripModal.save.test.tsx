@@ -8,7 +8,7 @@ const setShowModal = vi.fn();
 const notify = vi.fn();
 
 vi.mock('../../app/AppContext', () => ({
-  useApp: () => ({ addTrip, setShowModal, notify }),
+  useApp: () => ({ addTrip, setShowModal, notify, travelers: [{ id: 't1', name: 'Quincy', relationship: 'self', initials: 'Q' }] }),
 }));
 vi.mock('../../lib/clients/openMeteo', () => ({ geocode: vi.fn().mockResolvedValue(null) }));
 

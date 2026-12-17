@@ -8,7 +8,7 @@ import type { InboxItem, Trip } from '../lib/types';
 import { useAccountData, type Account, type AccountPort } from './useAccountData';
 
 const seed = { trips: TRIPS, tripDetails: TRIP_DETAILS, insights: INSIGHTS, inbox: INBOX, travelers: TRAVELERS };
-const local: Account = { trips: [], tripDetails: {}, insights: [], inbox: [], inboxToken: null, lockedDetails: [] };
+const local: Account = { trips: [], tripDetails: {}, insights: [], inbox: [], inboxToken: null, travelers: [], lockedDetails: [] };
 /** How a test's changes are saved. Tests replace it to make a save wait or fail. */
 let upsert: (userId: string, trip: Trip) => Promise<Result<void>>;
 const rename = (id: string, destination: string) => (a: Account) => {
@@ -59,6 +59,7 @@ describe('signing in', () => {
     const { result } = signedIn();
     await waitFor(() => expect(result.current.account.trips).toEqual(TRIPS));
     expect(result.current.account.inboxToken).toBe('tok');
+    expect(result.current.account.travelers).toEqual(TRAVELERS);
     expect(result.current.account.tripDetails).toEqual(TRIP_DETAILS);
     expect(result.current.loadError).toBeNull();
     expect(result.current.loading).toBe(false);
@@ -76,7 +77,7 @@ describe('signing in', () => {
     expect(result.current.account.trips).toEqual([]);
   });
 
-  it.each(['fetchTripDetails', 'fetchInsights', 'fetchInboxItems', 'fetchInboxToken'] as const)(
+  it.each(['fetchTripDetails', 'fetchInsights', 'fetchInboxItems', 'fetchTravelers', 'fetchInboxToken'] as const)(
     'fails the whole load when %s fails, rather than showing part of an account',
     async (name) => {
       const failure = { ok: false, error: { code: 'read_failed', message: `${name} down` } } as const;
