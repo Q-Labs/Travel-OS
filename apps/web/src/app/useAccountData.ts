@@ -3,7 +3,7 @@ import { useCallback, useEffect, useRef, useState } from 'react';
 import type { DataPort, InboxChange } from '../lib/dataPort';
 import { fail, ok, type DataError, type Result } from '../lib/result';
 import { unreadableDetailIds } from '../lib/rows';
-import type { InboxItem, Insight, Trip, TripDetail } from '../lib/types';
+import type { InboxItem, Insight, Traveler, Trip, TripDetail } from '../lib/types';
 
 /** What the account loads and saves: its trips, their details, insights, inbox, routing token, and the trips whose stored detail lost something when read and so cannot be saved. */
 export type Account = {
@@ -12,13 +12,15 @@ export type Account = {
   insights: Insight[];
   inbox: InboxItem[];
   inboxToken: string | null;
+  /** The people on the account, as saved. The account holder may not be among them yet; see `withHolder`. */
+  travelers: Traveler[];
   lockedDetails: string[];
 };
 
 /** The parts of the data port the account needs. */
 export type AccountPort = Pick<
   DataPort,
-  | 'fetchTrips' | 'fetchTripDetails' | 'fetchInsights' | 'fetchInboxItems' | 'fetchInboxToken' | 'subscribeInbox'
+  | 'fetchTrips' | 'fetchTripDetails' | 'fetchInsights' | 'fetchInboxItems' | 'fetchTravelers' | 'fetchInboxToken' | 'subscribeInbox'
 >;
 
 /** One change to the account: how to save it, and what it does to the account once saved. */
@@ -30,7 +32,7 @@ export type Change = {
 /** Works out a change from the account as it stands when the change's turn comes, or returns null when there is nothing to do. */
 export type Op = (account: Account) => Change | null;
 
-const EMPTY: Account = { trips: [], tripDetails: {}, insights: [], inbox: [], inboxToken: null, lockedDetails: [] };
+const EMPTY: Account = { trips: [], tripDetails: {}, insights: [], inbox: [], inboxToken: null, travelers: [], lockedDetails: [] };
 
 /**
  * Loads one user's account through the port. A new account is empty: nothing is
@@ -40,22 +42,24 @@ const EMPTY: Account = { trips: [], tripDetails: {}, insights: [], inbox: [], in
  * left out and logged.
  */
 async function loadAccount(port: AccountPort, userId: string): Promise<Result<Account>> {
-  const [trips, details, insights, inbox, token] = await Promise.all([
+  const [trips, details, insights, inbox, travelers, token] = await Promise.all([
     port.fetchTrips(userId), port.fetchTripDetails(userId), port.fetchInsights(userId),
-    port.fetchInboxItems(userId), port.fetchInboxToken(userId),
+    port.fetchInboxItems(userId), port.fetchTravelers(userId), port.fetchInboxToken(userId),
   ]);
   if (!trips.ok) return trips;
   if (!details.ok) return details;
   if (!insights.ok) return insights;
   if (!inbox.ok) return inbox;
+  if (!travelers.ok) return travelers;
   if (!token.ok) return token;
-  const unreadable = [...trips.data.unreadable, ...details.data.unreadable, ...insights.data.unreadable, ...inbox.data.unreadable];
+  const unreadable = [...trips.data.unreadable, ...details.data.unreadable, ...insights.data.unreadable, ...inbox.data.unreadable, ...travelers.data.unreadable];
   if (unreadable.length > 0) console.warn('[app] unreadable rows:', unreadable);
   return ok({
     trips: trips.data.value,
     tripDetails: details.data.value,
     insights: insights.data.value,
     inbox: inbox.data.value,
+    travelers: travelers.data.value,
     inboxToken: token.data,
     lockedDetails: [...unreadableDetailIds(details.data.unreadable)],
   });
@@ -173,10 +177,23 @@ export function useAccountData({ userId, port, initial }: {
   // Why the last failed save failed. Kept here rather than read from the
   // mutation, which only reports the most recent save: with two saves queued, a
   // failure of the first would be lost when the second worked.
-  const [saveError, setSaveError] = useState<DataError | null>(null);
+  // A failure is stamped with the account it happened in, and shown or retried only
+  // for that account: once someone else signs in, its banner and its retry are gone,
+  // so "Try again" can never run on another account (#73).
+  const [failure, setFailure] = useState<{ owner: string | null; error: DataError } | null>(null);
+  const saveError = failure !== null && failure.owner === userId ? failure.error : null;
+  const setSaveError = (error: DataError | null) => setFailure(error && { owner: userId, error });
   const inFlight = useRef(0);
 
-  const commit = (op: Op): Promise<Result<void>> => {
+  // The save that last failed, so "Try again" can run it again (#73).
+  const lastFailed = useRef<{ owner: string | null; op: Op } | null>(null);
+
+  /**
+   * Saves a change. `quiet` is for a form that shows its own error inside
+   * itself: the failure comes back in the result but is not also put in
+   * `saveError`, so the page does not show it twice.
+   */
+  const commit = (op: Op, { quiet = false }: { quiet?: boolean } = {}): Promise<Result<void>> => {
     if (userId === null) {
       const change = op(current());
       if (change) update(change.apply);
@@ -188,7 +205,10 @@ export function useAccountData({ userId, port, initial }: {
     return mutation.mutateAsync(op).then(
       () => ok(undefined),
       (error: DataError) => {
-        setSaveError(error);
+        if (!quiet) {
+          lastFailed.current = { owner: userId, op };
+          setSaveError(error);
+        }
         return fail(error.code, error.message);
       },
     ).finally(() => { inFlight.current -= 1; });
@@ -202,6 +222,15 @@ export function useAccountData({ userId, port, initial }: {
     saveError,
     commit,
     reload: () => { if (userId !== null) void query.refetch(); },
-    dismissSaveError: () => setSaveError(null),
+    dismissSaveError: () => {
+      lastFailed.current = null;
+      setSaveError(null);
+    },
+    /** Runs the save that last failed again, as it was first made. Nothing happens when none failed. */
+    retrySave: () => {
+      const failed = lastFailed.current;
+      lastFailed.current = null;
+      if (failed && failed.owner === userId) void commit(failed.op);
+    },
   };
 }

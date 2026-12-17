@@ -6,6 +6,7 @@ import { CalendarPage } from '../components/pages/CalendarPage';
 import { InboxPage } from '../components/pages/InboxPage';
 import { LoginPage } from '../components/pages/LoginPage';
 import { PipelinePage } from '../components/pages/PipelinePage';
+import { TravelersPage } from '../components/pages/TravelersPage';
 import { TripDetailPage } from '../components/pages/TripDetailPage';
 
 /**
@@ -46,6 +47,10 @@ export const router = createBrowserRouter([
       {
         path: 'archive',
         element: <ArchivePage />
+      },
+      {
+        path: 'travelers',
+        element: <TravelersPage />
       },
       {
         path: 'trip/:tripId',

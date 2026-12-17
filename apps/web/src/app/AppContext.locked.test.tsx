@@ -1,3 +1,4 @@
+import { useState } from 'react';
 import { act, render, screen, waitFor } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { afterEach, describe, expect, it, vi } from 'vitest';
@@ -9,6 +10,9 @@ vi.mock('../lib/db', () => ({
   fetchTripDetails: vi.fn(),
   fetchInsights: vi.fn(),
   fetchInboxItems: vi.fn(),
+  fetchTravelers: vi.fn(),
+  upsertTraveler: vi.fn(),
+  deleteTraveler: vi.fn(),
   fetchInboxToken: vi.fn().mockResolvedValue(null),
   upsertTrip: vi.fn(),
   upsertTripDetail: vi.fn(),
@@ -17,7 +21,7 @@ vi.mock('../lib/db', () => ({
 }));
 
 import * as db from '../lib/db';
-import type { Trip, TripDetail } from '../lib/types';
+import type { Traveler, Trip, TripDetail } from '../lib/types';
 import { TRIPS } from '../lib/data';
 import { AppProvider, useApp } from './AppContext';
 
@@ -43,7 +47,13 @@ function PackedToggle({ tripId }: { tripId: string }) {
   );
 }
 
-async function signIn(unreadable: Unreadable[], opts: { tripsFail?: boolean } = {}) {
+function RemoveTv9() {
+  const { removeTraveler } = useApp();
+  const [message, setMessage] = useState('not tried');
+  return <button onClick={() => void removeTraveler('tv-9').then((r) => setMessage(r.ok ? 'removed' : r.error.message))}>{message}</button>;
+}
+
+async function signIn(unreadable: Unreadable[], opts: { tripsFail?: boolean; travelers?: Traveler[] } = {}) {
   // The provider only listens for sign-in when a Supabase project is configured.
   vi.stubEnv('VITE_SUPABASE_URL', 'https://example.supabase.co');
   vi.mocked(db.fetchTrips).mockResolvedValue(
@@ -54,6 +64,7 @@ async function signIn(unreadable: Unreadable[], opts: { tripsFail?: boolean } = 
   vi.mocked(db.fetchTripDetails).mockResolvedValue(read({ 'tr-a': detail, 'tr-b': detail }, unreadable));
   vi.mocked(db.fetchInsights).mockResolvedValue(read([]));
   vi.mocked(db.fetchInboxItems).mockResolvedValue(read([]));
+  vi.mocked(db.fetchTravelers).mockResolvedValue(read(opts.travelers ?? []));
   vi.mocked(db.fetchInboxToken).mockResolvedValue({ ok: true, data: null });
   vi.mocked(db.upsertTripDetail).mockResolvedValue({ ok: true, data: undefined });
   let onAuth: (s: { user: { id: string } } | null) => Promise<void> = async () => {};
@@ -66,6 +77,7 @@ async function signIn(unreadable: Unreadable[], opts: { tripsFail?: boolean } = 
       <PackedToggle tripId="tr-a" />
       <PackedToggle tripId="tr-b" />
       <LoadError />
+      <RemoveTv9 />
     </AppProvider>,
   );
   await act(async () => { await onAuth({ user: { id: 'u1' } }); });
@@ -118,5 +130,26 @@ describe('signing in when a read fails', () => {
   it('has no error when every read works', async () => {
     await signIn([]);
     expect(screen.getByText('loaded 2')).toBeInTheDocument();
+  });
+});
+
+describe('removing a traveler when a trip detail had something left out (#135)', () => {
+  afterEach(() => vi.unstubAllEnvs());
+  const tv9: Traveler = { id: 'tv-9', name: 'Nia', relationship: 'friend', initials: 'N' };
+
+  it('is refused, because an unreadable booking or expense may still use them', async () => {
+    vi.spyOn(console, 'warn').mockImplementation(() => {});
+    await signIn([{ table: 'trip_details', id: 'tr-a', path: 'bookings[1].cost', message: 'bad' }], { travelers: [tv9] });
+    await userEvent.click(screen.getByText('not tried'));
+    expect(await screen.findByText(/could not be read/)).toBeInTheDocument();
+    expect(db.deleteTraveler).not.toHaveBeenCalled();
+  });
+
+  it('goes ahead when every detail read in full', async () => {
+    vi.mocked(db.deleteTraveler).mockResolvedValue({ ok: true, data: undefined });
+    await signIn([], { travelers: [tv9] });
+    await userEvent.click(screen.getByText('not tried'));
+    expect(await screen.findByText('removed')).toBeInTheDocument();
+    expect(db.deleteTraveler).toHaveBeenCalledWith('u1', 'tv-9');
   });
 });

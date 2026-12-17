@@ -12,6 +12,7 @@ apps/web/
                    Anything Cobalt (@q-labs/cobalt) already provides is imported, not rebuilt.
                    atoms/       Icon, CatPip, SourceChip, StageDot, VendorMark
                    molecules/   Avatars, BudgetConversion, CategoryPips, DestinationBlurb, DocumentCard,
+                                PhoneTripBar,
                                 EmptyState, ParsedCard, ProgressRow, TripStat
                    organisms/   TripCard, KanbanBoard, YearRibbon, MetricsStrip, InsightsStrip, Sidebar,
                                 Topbar, InboxRow, BookingsPanel, SplitBudget, TripDetailContent,
@@ -27,6 +28,10 @@ apps/web/
                    db.ts (auth, plus the data functions as the Supabase port),
                    trips.ts (pure trip selectors), supabase.ts (client), utils.ts,
                    flags.ts (feature flags: VITE_FLAG_*, off unless "true"),
+                   airports.ts + airports.data.ts (bundled airport list, lookups; loaded on demand),
+                   time.ts (every clock time: airport-local, zone labelled, 12 or 24-hour, +1 day mark; decision 0008),
+                   ids.ts (newId: browser-made row ids, so a retried save cannot add a second row),
+                   clock.ts (today: startOfDay, isoDate, DEMO_TODAY; read once into AppContext as `today`),
                    zodConfig.ts (turns zod's code generation off; main.tsx imports it first)
 public/          — _redirects and _headers: what Netlify reads from the prebuilt upload (routing, the
                    calendar proxy, security headers and the Content-Security-Policy)

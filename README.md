@@ -10,6 +10,8 @@ A personal trip-management app — pipeline, inbox, calendar, budget, packing, a
 - **Insights** — live weather, packing, passport-expiry and stale-trip nudges, regenerated daily
 - **Calendar** — month view showing all trip date ranges at a glance, plus a subscribable iCal feed for Google/Apple Calendar
 - **Add Trip wizard** — 3-step modal: destination, categories/travelers, dates/budget, with region and country auto-filled from the destination
+- **Travelers** — the people on your account: add, rename, and remove them, with your own entry first and marked "You"
+- **Phone layout** — under 720px a trip has a top bar (back, trip name, travelers), a tab strip that scrolls sideways and works with the arrow keys, and no bottom navigation; it respects the notch and home indicator
 - **Trip context** — a Wikipedia summary on each trip's Overview, and a home-currency equivalent for budgets held in another currency
 - **Theming** — light/dark mode, 5 accent colors (Clay, Olive, Ink, Plum, Sand), 3 density levels
 
@@ -393,6 +395,10 @@ apps/web/
                    inboundEmail.ts (provider webhook adapters), ical.ts (RFC 5545 writer),
                    currency.ts (conversion + formatting),
                    flags.ts (feature flags, off by default),
+                   airports.ts + airports.data.ts (the bundled airport list and its lookups, loaded on demand),
+                   time.ts (the one helper for every clock time: the airport's local time with its zone, the device's 12 or 24-hour setting, "+1" for a later day, "Time not known"),
+                   ids.ts (browser-made row ids, so a save pressed twice makes one row),
+                   clock.ts (what "today" is: the device's day, or the sample data's while on sample data),
                    clients/ — openMeteo.ts (weather + geocoding), frankfurter.ts (FX),
                               wikipedia.ts (destination summaries)
 supabase/
@@ -452,6 +458,25 @@ a read-only feed needs is narrow. It handles the parts calendar clients are stri
 CRLF endings, 75-octet line folding that never splits a multi-byte character, exclusive
 `DTEND` for all-day events, and escaping of `\`, `;`, `,` and newlines. UIDs are derived from
 trip and booking ids, so re-subscribing updates events rather than duplicating them.
+
+### Travelers
+
+`/app/travelers` lists everyone on the account and lets you add, rename and remove people. A new account has one traveler, you, marked "You" and named from your sign-in email until you rename yourself. A traveler who is on a booking or an expense cannot be removed (the sheet says how many of each); removing anyone else takes them off their trips and says their passports and entry authorisations are deleted too. The rules are in `lib/travelers.ts`; the rows are the `travelers` table.
+
+### Airports
+
+`lib/airports.ts` holds the airport lookups and `lib/airports.data.ts` the data: **7,917 airports that have an IATA code**, each with code, name, city, ISO country, IANA time zone, coordinates, and EU and Schengen flags (worked out from the country, in `airports.ts`). `AirportField` is the field that searches it: type a code, a city or part of a name, move with the arrow keys, pick with Enter. A code that is not in the list is accepted, and anything that depends on it reads "Unknown" and says why.
+
+| | |
+| --- | --- |
+| Source | [mwgg/Airports](https://github.com/mwgg/Airports) `airports.json`, fetched 17 Dec 2026 (sha256 prefix `a7754cbe722ea21f`) |
+| Licence | MIT, © 2014 mwgg. The notice is in the header of `airports.data.ts` |
+| Regenerate | `node scripts/airports/build.mjs airports.json` (steps in the script's header) |
+| Size, measured with `npm run build` | **542.66 kB raw, 202.25 kB gzip**, one chunk of its own (`airports.data-*.js`) |
+| When it loads | The first time an `AirportField` is focused, or a readiness or rights check asks `loadAirports()`. The Pipeline never requests it |
+| EU and Schengen | 27 EU states, plus France's outermost regions for EU rights only; 29 Schengen states, as last confirmed in May 2025 (Cyprus is the open candidate). Re-check with the readiness rules (#109) |
+
+The data is not in the database and is not fetched from a service (decision [0007](docs/decisions/0007-reference-data-in-code.md)). The insights function can import the same file.
 
 ### Enrichment
 

@@ -31,6 +31,8 @@ function renderContent() {
         trip={trip}
         tripId={trip.id}
         detail={detail}
+        today={new Date(2026, 3, 20)}
+        travelers={[]}
         updateTrip={updateTrip}
         togglePacked={vi.fn()}
         toggleBookingStatus={vi.fn()}
@@ -72,5 +74,38 @@ describe('TripDetailContent notes', () => {
     const notes = renderContent();
     fireEvent.blur(notes);
     expect(updateTrip).not.toHaveBeenCalled();
+  });
+});
+
+describe('TripDetailContent tab strip', () => {
+  const tabs = () => screen.getAllByRole('tab');
+  const selected = () => tabs().filter((t) => t.getAttribute('aria-selected') === 'true');
+
+  it('has one tab stop, and the arrow keys move the selection and the focus', () => {
+    renderContent();
+    expect(tabs().filter((t) => t.tabIndex === 0)).toHaveLength(1);
+    const strip = screen.getByRole('tablist');
+    const first = tabs()[0];
+    fireEvent.keyDown(strip, { key: 'ArrowRight' });
+    expect(selected()).toEqual([tabs()[1]]);
+    expect(tabs()[1]).toHaveFocus();
+    fireEvent.keyDown(strip, { key: 'ArrowLeft' });
+    expect(selected()).toEqual([first]);
+    // Left from the first wraps to the last, right from the last wraps back.
+    fireEvent.keyDown(strip, { key: 'ArrowLeft' });
+    expect(selected()).toEqual([tabs()[tabs().length - 1]]);
+    fireEvent.keyDown(strip, { key: 'ArrowRight' });
+    expect(selected()).toEqual([first]);
+  });
+
+  it('Home and End jump to the ends, and other keys do nothing', () => {
+    renderContent();
+    const strip = screen.getByRole('tablist');
+    fireEvent.keyDown(strip, { key: 'End' });
+    expect(selected()).toEqual([tabs()[tabs().length - 1]]);
+    fireEvent.keyDown(strip, { key: 'Home' });
+    expect(selected()).toEqual([tabs()[0]]);
+    fireEvent.keyDown(strip, { key: 'a' });
+    expect(selected()).toEqual([tabs()[0]]);
   });
 });

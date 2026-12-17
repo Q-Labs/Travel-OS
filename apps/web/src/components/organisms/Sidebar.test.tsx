@@ -5,6 +5,7 @@ import { TRIPS } from '../../lib/data';
 
 const state = {
   trips: TRIPS,
+  travelers: [{ id: 'a' }, { id: 'b' }, { id: 'c' }],
   inbox: [{ id: 'i1' }, { id: 'i2' }],
   categoryFilter: [] as string[],
   toggleCategoryFilter: vi.fn(),
@@ -36,9 +37,10 @@ beforeEach(() => {
 });
 
 describe('Sidebar (built from Cobalt)', () => {
-  it('links the four views with their counts', () => {
+  it('links the five views with their counts', () => {
     renderSidebar();
-    for (const name of ['Pipeline', 'Inbox', 'Calendar', 'Archive']) {
+    expect(screen.getByRole('link', { name: /Travelers/ })).toHaveTextContent('3');
+    for (const name of ['Pipeline', 'Inbox', 'Calendar', 'Archive', 'Travelers']) {
       expect(screen.getByRole('link', { name: new RegExp(name) })).toBeInTheDocument();
     }
     expect(screen.getByRole('link', { name: /Inbox/ })).toHaveTextContent('2');

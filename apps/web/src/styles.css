@@ -2238,3 +2238,86 @@ input, textarea, select {
   width: 100%;
   margin-top: var(--space-2);
 }
+
+/* AirportField: the match list under the field (#74). */
+.airport-field { position: relative; }
+.airport-list {
+  position: absolute; top: 100%; left: 0; right: 0; z-index: 20;
+  margin: 4px 0 0; padding: 4px; list-style: none;
+  max-height: 260px; overflow-y: auto;
+  background: var(--surface);
+  border: 1px solid var(--divider-strong);
+  border-radius: 8px;
+}
+.airport-list[hidden] { display: none; }
+.airport-list li { padding: 8px 10px; border-radius: 6px; font-size: 13px; cursor: pointer; }
+.airport-list li.on, .airport-list li:hover { background: var(--bg-sunken); }
+.airport-list li span { color: var(--ink-3); }
+.airport-note { margin: 0; font-size: 12px; color: var(--ink-3); }
+
+/* Network-down pattern (#73): the banner, the toast and the offline bar. */
+.banner {
+  display: flex; align-items: center; justify-content: space-between; gap: 12px;
+  padding: 10px 14px; border-radius: 8px; font-size: 13px;
+  border: 1px solid var(--divider-strong); background: var(--bg-sunken); color: var(--ink);
+}
+.banner-error { border-color: var(--danger-default); background: var(--danger-subtle); }
+.toast {
+  position: fixed; left: 50%; bottom: 20px; transform: translateX(-50%); z-index: 1000;
+  padding: 10px 16px; border-radius: 999px; font-size: 13px;
+  background: var(--surface); color: var(--ink); border: 1px solid var(--divider-strong);
+}
+.offline-bar {
+  position: sticky; top: 0; z-index: 900;
+  padding: 8px 16px; text-align: center; font-size: 13px;
+  background: var(--bg-sunken); color: var(--ink); border-bottom: 1px solid var(--divider-strong);
+}
+.sheet-error { margin-top: 12px; }
+
+/* Travelers page (#135). */
+.traveler-list { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 8px; }
+.traveler-row {
+  display: flex; align-items: center; gap: 12px;
+  padding: 12px 14px; border-radius: 10px;
+  background: var(--surface); border: 1px solid var(--divider);
+}
+.traveler-info { flex: 1; display: flex; flex-direction: column; gap: 2px; }
+.traveler-info span { font-size: 12.5px; color: var(--ink-3); }
+.field-error { margin: 0; font-size: 12px; color: var(--danger-default); }
+
+/* ================================================================ */
+/* Phone shell (#72): under 720px a trip has a top bar and one tab   */
+/* strip, and no bottom navigation. From 720px up none of it shows.  */
+/* ================================================================ */
+.phone-bar { display: none; }
+.trip-tabs { scrollbar-width: none; }
+.trip-tabs::-webkit-scrollbar { display: none; }
+
+@media (max-width: 720px) {
+  /* The sidebar gives way on a trip so the trip has the whole width. */
+  .is-trip .app-sidebar { display: none; }
+  .phone-bar {
+    display: flex; align-items: center; gap: 12px;
+    position: sticky; top: 0; z-index: 50;
+    padding: calc(10px + env(safe-area-inset-top)) max(16px, env(safe-area-inset-right)) 10px max(16px, env(safe-area-inset-left));
+    background: var(--surface);
+    border-bottom: 1px solid var(--divider);
+  }
+  .phone-bar-back {
+    display: inline-flex; align-items: center; justify-content: center;
+    width: 44px; height: 44px; margin-left: -10px; /* 44px: a comfortable thumb target */
+    color: var(--ink);
+  }
+  .phone-bar-title {
+    flex: 1; min-width: 0; margin: 0;
+    font-family: var(--font-display); font-weight: 400; font-size: 20px;
+    white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
+  }
+  .trip-back { display: none; }
+  .trip-tabs {
+    padding: 12px max(16px, env(safe-area-inset-right)) 0 max(16px, env(safe-area-inset-left));
+    margin-top: 0; flex-wrap: nowrap; scroll-snap-type: x proximity;
+  }
+  .trip-tab { flex: none; scroll-snap-align: start; min-height: 44px; }
+  .trip-panel, .tab-content { padding-bottom: calc(24px + env(safe-area-inset-bottom)); }
+}

@@ -1,5 +1,6 @@
 import { describe, expect, it, vi } from 'vitest';
 import { fireEvent, render, screen } from '@testing-library/react';
+import { AppProvider } from '../../app/AppContext';
 import { KanbanBoard } from './KanbanBoard';
 import type { Trip } from '../../lib/types';
 
@@ -24,7 +25,11 @@ function pickUpLisbon() {
 }
 
 function board(trips: Trip[]) {
-  return render(<KanbanBoard trips={trips} categoryFilter={[]} onOpen={vi.fn()} onMove={vi.fn()} />);
+  return render(
+    <AppProvider>
+      <KanbanBoard trips={trips} categoryFilter={[]} onOpen={vi.fn()} onMove={vi.fn()} />
+    </AppProvider>,
+  );
 }
 
 describe('KanbanBoard', () => {

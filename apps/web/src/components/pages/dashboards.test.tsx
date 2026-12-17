@@ -1,4 +1,4 @@
-import { fireEvent, render, screen, within } from '@testing-library/react';
+import { cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import { MemoryRouter } from 'react-router-dom';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
@@ -16,8 +16,8 @@ vi.mock('../../lib/db', () => ({
   deleteInboxItem: vi.fn(),
 }));
 
-import { AppProvider, useApp } from '../../app/AppContext';
-import { INBOX, INSIGHTS, INTEGRATIONS, TODAY, TRIPS } from '../../lib/data';
+import { AppProvider, useApp, type InitialAppData } from '../../app/AppContext';
+import { INBOX, INSIGHTS, INTEGRATIONS, TRAVELERS, TRIPS } from '../../lib/data';
 import type { Trip } from '../../lib/types';
 import { Avatars } from '../molecules/Avatars';
 import { CategoryPips } from '../molecules/CategoryPips';
@@ -51,24 +51,26 @@ const originalTrips = structuredClone(TRIPS);
 const originalInbox = structuredClone(INBOX);
 const originalInsights = structuredClone(INSIGHTS);
 const originalIntegrations = structuredClone(INTEGRATIONS);
-const originalToday = TODAY.toISOString();
 
 function resetFixtures() {
   TRIPS.splice(0, TRIPS.length, ...structuredClone(originalTrips));
   INBOX.splice(0, INBOX.length, ...structuredClone(originalInbox));
   INSIGHTS.splice(0, INSIGHTS.length, ...structuredClone(originalInsights));
   INTEGRATIONS.splice(0, INTEGRATIONS.length, ...structuredClone(originalIntegrations));
-  TODAY.setTime(new Date(originalToday).getTime());
   navigateMock.mockReset();
   window.localStorage.clear();
 }
 
-function renderWithApp(ui: React.ReactNode) {
-  return render(
-    <AppProvider>
+function withApp(ui: React.ReactNode, initial?: InitialAppData) {
+  return (
+    <AppProvider initial={initial}>
       <MemoryRouter>{ui}</MemoryRouter>
-    </AppProvider>,
+    </AppProvider>
   );
+}
+
+function renderWithApp(ui: React.ReactNode, initial?: InitialAppData) {
+  return render(withApp(ui, initial));
 }
 
 function familyFilteredPipeline() {
@@ -97,7 +99,7 @@ describe('small components', () => {
   it('renders avatars, hidden counts, category pips, stage dot, and every icon', () => {
     render(
       <>
-        <Avatars ids={['t1', 't2', 't3', 't4', 't5']} />
+        <Avatars ids={['t1', 't2', 't3', 't4', 't5']} travelers={TRAVELERS} />
         <CategoryPips cats={['family', 'solo']} />
         <StageDot stage="booked" />
         {Object.entries(Icon).map(([name, Comp]) => (
@@ -147,7 +149,7 @@ describe('small components', () => {
       budget_spent: 10,
     };
 
-    const { rerender } = render(<TripCard trip={TRIPS.find((trip) => trip.id === 'tr-catskills')!} onClick={onClick} onDragStart={dragStart} onDragEnd={dragEnd} isDragging />);
+    const { rerender } = renderWithApp(<TripCard trip={TRIPS.find((trip) => trip.id === 'tr-catskills')!} onClick={onClick} onDragStart={dragStart} onDragEnd={dragEnd} isDragging />);
     expect(screen.getByText(/in 4d/i)).toBeInTheDocument();
     fireEvent.click(screen.getByText('Catskills'));
     const card = document.querySelector('.tcard') as HTMLElement;
@@ -157,21 +159,32 @@ describe('small components', () => {
     expect(dragStart).toHaveBeenCalled();
     expect(dragEnd).toHaveBeenCalled();
 
-    rerender(<TripCard trip={TRIPS.find((trip) => trip.id === 'tr-lisbon')!} />);
+    rerender(withApp(<TripCard trip={TRIPS.find((trip) => trip.id === 'tr-lisbon')!} />));
     expect(screen.getByText(/in 20w/i)).toBeInTheDocument();
 
-    rerender(<TripCard trip={todayTrip} />);
+    rerender(withApp(<TripCard trip={todayTrip} />));
     expect(screen.getByText('today')).toBeInTheDocument();
 
-    rerender(<TripCard trip={activeTrip} />);
+    rerender(withApp(<TripCard trip={activeTrip} />));
     expect(screen.getByText('active')).toBeInTheDocument();
 
-    rerender(<TripCard trip={approxTrip} />);
+    rerender(withApp(<TripCard trip={approxTrip} />));
     expect(screen.getByText('Soon-ish')).toBeInTheDocument();
 
-    rerender(<TripCard trip={bareTrip} />);
+    rerender(withApp(<TripCard trip={bareTrip} />));
     expect(screen.queryByText('Soon-ish')).not.toBeInTheDocument();
     expect(document.querySelector('.tcard-progress')).not.toBeInTheDocument();
+  });
+
+  it('TripCard counts down from the day the app is opened, not a fixed day (#134)', () => {
+    const lisbon = TRIPS.find((trip) => trip.id === 'tr-lisbon')!;
+    const [y, m, d] = lisbon.start_date!.split('-').map(Number);
+    renderWithApp(<TripCard trip={lisbon} />, { today: new Date(y, m - 1, d - 10) });
+    expect(screen.getByText('in 10d')).toBeInTheDocument();
+    // The clock is read once when the app starts, so a second day needs a second app.
+    cleanup();
+    renderWithApp(<TripCard trip={lisbon} />, { today: new Date(y, m - 1, d - 3) });
+    expect(screen.getByText('in 3d')).toBeInTheDocument();
   });
 });
 
@@ -589,7 +602,7 @@ describe('modals and tweaks panel', () => {
     expect(screen.getByRole('button', { name: /Next/i })).not.toBeDisabled();
   });
 
-  it('AddTripModal step 2 shows confirmation summary and submitting adds trip and closes', () => {
+  it('AddTripModal step 2 shows confirmation summary and submitting adds trip and closes', async () => {
     renderWithApp(<AddTripDriver />);
     fireEvent.click(screen.getByRole('button', { name: /Open modal/i }));
 
@@ -612,8 +625,8 @@ describe('modals and tweaks panel', () => {
     expect(screen.getByRole('button', { name: /Add trip/i })).not.toBeDisabled();
     fireEvent.click(screen.getByRole('button', { name: /Add trip/i }));
 
-    // Modal closes after submit
-    expect(screen.queryByLabelText(/Rough budget/i)).not.toBeInTheDocument();
+    // Modal closes once the save is confirmed
+    await waitFor(() => expect(screen.queryByLabelText(/Rough budget/i)).not.toBeInTheDocument());
   });
 
   it('TripCard shows a budget in the trip\u2019s own currency, not dollars', () => {
@@ -626,7 +639,7 @@ describe('modals and tweaks panel', () => {
       budget_total: 900000,
       budget_spent: 100000,
     };
-    render(<TripCard trip={jpyTrip} />);
+    renderWithApp(<TripCard trip={jpyTrip} />);
     const progress = document.querySelector('.tcard-progress') as HTMLElement;
     expect(progress.title).toContain('\u00a5');
     expect(progress.title).not.toContain('$');
@@ -697,7 +710,7 @@ describe('modals and tweaks panel', () => {
     expect(finalCount).not.toEqual(initialCount);
   });
 
-  it('AddTripModal full workflow with all fields filled and trip added', () => {
+  it('AddTripModal full workflow with all fields filled and trip added', async () => {
     function TripsDriver() {
       const { trips, showModal, setShowModal } = useApp();
       return (
@@ -732,7 +745,7 @@ describe('modals and tweaks panel', () => {
     fireEvent.click(screen.getByRole('button', { name: /Add trip/i }));
 
     // Modal closed, trip added
-    expect(screen.queryByText(/New trip/)).not.toBeInTheDocument();
+    await waitFor(() => expect(screen.queryByText(/New trip/)).not.toBeInTheDocument());
     const finalTrips = parseInt(screen.getByTestId('trip-count').textContent!.match(/\d+/)![0]);
     expect(finalTrips).toBe(initialTrips + 1);
   });

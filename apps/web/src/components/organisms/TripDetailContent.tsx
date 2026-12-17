@@ -1,15 +1,15 @@
 import { useEffect, useRef, useState } from 'react';
 import { Link } from 'react-router-dom';
 import { fmtMoneyIn } from '../../lib/currency';
-import { TODAY, TRAVELERS } from '../../lib/data';
 import { CAT_MAP, coverStyle, daysBetween, fmtDate, fmtDateRange } from '../../lib/utils';
-import type { PackingCategory, Trip, TripDetail } from '../../lib/types';
+import type { PackingCategory, Traveler, Trip, TripDetail } from '../../lib/types';
 import type { useApp } from '../../app/AppContext';
 import { CatPip } from '../atoms/CatPip';
 import { Icon } from '../atoms/Icon';
 import { DestinationBlurb } from '../molecules/DestinationBlurb';
 import { BudgetConversion } from '../molecules/BudgetConversion';
 import { DocumentCard } from '../molecules/DocumentCard';
+import { PhoneTripBar } from '../molecules/PhoneTripBar';
 import { ProgressRow } from '../molecules/ProgressRow';
 import { TripStat } from '../molecules/TripStat';
 import { BookingsPanel } from './BookingsPanel';
@@ -58,6 +58,8 @@ export function TripDetailContent({
   trip,
   tripId,
   detail,
+  today,
+  travelers: everyone,
   updateTrip,
   togglePacked,
   toggleBookingStatus,
@@ -65,6 +67,10 @@ export function TripDetailContent({
   trip: Trip;
   tripId: string;
   detail: TripDetail;
+  /** The day countdowns and document expiry are worked out from. */
+  today: Date;
+  /** The people on the account, to name the ones on this trip. */
+  travelers: Traveler[];
   updateTrip: ReturnType<typeof useApp>['updateTrip'];
   togglePacked: ReturnType<typeof useApp>['togglePacked'];
   toggleBookingStatus: ReturnType<typeof useApp>['toggleBookingStatus'];
@@ -80,9 +86,9 @@ export function TripDetailContent({
   }, [tab, tripId]);
 
   const travelers = trip.travelers
-    .map((travelerId) => TRAVELERS.find((traveler) => traveler.id === travelerId))
-    .filter((traveler): traveler is (typeof TRAVELERS)[number] => Boolean(traveler));
-  const countdown = trip.start_date ? daysBetween(TODAY, trip.start_date) : null;
+    .map((travelerId) => everyone.find((traveler) => traveler.id === travelerId))
+    .filter((traveler): traveler is Traveler => Boolean(traveler));
+  const countdown = trip.start_date ? daysBetween(today, trip.start_date) : null;
   const bookingDone = detail.bookings.filter((booking) => booking.status === 'done').length;
   const bookingPct = detail.bookings.length ? Math.round((bookingDone / detail.bookings.length) * 100) : 0;
   const packedCount = detail.packing.filter((item) => item.packed).length;
@@ -103,8 +109,23 @@ export function TripDetailContent({
     }
   };
 
+  /** Left and right move to the next or previous tab and select it; Home and End go to the first and last. */
+  const onTabKeyDown = (event: React.KeyboardEvent) => {
+    const at = TAB_ORDER.findIndex((item) => item.key === tab);
+    const target = event.key === 'ArrowRight' ? (at + 1) % TAB_ORDER.length
+      : event.key === 'ArrowLeft' ? (at - 1 + TAB_ORDER.length) % TAB_ORDER.length
+      : event.key === 'Home' ? 0
+      : event.key === 'End' ? TAB_ORDER.length - 1
+      : null;
+    if (target === null) return;
+    event.preventDefault();
+    setTab(TAB_ORDER[target].key);
+    document.getElementById(`trip-tab-${TAB_ORDER[target].key}`)?.focus();
+  };
+
   return (
     <section className="trip-detail">
+      <PhoneTripBar name={trip.destination} travelers={travelers} />
       <div className="trip-hero">
         <div className="trip-hero-bg" style={coverStyle(trip.cover)} />
         <div className="trip-hero-content">
@@ -140,14 +161,17 @@ export function TripDetailContent({
         </div>
       </div>
 
-      <div className="trip-tabs" role="tablist" aria-label="Trip detail tabs">
+      <div className="trip-tabs" role="tablist" aria-label="Trip detail tabs" onKeyDown={onTabKeyDown}>
         {TAB_ORDER.map((item) => (
           <button
             key={item.key}
+            id={`trip-tab-${item.key}`}
             className={`trip-tab${tab === item.key ? ' active' : ''}`}
             onClick={() => setTab(item.key)}
             role="tab"
             aria-selected={tab === item.key}
+            // One tab stop for the strip; the arrow keys move within it.
+            tabIndex={tab === item.key ? 0 : -1}
           >
             {item.label}
             {item.key === 'itinerary' && <span className="trip-tab-count">{detail.itinerary.length}</span>}
@@ -345,7 +369,7 @@ export function TripDetailContent({
             </div>
             <div className="document-grid">
               {detail.documents.map((document) => (
-                <DocumentCard key={`${document.type}-${document.title}`} document={document} />
+                <DocumentCard key={`${document.type}-${document.title}`} document={document} today={today} />
               ))}
             </div>
           </section>

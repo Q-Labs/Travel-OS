@@ -1,6 +1,7 @@
 import type { Meta, StoryObj } from '@storybook/react-vite';
 import { fn } from 'storybook/test';
-import { fixtureDetail, fixtureTrip } from '../../storybook/fixtures';
+import { DEMO_TODAY } from '../../lib/clock';
+import { fixtureDetail, fixtureTrip, fixtureTravelers } from '../../storybook/fixtures';
 import { TripDetailContent } from './TripDetailContent';
 
 const meta = {
@@ -9,6 +10,8 @@ const meta = {
     trip: fixtureTrip('tr-lisbon'),
     tripId: 'tr-lisbon',
     detail: fixtureDetail('tr-lisbon'),
+    today: DEMO_TODAY,
+    travelers: fixtureTravelers,
     updateTrip: fn(),
     togglePacked: fn(),
     toggleBookingStatus: fn(),
