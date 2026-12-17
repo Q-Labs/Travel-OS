@@ -395,6 +395,7 @@ apps/web/
                    flags.ts (feature flags, off by default),
                    airports.ts + airports.data.ts (the bundled airport list and its lookups, loaded on demand),
                    time.ts (the one helper for every clock time: the airport's local time with its zone, the device's 12 or 24-hour setting, "+1" for a later day, "Time not known"),
+                   ids.ts (browser-made row ids, so a save pressed twice makes one row),
                    clock.ts (what "today" is: the device's day, or the sample data's while on sample data),
                    clients/ — openMeteo.ts (weather + geocoding), frankfurter.ts (FX),
                               wikipedia.ts (destination summaries)

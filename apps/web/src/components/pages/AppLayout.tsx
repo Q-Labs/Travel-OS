@@ -5,7 +5,11 @@ import type { Trip } from '../../lib/types';
 import { DashboardLayout } from '@q-labs/cobalt';
 import { AddTripModal } from '../organisms/AddTripModal';
 import { IntegrationsModal } from '../organisms/IntegrationsModal';
+import { notSavedMessage } from '../../app/useSubmit';
+import { Banner } from '../atoms/Banner';
 import { ErrorState } from '../molecules/ErrorState';
+import { Toast } from '../molecules/Toast';
+import { OfflineBar } from '../organisms/OfflineBar';
 import { Sidebar } from '../organisms/Sidebar';
 import { Topbar } from '../organisms/Topbar';
 import { TweaksPanel } from '../organisms/TweaksPanel';
@@ -30,7 +34,7 @@ export function greeting(h = new Date().getHours()) {
  * dialog and the tweaks panel while they are open.
  */
 export function AppLayout() {
-  const { trips, inbox, today, showModal, showIntegrations, tweaksOpen, loadError, saveError, reload, dismissSaveError } = useApp();
+  const { trips, inbox, today, showModal, showIntegrations, tweaksOpen, loadError, saveError, reload, retrySave, notice } = useApp();
   const { pathname } = useLocation();
   const segment = pathname.split('/')[2];
 
@@ -59,11 +63,9 @@ export function AppLayout() {
         topbar={topbar ? <Topbar title={topbar.title} subtitle={topbar.subtitle} /> : null}
       >
         {saveError && (
-          <ErrorState
-            title="Not saved"
-            body={saveError.message}
-            action={{ label: 'Dismiss', onClick: dismissSaveError }}
-          />
+          <Banner tone="error" action={{ label: 'Try again', onClick: retrySave }}>
+            {notSavedMessage(saveError)}
+          </Banner>
         )}
         {loadError ? (
           <ErrorState
@@ -75,6 +77,8 @@ export function AppLayout() {
           <Outlet context={{ trips } satisfies OutletCtx} />
         )}
       </DashboardLayout>
+      <OfflineBar />
+      {notice && <Toast message={notice} />}
       {showModal && <AddTripModal />}
       {showIntegrations && <IntegrationsModal />}
       {tweaksOpen && <TweaksPanel />}

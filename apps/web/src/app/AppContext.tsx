@@ -15,7 +15,7 @@ import {
 } from '../lib/db';
 import { DEMO_TODAY, startOfDay } from '../lib/clock';
 import { DEMO } from '../lib/demo';
-import type { DataError } from '../lib/result';
+import type { DataError, Result } from '../lib/result';
 import type { AccentKey } from '../lib/accents';
 import type { InboxItem, Insight, Trip, TripDetail, TripStage } from '../lib/types';
 import { useAccountData, type Account, type AccountPort, type Op } from './useAccountData';
@@ -65,7 +65,8 @@ type AppState = {
 type AppActions = {
   moveStage: (tripId: string, stage: TripStage) => void;
   updateTrip: (tripId: string, patch: Partial<Trip>) => void;
-  addTrip: (trip: Trip) => void;
+  /** Saves a new trip. The result says whether the server confirmed it; the trip shows only when it did, and a failure is left to the form to show. */
+  addTrip: (trip: Trip) => Promise<Result<void>>;
   togglePacked: (tripId: string, idx: number) => void;
   toggleBookingStatus: (tripId: string, idx: number, status: string) => void;
   dismissInsight: (id: string) => void;
@@ -85,6 +86,12 @@ type AppActions = {
   reload: () => void;
   /** Clears the last save error. */
   dismissSaveError: () => void;
+  /** Runs the save that last failed again ("Try again"). */
+  retrySave: () => void;
+  /** A short confirmation such as "Saved.", shown for a few seconds, or null. */
+  notice: string | null;
+  /** Shows a confirmation such as "Saved.". */
+  notify: (message: string) => void;
 };
 
 const Ctx = createContext<(AppState & AppActions) | null>(null);
@@ -144,6 +151,12 @@ export function AppProvider({ children, initial }: { children: React.ReactNode; 
     setShownSaveError(null);
     data.dismissSaveError();
   };
+  const [notice, setNotice] = useState<string | null>(null);
+  useEffect(() => {
+    if (notice === null) return;
+    const timer = setTimeout(() => setNotice(null), 4000);
+    return () => clearTimeout(timer);
+  }, [notice]);
   const { trips, tripDetails, insights, inbox, inboxToken } = account;
 
   useEffect(() => { document.documentElement.setAttribute('data-theme', theme); }, [theme]);
@@ -210,11 +223,16 @@ export function AppProvider({ children, initial }: { children: React.ReactNode; 
   const updateTrip = (tripId: string, patch: Partial<Trip>) =>
     void commit(tripOp(tripId, (t) => ({ ...t, ...patch })));
 
+  // A form calls this and shows its own error, so the page does not show it too.
+  // The same id on a second try finds the same row rather than adding another.
   const addTrip = (trip: Trip) =>
-    void commit(() => ({
+    commit(() => ({
       run: (uid) => upsertTrip(uid, trip),
-      apply: (acct) => ({ ...acct, trips: [...acct.trips, trip] }),
-    }));
+      apply: (acct) => ({
+        ...acct,
+        trips: acct.trips.some((t) => t.id === trip.id) ? acct.trips : [...acct.trips, trip],
+      }),
+    }), { quiet: true });
 
   const togglePacked = (tripId: string, idx: number) =>
     void commit(detailOp(tripId, (d) => ({
@@ -256,6 +274,11 @@ export function AppProvider({ children, initial }: { children: React.ReactNode; 
         today,
         inboxToken,
         loadError, loading, saveError, reload, dismissSaveError,
+        retrySave: () => {
+          setShownSaveError(null);
+          data.retrySave();
+        },
+        notice, notify: setNotice,
         searchedTrips,
         moveStage, updateTrip, addTrip, togglePacked, toggleBookingStatus,
         dismissInsight, dismissInboxItem, assignInboxItem,

@@ -19,7 +19,22 @@ import type { InboxItem, Trip, TripDetail } from './types';
 function writeResult(label: string, error: { message: string } | null): Result<void> {
   if (!error) return ok(undefined);
   console.warn(`[db] ${label}:`, error.message);
+  if (isNetworkFailure(error.message)) return fail('offline', NO_CONNECTION);
   return fail('write_failed', error.message);
+}
+
+/** What a person reads when a request never reached the server. */
+export const NO_CONNECTION = "There's no connection.";
+
+/**
+ * True when a write failed because the request never got an answer: the
+ * browser says it is offline, or `fetch` threw the message each browser uses
+ * for that ("Failed to fetch" in Chrome, "Load failed" in Safari, "NetworkError
+ * when attempting to fetch resource" in Firefox).
+ */
+function isNetworkFailure(message: string): boolean {
+  return navigator.onLine === false
+    || /failed to fetch|load failed|networkerror|network request failed/i.test(message);
 }
 
 /** The `inbox_items` columns for an item. */

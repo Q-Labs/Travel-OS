@@ -2254,3 +2254,22 @@ input, textarea, select {
 .airport-list li.on, .airport-list li:hover { background: var(--bg-sunken); }
 .airport-list li span { color: var(--ink-3); }
 .airport-note { margin: 0; font-size: 12px; color: var(--ink-3); }
+
+/* Network-down pattern (#73): the banner, the toast and the offline bar. */
+.banner {
+  display: flex; align-items: center; justify-content: space-between; gap: 12px;
+  padding: 10px 14px; border-radius: 8px; font-size: 13px;
+  border: 1px solid var(--divider-strong); background: var(--bg-sunken); color: var(--ink);
+}
+.banner-error { border-color: var(--danger-default); background: var(--danger-subtle); }
+.toast {
+  position: fixed; left: 50%; bottom: 20px; transform: translateX(-50%); z-index: 1000;
+  padding: 10px 16px; border-radius: 999px; font-size: 13px;
+  background: var(--surface); color: var(--ink); border: 1px solid var(--divider-strong);
+}
+.offline-bar {
+  position: sticky; top: 0; z-index: 900;
+  padding: 8px 16px; text-align: center; font-size: 13px;
+  background: var(--bg-sunken); color: var(--ink); border-bottom: 1px solid var(--divider-strong);
+}
+.sheet-error { margin-top: 12px; }

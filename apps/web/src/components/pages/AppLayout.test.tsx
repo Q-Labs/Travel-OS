@@ -1,9 +1,9 @@
-import { render, screen, fireEvent } from '@testing-library/react';
+import { act, render, screen, fireEvent } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { MemoryRouter, Route, Routes } from 'react-router-dom';
 import { describe, expect, it, vi } from 'vitest';
 import { TRIPS, TRIP_DETAILS } from '../../lib/data';
-import { AppProvider, type InitialAppData } from '../../app/AppContext';
+import { AppProvider, useApp, type InitialAppData } from '../../app/AppContext';
 import { AppLayout, greeting, localDateLabel } from './AppLayout';
 import { ArchivePage } from './ArchivePage';
 import { CalendarPage } from './CalendarPage';
@@ -63,12 +63,48 @@ describe('when the data could not be read or saved', () => {
     expect(screen.queryByText('Dreaming')).not.toBeInTheDocument();
   });
 
-  it('shows a save that failed above the page, and lets it be dismissed', async () => {
-    renderAt('/app/pipeline', 'trip/:tripId', { saveError: { code: 'write_failed', message: 'No connection.' } });
-    expect(await screen.findByRole('alert')).toHaveTextContent('Not saved');
+  it('shows a save that failed above the page, with the reason and a way to try again', async () => {
+    renderAt('/app/pipeline', 'trip/:tripId', { saveError: { code: 'offline', message: "There's no connection." } });
+    expect(await screen.findByRole('alert')).toHaveTextContent("Not saved. There's no connection.");
     expect(screen.getByText('Dreaming')).toBeInTheDocument();
-    await userEvent.click(screen.getByRole('button', { name: 'Dismiss' }));
+    await userEvent.click(screen.getByRole('button', { name: 'Try again' }));
     expect(screen.queryByRole('alert')).not.toBeInTheDocument();
+  });
+});
+
+describe('the network-down pattern in the frame (#73)', () => {
+  it('shows a confirmation that goes away by itself', async () => {
+    vi.useFakeTimers({ shouldAdvanceTime: true });
+    function Notifier() {
+      const { notify } = useApp();
+      return <button onClick={() => notify('Saved.')}>Confirm</button>;
+    }
+    render(
+      <AppProvider>
+        <MemoryRouter initialEntries={['/app/pipeline']}>
+          <Routes>
+            <Route path="/app" element={<AppLayout />}>
+              <Route path="pipeline" element={<Notifier />} />
+            </Route>
+          </Routes>
+        </MemoryRouter>
+      </AppProvider>,
+    );
+    fireEvent.click(await screen.findByRole('button', { name: 'Confirm' }));
+    expect(screen.getByRole('status')).toHaveTextContent('Saved.');
+    await act(async () => { await vi.advanceTimersByTimeAsync(4100); });
+    expect(screen.queryByText('Saved.')).not.toBeInTheDocument();
+    vi.useRealTimers();
+  });
+
+  it('shows the offline bar when the browser goes offline, above a page that stays readable', async () => {
+    const state = vi.spyOn(navigator, 'onLine', 'get').mockReturnValue(true);
+    renderAt('/app/pipeline');
+    expect(await screen.findByText('Dreaming')).toBeInTheDocument();
+    expect(screen.queryByText(/You.re offline/)).not.toBeInTheDocument();
+    act(() => { state.mockReturnValue(false); window.dispatchEvent(new Event('offline')); });
+    expect(screen.getByText(/You.re offline/)).toBeInTheDocument();
+    expect(screen.getByText('Dreaming')).toBeInTheDocument();
   });
 });
 

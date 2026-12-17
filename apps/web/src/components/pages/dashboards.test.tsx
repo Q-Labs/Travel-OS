@@ -1,4 +1,4 @@
-import { cleanup, fireEvent, render, screen, within } from '@testing-library/react';
+import { cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import { MemoryRouter } from 'react-router-dom';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
@@ -602,7 +602,7 @@ describe('modals and tweaks panel', () => {
     expect(screen.getByRole('button', { name: /Next/i })).not.toBeDisabled();
   });
 
-  it('AddTripModal step 2 shows confirmation summary and submitting adds trip and closes', () => {
+  it('AddTripModal step 2 shows confirmation summary and submitting adds trip and closes', async () => {
     renderWithApp(<AddTripDriver />);
     fireEvent.click(screen.getByRole('button', { name: /Open modal/i }));
 
@@ -625,8 +625,8 @@ describe('modals and tweaks panel', () => {
     expect(screen.getByRole('button', { name: /Add trip/i })).not.toBeDisabled();
     fireEvent.click(screen.getByRole('button', { name: /Add trip/i }));
 
-    // Modal closes after submit
-    expect(screen.queryByLabelText(/Rough budget/i)).not.toBeInTheDocument();
+    // Modal closes once the save is confirmed
+    await waitFor(() => expect(screen.queryByLabelText(/Rough budget/i)).not.toBeInTheDocument());
   });
 
   it('TripCard shows a budget in the trip\u2019s own currency, not dollars', () => {
@@ -710,7 +710,7 @@ describe('modals and tweaks panel', () => {
     expect(finalCount).not.toEqual(initialCount);
   });
 
-  it('AddTripModal full workflow with all fields filled and trip added', () => {
+  it('AddTripModal full workflow with all fields filled and trip added', async () => {
     function TripsDriver() {
       const { trips, showModal, setShowModal } = useApp();
       return (
@@ -745,7 +745,7 @@ describe('modals and tweaks panel', () => {
     fireEvent.click(screen.getByRole('button', { name: /Add trip/i }));
 
     // Modal closed, trip added
-    expect(screen.queryByText(/New trip/)).not.toBeInTheDocument();
+    await waitFor(() => expect(screen.queryByText(/New trip/)).not.toBeInTheDocument());
     const finalTrips = parseInt(screen.getByTestId('trip-count').textContent!.match(/\d+/)![0]);
     expect(finalTrips).toBe(initialTrips + 1);
   });

@@ -146,6 +146,47 @@ describe('saving', () => {
     await waitFor(() => expect(result.current.saveError).toEqual({ code: 'write_failed', message: 'no connection' }));
   });
 
+  it('runs the save that failed again on retrySave, and shows it once the server confirms', async () => {
+    let failing = true;
+    const { result } = signedIn();
+    upsert = async (u, t) => (failing ? { ok: false, error: { code: 'offline', message: "There's no connection." } } : port.upsertTrip(u, t));
+    await waitFor(() => expect(result.current.account.trips).toEqual(TRIPS));
+    await act(async () => { await result.current.commit(rename(TRIPS[0].id, 'Elsewhere')); });
+    await waitFor(() => expect(result.current.saveError?.code).toBe('offline'));
+    expect(result.current.account.trips[0].destination).toBe(TRIPS[0].destination);
+    failing = false;
+    act(() => { result.current.retrySave(); });
+    await waitFor(() => expect(result.current.account.trips[0].destination).toBe('Elsewhere'));
+    expect(result.current.saveError).toBeNull();
+    // Nothing is left to retry: a second press does nothing.
+    const calls = vi.spyOn(port, 'upsertTrip');
+    act(() => { result.current.retrySave(); });
+    expect(calls).not.toHaveBeenCalled();
+  });
+
+  it('does not retry a save that was dismissed', async () => {
+    const { result } = signedIn();
+    upsert = async () => ({ ok: false, error: { code: 'offline', message: "There's no connection." } });
+    await waitFor(() => expect(result.current.account.trips).toEqual(TRIPS));
+    await act(async () => { await result.current.commit(rename(TRIPS[0].id, 'Elsewhere')); });
+    await waitFor(() => expect(result.current.saveError).not.toBeNull());
+    act(() => { result.current.dismissSaveError(); });
+    expect(result.current.saveError).toBeNull();
+    const calls = vi.spyOn(port, 'upsertTrip');
+    act(() => { result.current.retrySave(); });
+    expect(calls).not.toHaveBeenCalled();
+  });
+
+  it('hands a quiet save its failure but leaves saveError for the form to show', async () => {
+    const { result } = signedIn();
+    upsert = async () => ({ ok: false, error: { code: 'offline', message: "There's no connection." } });
+    await waitFor(() => expect(result.current.account.trips).toEqual(TRIPS));
+    let outcome!: Result<void>;
+    await act(async () => { outcome = await result.current.commit(rename(TRIPS[0].id, 'Elsewhere'), { quiet: true }); });
+    expect(outcome).toEqual({ ok: false, error: { code: 'offline', message: "There's no connection." } });
+    expect(result.current.saveError).toBeNull();
+  });
+
   it('clears the error when the same change is tried again and works', async () => {
     let failing = true;
     const { result } = signedIn();

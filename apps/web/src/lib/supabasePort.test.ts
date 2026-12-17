@@ -250,6 +250,24 @@ describe('upsertTrip', () => {
     expect(warn).toHaveBeenCalledWith('[db] upsertTrip:', 'fail');
   });
 
+  it.each(['TypeError: Failed to fetch', 'Load failed', 'NetworkError when attempting to fetch resource.'])(
+    'returns an offline result when the request never reached the server (%s)',
+    async (message) => {
+      mockFrom.mockReturnValue(makeChain({ data: null, error: new Error(message) }));
+      vi.spyOn(console, 'warn').mockImplementation(() => {});
+      expect(await port.upsertTrip('u1', tripFixture)).toEqual({
+        ok: false, error: { code: 'offline', message: "There's no connection." },
+      });
+    },
+  );
+
+  it('returns an offline result when the browser reports it is offline, whatever the message', async () => {
+    mockFrom.mockReturnValue(makeChain({ data: null, error: new Error('fail') }));
+    vi.spyOn(console, 'warn').mockImplementation(() => {});
+    vi.spyOn(navigator, 'onLine', 'get').mockReturnValue(false);
+    expect(await port.upsertTrip('u1', tripFixture)).toMatchObject({ ok: false, error: { code: 'offline' } });
+  });
+
   it('refuses a trip with no destination before any network call', async () => {
     const bad = { ...tripFixture, destination: undefined } as unknown as Trip;
     expect(await port.upsertTrip('u1', bad)).toMatchObject({

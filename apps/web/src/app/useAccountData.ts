@@ -176,7 +176,15 @@ export function useAccountData({ userId, port, initial }: {
   const [saveError, setSaveError] = useState<DataError | null>(null);
   const inFlight = useRef(0);
 
-  const commit = (op: Op): Promise<Result<void>> => {
+  // The save that last failed, so "Try again" can run it again (#73).
+  const lastFailed = useRef<Op | null>(null);
+
+  /**
+   * Saves a change. `quiet` is for a form that shows its own error inside
+   * itself: the failure comes back in the result but is not also put in
+   * `saveError`, so the page does not show it twice.
+   */
+  const commit = (op: Op, { quiet = false }: { quiet?: boolean } = {}): Promise<Result<void>> => {
     if (userId === null) {
       const change = op(current());
       if (change) update(change.apply);
@@ -188,7 +196,10 @@ export function useAccountData({ userId, port, initial }: {
     return mutation.mutateAsync(op).then(
       () => ok(undefined),
       (error: DataError) => {
-        setSaveError(error);
+        if (!quiet) {
+          lastFailed.current = op;
+          setSaveError(error);
+        }
         return fail(error.code, error.message);
       },
     ).finally(() => { inFlight.current -= 1; });
@@ -202,6 +213,15 @@ export function useAccountData({ userId, port, initial }: {
     saveError,
     commit,
     reload: () => { if (userId !== null) void query.refetch(); },
-    dismissSaveError: () => setSaveError(null),
+    dismissSaveError: () => {
+      lastFailed.current = null;
+      setSaveError(null);
+    },
+    /** Runs the save that last failed again, as it was first made. Nothing happens when none failed. */
+    retrySave: () => {
+      const op = lastFailed.current;
+      lastFailed.current = null;
+      if (op) void commit(op);
+    },
   };
 }
