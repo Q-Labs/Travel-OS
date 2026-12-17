@@ -50,6 +50,18 @@ export function travelerUsage(
 const plural = (n: number, one: string, many: string) => `${n} ${n === 1 ? one : many}`;
 
 /**
+ * Why a removal is refused when some trip details could not be read in full, or
+ * null when every one was. An unreadable booking or expense may still name the
+ * traveler, so without the whole picture removal could leave a record pointing
+ * at nobody.
+ */
+export function unreadableBlock(name: string, unreadable: number): string | null {
+  return unreadable > 0
+    ? `Some trip details could not be read, so we can't tell whether ${name} is on a booking or an expense. Reload and try again.`
+    : null;
+}
+
+/**
  * Why a traveler cannot be removed, or null when they can. A traveler on a
  * booking or an expense stays, because removing them would change what those
  * records say (rule O-26). Being on a trip alone does not block: removal takes

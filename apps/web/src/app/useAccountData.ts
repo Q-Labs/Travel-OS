@@ -177,11 +177,16 @@ export function useAccountData({ userId, port, initial }: {
   // Why the last failed save failed. Kept here rather than read from the
   // mutation, which only reports the most recent save: with two saves queued, a
   // failure of the first would be lost when the second worked.
-  const [saveError, setSaveError] = useState<DataError | null>(null);
+  // A failure is stamped with the account it happened in, and shown or retried only
+  // for that account: once someone else signs in, its banner and its retry are gone,
+  // so "Try again" can never run on another account (#73).
+  const [failure, setFailure] = useState<{ owner: string | null; error: DataError } | null>(null);
+  const saveError = failure !== null && failure.owner === userId ? failure.error : null;
+  const setSaveError = (error: DataError | null) => setFailure(error && { owner: userId, error });
   const inFlight = useRef(0);
 
   // The save that last failed, so "Try again" can run it again (#73).
-  const lastFailed = useRef<Op | null>(null);
+  const lastFailed = useRef<{ owner: string | null; op: Op } | null>(null);
 
   /**
    * Saves a change. `quiet` is for a form that shows its own error inside
@@ -201,7 +206,7 @@ export function useAccountData({ userId, port, initial }: {
       () => ok(undefined),
       (error: DataError) => {
         if (!quiet) {
-          lastFailed.current = op;
+          lastFailed.current = { owner: userId, op };
           setSaveError(error);
         }
         return fail(error.code, error.message);
@@ -223,9 +228,9 @@ export function useAccountData({ userId, port, initial }: {
     },
     /** Runs the save that last failed again, as it was first made. Nothing happens when none failed. */
     retrySave: () => {
-      const op = lastFailed.current;
+      const failed = lastFailed.current;
       lastFailed.current = null;
-      if (op) void commit(op);
+      if (failed && failed.owner === userId) void commit(failed.op);
     },
   };
 }

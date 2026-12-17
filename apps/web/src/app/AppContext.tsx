@@ -20,7 +20,7 @@ import { DEMO_TODAY, startOfDay } from '../lib/clock';
 import { DEMO } from '../lib/demo';
 import { fail, type DataError, type Result } from '../lib/result';
 import type { AccentKey } from '../lib/accents';
-import { holderFromEmail, initialsOf, removalBlock, travelerUsage, withHolder } from '../lib/travelers';
+import { holderFromEmail, initialsOf, removalBlock, travelerUsage, unreadableBlock, withHolder } from '../lib/travelers';
 import type { InboxItem, Insight, Traveler, Trip, TripDetail, TripStage } from '../lib/types';
 import { useAccountData, type Account, type AccountPort, type Op } from './useAccountData';
 
@@ -48,6 +48,8 @@ type AppState = {
   inbox: InboxItem[];
   /** The account's people, the account holder first (marked self). Every screen that names a traveler reads this, never a fixed list. */
   travelers: Traveler[];
+  /** How many trips have stored details that could not be read in full. Usage of a traveler is unknown while any do. */
+  unreadableDetails: number;
   search: string;
   categoryFilter: string[];
   theme: 'light' | 'dark';
@@ -170,6 +172,7 @@ export function AppProvider({ children, initial }: { children: React.ReactNode; 
     return () => clearTimeout(timer);
   }, [notice]);
   const { trips, tripDetails, insights, inbox, inboxToken } = account;
+  const unreadableDetails = account.lockedDetails.length;
   const [userEmail, setUserEmail] = useState<string | null>(null);
   const travelers = useMemo(
     () => withHolder(account.travelers, holderFromEmail(userEmail)),
@@ -287,7 +290,7 @@ export function AppProvider({ children, initial }: { children: React.ReactNode; 
     const gone = travelers.find((t) => t.id === id);
     if (!gone) return Promise.resolve(fail('invalid', 'That traveler is no longer on the account.'));
     if (gone.relationship === 'self') return Promise.resolve(fail('invalid', 'The account holder cannot be removed.'));
-    const block = removalBlock(gone.name, travelerUsage(id, trips, tripDetails));
+    const block = unreadableBlock(gone.name, unreadableDetails) ?? removalBlock(gone.name, travelerUsage(id, trips, tripDetails));
     if (block) return Promise.resolve(fail('invalid', block));
     return commit((a) => {
       const onTrips = a.trips.filter((t) => t.travelers.includes(id));
@@ -330,7 +333,7 @@ export function AppProvider({ children, initial }: { children: React.ReactNode; 
   return (
     <Ctx.Provider
       value={{
-        trips, tripDetails, insights, inbox, travelers, search, categoryFilter,
+        trips, tripDetails, insights, inbox, travelers, unreadableDetails, search, categoryFilter,
         theme, accent, density, showInsights, tweaksOpen, showModal, showIntegrations,
         userId,
         today,

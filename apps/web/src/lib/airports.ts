@@ -97,7 +97,13 @@ let loading: Promise<AirportIndex> | null = null;
  * rights check needs it.
  */
 export function loadAirports(): Promise<AirportIndex> {
-  loading ??= import('./airports.data.ts').then((data) => buildIndex(data.AIRPORT_ROWS, data.AIRPORT_ZONES));
+  loading ??= import('./airports.data.ts')
+    .then((data) => buildIndex(data.AIRPORT_ROWS, data.AIRPORT_ZONES))
+    // A failed download is not kept: the next call tries again, so coming back online fixes the field.
+    .catch((error: unknown) => {
+      loading = null;
+      throw error;
+    });
   return loading;
 }
 

@@ -165,6 +165,19 @@ describe('saving', () => {
     expect(calls).not.toHaveBeenCalled();
   });
 
+  it('drops a failed save, and its banner, when the user changes, so Try again cannot reach another account', async () => {
+    const { result, rerender } = signedIn();
+    upsert = async () => ({ ok: false, error: { code: 'offline', message: "There's no connection." } });
+    await waitFor(() => expect(result.current.account.trips).toEqual(TRIPS));
+    await act(async () => { await result.current.commit(rename(TRIPS[0].id, 'Elsewhere')); });
+    await waitFor(() => expect(result.current.saveError).not.toBeNull());
+    rerender({ userId: 'u2' });
+    await waitFor(() => expect(result.current.saveError).toBeNull());
+    const calls = vi.spyOn(port, 'upsertTrip');
+    act(() => { result.current.retrySave(); });
+    expect(calls).not.toHaveBeenCalled();
+  });
+
   it('does not retry a save that was dismissed', async () => {
     const { result } = signedIn();
     upsert = async () => ({ ok: false, error: { code: 'offline', message: "There's no connection." } });

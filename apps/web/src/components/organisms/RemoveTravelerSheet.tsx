@@ -1,7 +1,7 @@
 import { Button } from '@q-labs/cobalt';
 import { useApp } from '../../app/AppContext';
 import { notSavedMessage, useSubmit } from '../../app/useSubmit';
-import { removalBlock, travelerUsage } from '../../lib/travelers';
+import { removalBlock, travelerUsage, unreadableBlock } from '../../lib/travelers';
 import type { Traveler } from '../../lib/types';
 import { Banner } from '../atoms/Banner';
 import { Icon } from '../atoms/Icon';
@@ -14,8 +14,9 @@ import { Icon } from '../atoms/Icon';
  * with the reason and the same button to try again.
  */
 export function RemoveTravelerSheet({ traveler, onClose }: { traveler: Traveler; onClose: () => void }) {
-  const { trips, tripDetails, removeTraveler, notify } = useApp();
-  const block = removalBlock(traveler.name, travelerUsage(traveler.id, trips, tripDetails));
+  const { trips, tripDetails, unreadableDetails, removeTraveler, notify } = useApp();
+  const unreadable = unreadableBlock(traveler.name, unreadableDetails);
+  const block = unreadable ?? removalBlock(traveler.name, travelerUsage(traveler.id, trips, tripDetails));
   const removing = useSubmit(
     () => removeTraveler(traveler.id),
     () => {
@@ -35,7 +36,7 @@ export function RemoveTravelerSheet({ traveler, onClose }: { traveler: Traveler;
         </div>
         <div className="modal-body">
           {block ? (
-            <p>{block} Take them off those first.</p>
+            <p>{unreadable ?? `${block} Take them off those first.`}</p>
           ) : (
             <p>
               {traveler.name} will be taken off any trip they are on, and their passports and entry authorisations are

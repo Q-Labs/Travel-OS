@@ -4,6 +4,7 @@ import {
   holderFromEmail,
   initialsOf,
   removalBlock,
+  unreadableBlock,
   travelerUsage,
   validateTravelerName,
   withHolder,
@@ -85,5 +86,12 @@ describe('removalBlock', () => {
   });
   it('is null for a traveler on no booking and no expense, even if on trips', () => {
     expect(removalBlock('Maren', { trips: 2, bookings: 0, expenses: 0 })).toBeNull();
+  });
+});
+
+describe('unreadableBlock', () => {
+  it('refuses removal while some details could not be read, since usage cannot be established', () => {
+    expect(unreadableBlock('Maren', 1)).toBe("Some trip details could not be read, so we can't tell whether Maren is on a booking or an expense. Reload and try again.");
+    expect(unreadableBlock('Maren', 0)).toBeNull();
   });
 });
