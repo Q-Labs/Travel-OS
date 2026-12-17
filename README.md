@@ -393,6 +393,7 @@ apps/web/
                    inboundEmail.ts (provider webhook adapters), ical.ts (RFC 5545 writer),
                    currency.ts (conversion + formatting),
                    flags.ts (feature flags, off by default),
+                   time.ts (the one helper for every clock time: the airport's local time with its zone, the device's 12 or 24-hour setting, "+1" for a later day, "Time not known"),
                    clock.ts (what "today" is: the device's day, or the sample data's while on sample data),
                    clients/ — openMeteo.ts (weather + geocoding), frankfurter.ts (FX),
                               wikipedia.ts (destination summaries)
