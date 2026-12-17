@@ -2,9 +2,6 @@ import type {
   Traveler, Trip, TripDetail, Insight, InboxItem, Integration,
 } from './types';
 
-/** The date the app treats as today. It is fixed so the fixtures' dates stay in step; #134 replaces it with the real date. */
-export const TODAY = new Date('2026-04-20');
-
 /** The fixture travelers. */
 export const TRAVELERS: Traveler[] = [
   { id: 't1', name: 'Quincy', relationship: 'self', initials: 'Q' },

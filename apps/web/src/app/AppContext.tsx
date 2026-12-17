@@ -13,6 +13,7 @@ import {
   upsertTrip,
   upsertTripDetail,
 } from '../lib/db';
+import { DEMO_TODAY, startOfDay } from '../lib/clock';
 import { DEMO } from '../lib/demo';
 import type { DataError } from '../lib/result';
 import type { AccentKey } from '../lib/accents';
@@ -50,6 +51,8 @@ type AppState = {
   showModal: boolean;
   showIntegrations: boolean;
   userId: string | null;
+  /** The device's calendar day, read once when the app starts (the sample data's day while it runs on the sample data). Every date-based figure works from this. */
+  today: Date;
   inboxToken: string | null;
   /** Why the account's data could not be read, or null when it could. A screen shows this instead of an empty list. */
   loadError: DataError | null;
@@ -88,6 +91,8 @@ const Ctx = createContext<(AppState & AppActions) | null>(null);
 
 /** The data `AppProvider` starts on, for the parts a caller wants to replace. */
 export type InitialAppData = Partial<Pick<AppState, 'trips' | 'tripDetails' | 'insights' | 'inbox' | 'inboxToken'>> & {
+  /** Pins "today" to this day, so a story or test can show a countdown on a chosen date. */
+  today?: Date;
   /** Starts the app showing this read error, so a story or test can show that state. */
   loadError?: DataError;
   /** Starts the app showing this save error, so a story or test can show that state. */
@@ -127,6 +132,9 @@ export function AppProvider({ children, initial }: { children: React.ReactNode; 
       lockedDetails: [],
     };
   });
+  // One clock, read once. On the sample data it is the sample's own day, so the
+  // fixtures' dates stay in step; on an account's own data it is the device's day (#134).
+  const [today] = useState<Date>(() => initial?.today ?? (DEMO || !import.meta.env['VITE_SUPABASE_URL'] ? DEMO_TODAY : startOfDay()));
   const data = useAccountData({ userId, port: dbPort, initial: startingAccount });
   const { account, loading, commit, reload } = data;
   const [shownSaveError, setShownSaveError] = useState<DataError | null>(initial?.saveError ?? null);
@@ -245,6 +253,7 @@ export function AppProvider({ children, initial }: { children: React.ReactNode; 
         trips, tripDetails, insights, inbox, search, categoryFilter,
         theme, accent, density, showInsights, tweaksOpen, showModal, showIntegrations,
         userId,
+        today,
         inboxToken,
         loadError, loading, saveError, reload, dismissSaveError,
         searchedTrips,

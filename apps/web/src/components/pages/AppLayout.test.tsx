@@ -2,7 +2,7 @@ import { render, screen, fireEvent } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { MemoryRouter, Route, Routes } from 'react-router-dom';
 import { describe, expect, it, vi } from 'vitest';
-import { TODAY, TRIPS, TRIP_DETAILS } from '../../lib/data';
+import { TRIPS, TRIP_DETAILS } from '../../lib/data';
 import { AppProvider, type InitialAppData } from '../../app/AppContext';
 import { AppLayout, greeting, localDateLabel } from './AppLayout';
 import { ArchivePage } from './ArchivePage';
@@ -72,12 +72,32 @@ describe('when the data could not be read or saved', () => {
   });
 });
 
+describe('the date on screen (#134)', () => {
+  it('greets with the day the app is opened', async () => {
+    renderAt('/app/pipeline', 'trip/:tripId', { today: new Date(2027, 8, 3) });
+    expect(await screen.findByText(/September 3, 2027/)).toBeInTheDocument();
+  });
+
+  it('opens the calendar on the month of that day and Today returns to it', async () => {
+    renderAt('/app/calendar', 'trip/:tripId', { today: new Date(2027, 8, 3) });
+    expect(await screen.findByRole('heading', { name: /September\s*2027/ })).toBeInTheDocument();
+    fireEvent.click(document.querySelector('.calendar .icon-btn') as HTMLElement);
+    expect(screen.getByRole('heading', { name: /August\s*2027/ })).toBeInTheDocument();
+    fireEvent.click(screen.getByRole('button', { name: 'Today' }));
+    expect(screen.getByRole('heading', { name: /September\s*2027/ })).toBeInTheDocument();
+  });
+
+  it('puts the year ribbon on the year of that day', async () => {
+    renderAt('/app/pipeline', 'trip/:tripId', { today: new Date(2031, 5, 15) });
+    expect((await screen.findAllByText(/2031/)).length).toBeGreaterThan(0);
+  });
+});
+
 describe('localDateLabel', () => {
-  it('formats a UTC-midnight date using calendar date, not local timezone shift', () => {
-    // new Date('YYYY-MM-DD') is UTC midnight — would shift back a day in negative-offset zones
-    expect(localDateLabel(new Date('2026-04-20'))).toBe('April 20, 2026');
-    expect(localDateLabel(new Date('2026-01-01'))).toBe('January 1, 2026');
-    expect(localDateLabel(new Date('2026-12-31'))).toBe('December 31, 2026');
+  it('formats the local calendar day of a date', () => {
+    expect(localDateLabel(new Date(2026, 3, 20))).toBe('April 20, 2026');
+    expect(localDateLabel(new Date(2026, 0, 1))).toBe('January 1, 2026');
+    expect(localDateLabel(new Date(2026, 11, 31, 23, 59))).toBe('December 31, 2026');
   });
 });
 
@@ -190,14 +210,10 @@ describe('route components', () => {
     expect(screen.getByText(/Flights/)).toBeInTheDocument();
     expect(screen.getByText(/\$1,420 \/ \$1,420/)).toBeInTheDocument();
 
-    const originalToday = TODAY.toISOString();
-    TODAY.setTime(new Date('2027-04-01T00:00:00.000Z').getTime());
     fireEvent.click(screen.getByRole('tab', { name: /Documents/i }));
     expect(screen.getByText('Quincy passport')).toBeInTheDocument();
     expect(screen.getByText('TAP e-ticket.pdf')).toBeInTheDocument();
-    expect(screen.getByText(/Renew soon: under 6 months remaining./i)).toBeInTheDocument();
     expect(screen.getByText('No expiry date')).toBeInTheDocument();
-    TODAY.setTime(new Date(originalToday).getTime());
 
     fireEvent.click(screen.getByRole('tab', { name: /Bookings/i }));
     expect(screen.getByText('Airport transfer')).toBeInTheDocument();
@@ -213,6 +229,24 @@ describe('route components', () => {
     fireEvent.click(screen.getByRole('button', { name: /Email/i }));
     expect(screen.getByText('Memmo Alfama (6 nights)')).toBeInTheDocument();
     expect(screen.queryByText('Sintra Boutique')).not.toBeInTheDocument();
+  });
+
+  it('warns about a passport by the day the app is opened, not by a fixed day (#134)', async () => {
+    window.localStorage.setItem('airtight:tab:tr-lisbon', 'documents');
+    renderAt('/app/trip/tr-lisbon', 'trip/:tripId', { today: new Date(2027, 3, 1) });
+    expect(await screen.findByText('Quincy passport')).toBeInTheDocument();
+    expect(screen.getByText(/Renew soon: under 6 months remaining./i)).toBeInTheDocument();
+  });
+
+  it('counts down to a trip from the day the app is opened (#134)', async () => {
+    // Lisbon starts on a fixed date; the same trip is a different number of days away on different days.
+    const start = TRIPS.find((t) => t.id === 'tr-lisbon')!.start_date!;
+    const [y, m, d] = start.split('-').map(Number);
+    const { unmount } = renderAt('/app/trip/tr-lisbon', 'trip/:tripId', { today: new Date(y, m - 1, d - 10) });
+    expect((await screen.findByText('days to go')).previousElementSibling).toHaveTextContent('10');
+    unmount();
+    renderAt('/app/trip/tr-lisbon', 'trip/:tripId', { today: new Date(y, m - 1, d - 3) });
+    expect((await screen.findByText('days to go')).previousElementSibling).toHaveTextContent('3');
   });
 
   it('renders someday and completed countdown states', async () => {

@@ -1,5 +1,5 @@
 import { useMemo } from 'react';
-import { TODAY } from '../../lib/data';
+import { useApp } from '../../app/AppContext';
 import { daysBetween, fmtDateRange } from '../../lib/utils';
 import type { Trip } from '../../lib/types';
 
@@ -9,11 +9,12 @@ import type { Trip } from '../../lib/types';
  * other, with a marker for today. Clicking a bar opens the trip.
  */
 export function YearRibbon({ trips, onOpen }: { trips: Trip[]; onOpen: (id: string) => void }) {
-  const year = TODAY.getFullYear();
+  const { today } = useApp();
+  const year = today.getFullYear();
   const start = new Date(year, 0, 1);
   const end = new Date(year, 11, 31);
   const total = daysBetween(start, end);
-  const todayPct = (daysBetween(start, TODAY) / total) * 100;
+  const todayPct = (daysBetween(start, today) / total) * 100;
 
   type Bar = { t: Trip; left: number; width: number; row: number };
 

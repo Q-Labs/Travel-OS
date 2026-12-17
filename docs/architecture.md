@@ -83,6 +83,7 @@ flowchart TB
 | A component level imports from its own level or below, never above | `components/layers.test.ts` |
 | Anything Cobalt provides is imported, not rebuilt | `components/cobalt-usage.test.ts` |
 | Only organisms and pages call `useApp()` | Convention in `CLAUDE.md` |
+| One clock for the screens: `AppProvider` reads today's date once (`lib/clock.ts`) and every screen takes it from `useApp().today`; nothing imports a date from `lib/data.ts`. On the sample data (a demo build, no database, the tests) it is pinned to 20 April 2026 so the fixtures and visual baselines stay stable (#134) | `AppLayout.test.tsx`, `dashboards.test.tsx` pin other days and check the figures move |
 | Pure logic takes its clock and its `fetch` as arguments | Convention; every `lib/clients/*` and `supabase/functions/_shared/*` handler does |
 | The server functions import pure modules from `apps/web/src/lib/` by relative path; a module an Edge Function reaches imports its neighbours with the `.ts` extension | `npm run functions:check` (Deno resolves every import) |
 | Every component has a story file beside it, one story per variant and state, and Storybook builds in CI (D26) | `components/stories.test.ts`, and the `build-storybook` step in CI (#128) |

@@ -1,6 +1,6 @@
 import { render, screen } from '@testing-library/react';
 import { describe, expect, it } from 'vitest';
-import { TODAY } from '../../lib/data';
+import { DEMO_TODAY, isoDate } from '../../lib/clock';
 import { Avatars } from './Avatars';
 import { CategoryPips } from './CategoryPips';
 import { DocumentCard } from './DocumentCard';
@@ -10,9 +10,9 @@ import { ProgressRow } from './ProgressRow';
 import { TripStat } from './TripStat';
 
 const isoDaysFromToday = (days: number) => {
-  const d = new Date(TODAY);
-  d.setUTCDate(d.getUTCDate() + days);
-  return d.toISOString().slice(0, 10);
+  const d = new Date(DEMO_TODAY);
+  d.setDate(d.getDate() + days);
+  return isoDate(d);
 };
 
 describe('molecules', () => {
@@ -80,13 +80,13 @@ describe('molecules', () => {
 
   it('DocumentCard warns when a document expires within six months', () => {
     const { container, rerender } = render(
-      <DocumentCard document={{ type: 'passport', title: 'Quincy passport', expiry: isoDaysFromToday(30) }} />,
+      <DocumentCard today={DEMO_TODAY} document={{ type: 'passport', title: 'Quincy passport', expiry: isoDaysFromToday(30) }} />,
     );
     expect(container.querySelector('.document-card')).toHaveClass('warning');
     expect(screen.getByText(/Renew soon/)).toBeInTheDocument();
-    rerender(<DocumentCard document={{ type: 'passport', title: 'Quincy passport', expiry: isoDaysFromToday(900) }} />);
+    rerender(<DocumentCard today={DEMO_TODAY} document={{ type: 'passport', title: 'Quincy passport', expiry: isoDaysFromToday(900) }} />);
     expect(container.querySelector('.document-card')).not.toHaveClass('warning');
-    rerender(<DocumentCard document={{ type: 'confirmation', title: 'Boarding pass' }} />);
+    rerender(<DocumentCard today={DEMO_TODAY} document={{ type: 'confirmation', title: 'Boarding pass' }} />);
     expect(screen.getByText('No expiry date')).toBeInTheDocument();
   });
 });

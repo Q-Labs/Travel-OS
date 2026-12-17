@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState } from 'react';
 import { Link } from 'react-router-dom';
 import { fmtMoneyIn } from '../../lib/currency';
-import { TODAY, TRAVELERS } from '../../lib/data';
+import { TRAVELERS } from '../../lib/data';
 import { CAT_MAP, coverStyle, daysBetween, fmtDate, fmtDateRange } from '../../lib/utils';
 import type { PackingCategory, Trip, TripDetail } from '../../lib/types';
 import type { useApp } from '../../app/AppContext';
@@ -58,6 +58,7 @@ export function TripDetailContent({
   trip,
   tripId,
   detail,
+  today,
   updateTrip,
   togglePacked,
   toggleBookingStatus,
@@ -65,6 +66,8 @@ export function TripDetailContent({
   trip: Trip;
   tripId: string;
   detail: TripDetail;
+  /** The day countdowns and document expiry are worked out from. */
+  today: Date;
   updateTrip: ReturnType<typeof useApp>['updateTrip'];
   togglePacked: ReturnType<typeof useApp>['togglePacked'];
   toggleBookingStatus: ReturnType<typeof useApp>['toggleBookingStatus'];
@@ -82,7 +85,7 @@ export function TripDetailContent({
   const travelers = trip.travelers
     .map((travelerId) => TRAVELERS.find((traveler) => traveler.id === travelerId))
     .filter((traveler): traveler is (typeof TRAVELERS)[number] => Boolean(traveler));
-  const countdown = trip.start_date ? daysBetween(TODAY, trip.start_date) : null;
+  const countdown = trip.start_date ? daysBetween(today, trip.start_date) : null;
   const bookingDone = detail.bookings.filter((booking) => booking.status === 'done').length;
   const bookingPct = detail.bookings.length ? Math.round((bookingDone / detail.bookings.length) * 100) : 0;
   const packedCount = detail.packing.filter((item) => item.packed).length;
@@ -345,7 +348,7 @@ export function TripDetailContent({
             </div>
             <div className="document-grid">
               {detail.documents.map((document) => (
-                <DocumentCard key={`${document.type}-${document.title}`} document={document} />
+                <DocumentCard key={`${document.type}-${document.title}`} document={document} today={today} />
               ))}
             </div>
           </section>

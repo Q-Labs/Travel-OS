@@ -1,6 +1,5 @@
 import { Outlet, useLocation } from 'react-router-dom';
 import { useApp } from '../../app/AppContext';
-import { TODAY } from '../../lib/data';
 import { daysBetween } from '../../lib/utils';
 import type { Trip } from '../../lib/types';
 import { DashboardLayout } from '@q-labs/cobalt';
@@ -13,14 +12,9 @@ import { TweaksPanel } from '../organisms/TweaksPanel';
 
 type OutletCtx = { trips: Trip[] };
 
-/**
- * Formats a UTC-midnight date as a long calendar date, such as `April 20, 2026`.
- * It uses the calendar day the date names, not the local day, which would show
- * the day before in a timezone behind UTC.
- */
-export function localDateLabel(utcDate: Date): string {
-  return new Date(utcDate.getUTCFullYear(), utcDate.getUTCMonth(), utcDate.getUTCDate())
-    .toLocaleDateString('en-US', { month: 'long', day: 'numeric', year: 'numeric' });
+/** Formats a date's local calendar day as a long date, such as `April 20, 2026`. */
+export function localDateLabel(date: Date): string {
+  return date.toLocaleDateString('en-US', { month: 'long', day: 'numeric', year: 'numeric' });
 }
 
 /** The greeting for an hour of the day: morning before noon, afternoon before 6pm, evening after. It defaults to the current hour. */
@@ -36,17 +30,17 @@ export function greeting(h = new Date().getHours()) {
  * dialog and the tweaks panel while they are open.
  */
 export function AppLayout() {
-  const { trips, inbox, showModal, showIntegrations, tweaksOpen, loadError, saveError, reload, dismissSaveError } = useApp();
+  const { trips, inbox, today, showModal, showIntegrations, tweaksOpen, loadError, saveError, reload, dismissSaveError } = useApp();
   const { pathname } = useLocation();
   const segment = pathname.split('/')[2];
 
   const soonCount = trips.filter((t) => {
     if (!t.start_date) return false;
-    const d = daysBetween(TODAY, t.start_date);
+    const d = daysBetween(today, t.start_date);
     return d >= 0 && d <= 30;
   }).length;
 
-  const todayLabel = localDateLabel(TODAY);
+  const todayLabel = localDateLabel(today);
 
   const soonLabel = soonCount === 1 ? `${soonCount} trip within 30 days` : `${soonCount} trips within 30 days`;
 

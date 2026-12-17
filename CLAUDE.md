@@ -27,6 +27,7 @@ apps/web/
                    db.ts (auth, plus the data functions as the Supabase port),
                    trips.ts (pure trip selectors), supabase.ts (client), utils.ts,
                    flags.ts (feature flags: VITE_FLAG_*, off unless "true"),
+                   clock.ts (today: startOfDay, isoDate, DEMO_TODAY; read once into AppContext as `today`),
                    zodConfig.ts (turns zod's code generation off; main.tsx imports it first)
 public/          — _redirects and _headers: what Netlify reads from the prebuilt upload (routing, the
                    calendar proxy, security headers and the Content-Security-Policy)
