@@ -59,6 +59,7 @@ export function AppLayout() {
 
   return (
     <>
+      <OfflineBar />
       <DashboardLayout
         className={segment === 'trip' ? 'is-trip' : undefined}
         sidebar={<Sidebar />}
@@ -79,7 +80,6 @@ export function AppLayout() {
           <Outlet context={{ trips } satisfies OutletCtx} />
         )}
       </DashboardLayout>
-      <OfflineBar />
       {notice && <Toast message={notice} />}
       {showModal && <AddTripModal />}
       {showIntegrations && <IntegrationsModal />}

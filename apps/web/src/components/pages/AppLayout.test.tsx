@@ -105,6 +105,9 @@ describe('the network-down pattern in the frame (#73)', () => {
     act(() => { state.mockReturnValue(false); window.dispatchEvent(new Event('offline')); });
     expect(screen.getByText(/You.re offline/)).toBeInTheDocument();
     expect(screen.getByText('Dreaming')).toBeInTheDocument();
+    // A sticky bar sits where it is in the document, so it comes before the page: after it, a tall page would push it offscreen.
+    const bar = screen.getByText(/You.re offline/);
+    expect(bar.compareDocumentPosition(screen.getByText('Dreaming')) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
   });
 });
 
