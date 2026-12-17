@@ -11,6 +11,7 @@ A personal trip-management app — pipeline, inbox, calendar, budget, packing, a
 - **Calendar** — month view showing all trip date ranges at a glance, plus a subscribable iCal feed for Google/Apple Calendar
 - **Add Trip wizard** — 3-step modal: destination, categories/travelers, dates/budget, with region and country auto-filled from the destination
 - **Travelers** — the people on your account: add, rename, and remove them, with your own entry first and marked "You"
+- **Phone layout** — under 720px a trip has a top bar (back, trip name, travelers), a tab strip that scrolls sideways and works with the arrow keys, and no bottom navigation; it respects the notch and home indicator
 - **Trip context** — a Wikipedia summary on each trip's Overview, and a home-currency equivalent for budgets held in another currency
 - **Theming** — light/dark mode, 5 accent colors (Clay, Olive, Ink, Plum, Sand), 3 density levels
 

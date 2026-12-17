@@ -9,6 +9,7 @@ import { Icon } from '../atoms/Icon';
 import { DestinationBlurb } from '../molecules/DestinationBlurb';
 import { BudgetConversion } from '../molecules/BudgetConversion';
 import { DocumentCard } from '../molecules/DocumentCard';
+import { PhoneTripBar } from '../molecules/PhoneTripBar';
 import { ProgressRow } from '../molecules/ProgressRow';
 import { TripStat } from '../molecules/TripStat';
 import { BookingsPanel } from './BookingsPanel';
@@ -108,8 +109,23 @@ export function TripDetailContent({
     }
   };
 
+  /** Left and right move to the next or previous tab and select it; Home and End go to the first and last. */
+  const onTabKeyDown = (event: React.KeyboardEvent) => {
+    const at = TAB_ORDER.findIndex((item) => item.key === tab);
+    const target = event.key === 'ArrowRight' ? (at + 1) % TAB_ORDER.length
+      : event.key === 'ArrowLeft' ? (at - 1 + TAB_ORDER.length) % TAB_ORDER.length
+      : event.key === 'Home' ? 0
+      : event.key === 'End' ? TAB_ORDER.length - 1
+      : null;
+    if (target === null) return;
+    event.preventDefault();
+    setTab(TAB_ORDER[target].key);
+    document.getElementById(`trip-tab-${TAB_ORDER[target].key}`)?.focus();
+  };
+
   return (
     <section className="trip-detail">
+      <PhoneTripBar name={trip.destination} travelers={travelers} />
       <div className="trip-hero">
         <div className="trip-hero-bg" style={coverStyle(trip.cover)} />
         <div className="trip-hero-content">
@@ -145,14 +161,17 @@ export function TripDetailContent({
         </div>
       </div>
 
-      <div className="trip-tabs" role="tablist" aria-label="Trip detail tabs">
+      <div className="trip-tabs" role="tablist" aria-label="Trip detail tabs" onKeyDown={onTabKeyDown}>
         {TAB_ORDER.map((item) => (
           <button
             key={item.key}
+            id={`trip-tab-${item.key}`}
             className={`trip-tab${tab === item.key ? ' active' : ''}`}
             onClick={() => setTab(item.key)}
             role="tab"
             aria-selected={tab === item.key}
+            // One tab stop for the strip; the arrow keys move within it.
+            tabIndex={tab === item.key ? 0 : -1}
           >
             {item.label}
             {item.key === 'itinerary' && <span className="trip-tab-count">{detail.itinerary.length}</span>}

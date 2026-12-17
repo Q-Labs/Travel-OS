@@ -60,6 +60,7 @@ export function AppLayout() {
   return (
     <>
       <DashboardLayout
+        className={segment === 'trip' ? 'is-trip' : undefined}
         sidebar={<Sidebar />}
         topbar={topbar ? <Topbar title={topbar.title} subtitle={topbar.subtitle} /> : null}
       >

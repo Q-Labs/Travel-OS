@@ -207,7 +207,7 @@ describe('route components', () => {
 
   it('renders trip detail and not found state', async () => {
     renderAt('/app/trip/tr-lisbon');
-    expect(await screen.findByText('Lisbon')).toBeInTheDocument();
+    expect((await screen.findAllByText('Lisbon')).length).toBe(2); // the hero and the phone bar
     expect(screen.getByText(/Portugal/)).toBeInTheDocument();
     expect(screen.getByRole('tab', { name: /Bookings/i })).toBeInTheDocument();
 
@@ -298,7 +298,7 @@ describe('route components', () => {
   it('covers quick actions, notes handlers, and booking status toggles', async () => {
     window.localStorage.removeItem('airtight:tab:tr-lisbon');
     renderAt('/app/trip/tr-lisbon');
-    await screen.findByText('Lisbon');
+    await screen.findAllByText('Lisbon');
     fireEvent.click(screen.getByRole('tab', { name: /Overview/i }));
 
     fireEvent.click(screen.getByRole('button', { name: /Review bookings/i }));
@@ -411,7 +411,7 @@ describe('route components', () => {
 
   it('budget tab shows split section for trips with splits data', async () => {
     renderAt('/app/trip/tr-lisbon');
-    await screen.findByText('Lisbon');
+    await screen.findAllByText('Lisbon');
     fireEvent.click(screen.getByRole('tab', { name: /Budget/i }));
     expect(screen.getByText(/who owes what/i)).toBeInTheDocument();
     expect(screen.getByText(/gets back/i)).toBeInTheDocument();
@@ -421,7 +421,7 @@ describe('route components', () => {
 
   it('budget split mark paid removes settle row', async () => {
     renderAt('/app/trip/tr-lisbon');
-    await screen.findByText('Lisbon');
+    await screen.findAllByText('Lisbon');
     fireEvent.click(screen.getByRole('tab', { name: /Budget/i }));
     const markPaidBtns = screen.getAllByRole('button', { name: /mark paid/i });
     expect(markPaidBtns.length).toBeGreaterThan(0);
@@ -431,7 +431,7 @@ describe('route components', () => {
 
   it('budget tab shows split cards for iceland (4 travelers)', async () => {
     renderAt('/app/trip/tr-iceland');
-    await screen.findByText('Reykjavík');
+    await screen.findAllByText('Reykjavík');
     fireEvent.click(screen.getByRole('tab', { name: /Budget/i }));
     expect(screen.getByText(/who owes what/i)).toBeInTheDocument();
     expect(screen.getAllByText(/gets back|owes/i).length).toBeGreaterThan(0);
@@ -440,7 +440,7 @@ describe('route components', () => {
   it('budget tab shows empty split state when no splits configured', async () => {
     // tr-catskills has 4 travelers but no splits
     renderAt('/app/trip/tr-catskills');
-    await screen.findByText('Catskills');
+    await screen.findAllByText('Catskills');
     fireEvent.click(screen.getByRole('tab', { name: /Budget/i }));
     expect(screen.getByText(/no split set up yet/i)).toBeInTheDocument();
     expect(screen.getByRole('button', { name: /set up split/i })).toBeInTheDocument();
@@ -479,7 +479,7 @@ describe('route components', () => {
     };
     try {
       renderAt(`/app/trip/${evenTrip.id}`);
-      await screen.findByText('EvenVille');
+      await screen.findAllByText('EvenVille');
       fireEvent.click(screen.getByRole('tab', { name: /Budget/i }));
       expect(screen.getAllByText(/±/i).length).toBeGreaterThan(0);
       expect(screen.getAllByText(/^even$/i).length).toBeGreaterThan(0);

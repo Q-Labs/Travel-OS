@@ -12,6 +12,7 @@ apps/web/
                    Anything Cobalt (@q-labs/cobalt) already provides is imported, not rebuilt.
                    atoms/       Icon, CatPip, SourceChip, StageDot, VendorMark
                    molecules/   Avatars, BudgetConversion, CategoryPips, DestinationBlurb, DocumentCard,
+                                PhoneTripBar,
                                 EmptyState, ParsedCard, ProgressRow, TripStat
                    organisms/   TripCard, KanbanBoard, YearRibbon, MetricsStrip, InsightsStrip, Sidebar,
                                 Topbar, InboxRow, BookingsPanel, SplitBudget, TripDetailContent,

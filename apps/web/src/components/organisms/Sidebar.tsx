@@ -42,6 +42,7 @@ export function Sidebar() {
 
   return (
     <CobaltSidebar
+      className="app-sidebar"
       logo={
         <div className="brand">
           <LogoMark name="quincy-os" size={28} />
