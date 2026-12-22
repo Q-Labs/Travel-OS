@@ -405,6 +405,7 @@ supabase/
   migrations/    — schema, RLS policies, Realtime publication
 .github/         — ci.yml, pull_request_template.md, ISSUE_TEMPLATE/ (Feature, Bug and Task forms)
 .claude/skills/verify/ — how to run the app and prove a change works at runtime
+.claude/skills/modern-web-guidance/ — Google's web platform guides, vendored; search them before building UI
 .storybook/      — Storybook's config: how stories are found, and the providers each one runs inside
 ```
 
@@ -468,6 +469,23 @@ The `inbox-ingest` Edge Function (`supabase/functions/inbox-ingest/index.ts`, lo
 direct JSON body (carrying an explicit `userId`, checked with zod) or an inbound-email webhook via
 `?provider=…`, in which case `lib/inboundEmail.ts` normalises the provider's payload and the
 user is resolved from the recipient's plus-tag token. It writes a placeholder inbox item, asks the model for the booking details, checks the reply (`parseModelReply`) and updates the item with the reading, or marks it `needs_review` when confidence is below 0.5, the reply does not match the expected shape, or the model could not be reached. The item's id is a hash of the email, so **the same email delivered twice is one inbox item**. Each delivery first *claims* the item in one atomic statement (insert, ignoring a row that is already there). A delivery that does not win the claim changes nothing, so a failed or overlapping second delivery cannot erase a good result: if the email was already read it answers 200 with the same item, and if another delivery is still reading it, it answers 503 with `Retry-After: 600`, so the provider delivers it again instead of treating it as done. A repeat of an email whose earlier attempt ended without a reading (the model was down) takes the item over again in one conditional update, and so does one left "parsing" for more than ten minutes, which is a crash, not a slow call. The model sits behind a provider adapter (`anthropicProvider.ts`, with `mockModelProvider.ts` for tests and for running with no key); a provider's raw error is logged, never stored on the item, which the browser can read. The inbox subscribes to Supabase Realtime so the UI updates automatically when items are inserted or updated.
+
+## Browser support
+
+The policy uses [Baseline](https://web.dev/baseline), which records when every major browser supports a feature:
+
+- **Widely available:** used freely.
+- **Newly available:** only behind feature detection, with a fallback that works.
+- **Anything else:** never for core functionality.
+
+Before building UI, look up the current way to do it in Google's Modern Web Guidance, and name the guides you followed in the pull request:
+
+```bash
+npx -y modern-web-guidance@latest search "modal dialog"
+npx -y modern-web-guidance@latest retrieve "dialog"
+```
+
+Agents have the same guides as a skill in `.claude/skills/modern-web-guidance/`, pinned in `skills-lock.json`. Refresh it with `npx skills update`; do not edit it by hand.
 
 ## Development workflow
 
