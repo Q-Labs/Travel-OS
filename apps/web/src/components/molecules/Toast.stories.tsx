@@ -6,3 +6,5 @@ export default meta;
 type Story = StoryObj<typeof meta>;
 
 export const Saved: Story = { args: { message: 'Saved.' } };
+/** Nothing to say: an empty region, so nothing shows. */
+export const Empty: Story = { args: { message: null } };

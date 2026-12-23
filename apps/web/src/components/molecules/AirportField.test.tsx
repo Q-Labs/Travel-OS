@@ -1,4 +1,4 @@
-import { act, fireEvent, render, screen } from '@testing-library/react';
+import { act, fireEvent, render, screen, waitFor } from '@testing-library/react';
 import { useState } from 'react';
 import { describe, expect, it, vi } from 'vitest';
 import { loadAirports, type AirportIndex } from '../../lib/airports';
@@ -104,6 +104,26 @@ describe('AirportField', () => {
     fireEvent.focus(box());
     expect(await screen.findByRole('status')).toHaveTextContent('could not be loaded');
     expect(box()).toHaveValue('LIS');
+  });
+
+  it('takes the message down once a second try brings the list', async () => {
+    const load = vi.fn(loadAirports).mockRejectedValueOnce(new Error('offline'));
+    render(<Harness initial="LIS" load={load} />);
+    fireEvent.focus(box());
+    expect(await screen.findByRole('status')).toHaveTextContent('could not be loaded');
+    fireEvent.blur(box());
+    fireEvent.focus(box());
+    await waitFor(() => expect(screen.queryByRole('status')).not.toBeInTheDocument());
+  });
+
+  it('scrolls the list to the match the arrow keys reach', async () => {
+    const scroll = vi.spyOn(Element.prototype, 'scrollIntoView');
+    render(<Harness />);
+    fireEvent.focus(box());
+    await act(async () => { await loadAirports(); });
+    fireEvent.change(box(), { target: { value: 'lon' } });
+    fireEvent.keyDown(box(), { key: 'ArrowDown' });
+    expect(scroll.mock.contexts.slice(-1)[0]).toBe(screen.getAllByRole('option')[1]);
   });
 
   it('asks for the list again only until it has arrived', async () => {

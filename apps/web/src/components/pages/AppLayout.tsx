@@ -81,7 +81,7 @@ export function AppLayout() {
           <Outlet context={{ trips } satisfies OutletCtx} />
         )}
       </DashboardLayout>
-      {notice && <Toast message={notice} />}
+      <Toast message={notice} />
       {showModal && <AddTripModal />}
       {showIntegrations && <IntegrationsModal />}
       {FLAG_TWEAKS && tweaksOpen && <TweaksPanel />}

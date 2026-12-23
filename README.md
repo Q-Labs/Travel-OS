@@ -368,8 +368,9 @@ apps/web/
                    (enforced by components/layers.test.ts).
                    Anything Cobalt (@q-labs/cobalt) already provides is imported, not rebuilt.
                    atoms/       Icon, CatPip, SourceChip, StageDot, VendorMark
-                   molecules/   Avatars, BudgetConversion, CategoryPips, DestinationBlurb, DocumentCard,
-                                EmptyState, ParsedCard, ProgressRow, TripStat
+                   molecules/   AirportField, Avatars, BudgetConversion, CategoryPips, DestinationBlurb,
+                                DocumentCard, EmptyState, ErrorState, ParsedCard, PhoneTripBar, ProgressRow,
+                                Sheet (the native modal dialog every new sheet uses), Toast, TripStat
                    organisms/   TripCard, KanbanBoard, YearRibbon, MetricsStrip, InsightsStrip, Sidebar,
                                 Topbar, InboxRow, BookingsPanel, SplitBudget, TripDetailContent,
                                 AddTripModal, IntegrationsModal, TweaksPanel

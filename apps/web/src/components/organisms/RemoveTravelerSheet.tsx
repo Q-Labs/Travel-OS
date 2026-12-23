@@ -4,7 +4,7 @@ import { notSavedMessage, useSubmit } from '../../app/useSubmit';
 import { removalBlock, travelerUsage, unreadableBlock } from '../../lib/travelers';
 import type { Traveler } from '../../lib/types';
 import { Banner } from '../atoms/Banner';
-import { Icon } from '../atoms/Icon';
+import { Sheet } from '../molecules/Sheet';
 
 /**
  * The sheet that removes a traveler. A traveler on a booking or an expense
@@ -26,38 +26,30 @@ export function RemoveTravelerSheet({ traveler, onClose }: { traveler: Traveler;
   );
 
   return (
-    <div className="modal-backdrop" onClick={onClose}>
-      <div className="modal" role="dialog" aria-modal="true" aria-labelledby="remove-traveler-title" onClick={(e) => e.stopPropagation()}>
-        <div className="modal-head">
-          <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'flex-start' }}>
-            <h2 id="remove-traveler-title">{block ? `Cannot remove ${traveler.name}` : `Remove ${traveler.name}?`}</h2>
-            <button className="icon-btn" aria-label="Close" onClick={onClose}><Icon.Close /></button>
-          </div>
-        </div>
-        <div className="modal-body">
-          {block ? (
-            <p>{unreadable ?? `${block} Take them off those first.`}</p>
-          ) : (
-            <p>
-              {traveler.name} will be taken off any trip they are on, and their passports and entry authorisations are
-              deleted too. This cannot be undone.
-            </p>
-          )}
-        </div>
-        {removing.error && (
-          <div className="sheet-error">
-            <Banner tone="error">{notSavedMessage(removing.error)}</Banner>
-          </div>
+    <Sheet title={block ? `Cannot remove ${traveler.name}` : `Remove ${traveler.name}?`} onClose={onClose}>
+      <div className="modal-body">
+        {block ? (
+          <p>{unreadable ?? `${block} Take them off those first.`}</p>
+        ) : (
+          <p>
+            {traveler.name} will be taken off any trip they are on, and their passports and entry authorisations are
+            deleted too. This cannot be undone.
+          </p>
         )}
-        <div className="modal-foot">
-          <Button variant="ghost" onClick={onClose}>{block ? 'Done' : 'Cancel'}</Button>
-          {!block && (
-            <Button variant="primary" disabled={removing.pending} onClick={() => void removing.submit()}>
-              {removing.pending ? 'Removing…' : 'Remove'}
-            </Button>
-          )}
-        </div>
       </div>
-    </div>
+      {removing.error && (
+        <div className="sheet-error">
+          <Banner tone="error">{notSavedMessage(removing.error)}</Banner>
+        </div>
+      )}
+      <div className="modal-foot">
+        <Button variant="ghost" data-autofocus onClick={onClose}>{block ? 'Done' : 'Cancel'}</Button>
+        {!block && (
+          <Button variant="primary" disabled={removing.pending} onClick={() => void removing.submit()}>
+            {removing.pending ? 'Removing…' : 'Remove'}
+          </Button>
+        )}
+      </div>
+    </Sheet>
   );
 }

@@ -1,4 +1,5 @@
 import { fireEvent, render, screen, waitFor } from '@testing-library/react';
+import userEvent from '@testing-library/user-event';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { fail, ok, type Result } from '../../lib/result';
 import type { Traveler } from '../../lib/types';
@@ -51,6 +52,29 @@ describe('TravelerSheet when the save does not go through (#135, #73)', () => {
     fireEvent.click(screen.getByRole('button', { name: 'Save' }));
     await waitFor(() => expect(saveTraveler).toHaveBeenCalled());
     expect(saveTraveler.mock.calls[0][0]).toMatchObject({ id: 't5', name: 'Devon', relationship: 'friend' });
+  });
+});
+
+describe('the sheets from a keyboard', () => {
+  it('saves when Enter is pressed in the name field', async () => {
+    saveTraveler.mockResolvedValue(ok(undefined));
+    render(<TravelerSheet onClose={vi.fn()} />);
+    await userEvent.type(screen.getByLabelText('Name'), 'Nia{Enter}');
+    expect(saveTraveler).toHaveBeenCalledTimes(1);
+  });
+
+  it('puts focus back on an empty name, and typing clears the error', async () => {
+    render(<TravelerSheet onClose={vi.fn()} />);
+    await userEvent.click(screen.getByRole('button', { name: 'Save' }));
+    expect(screen.getByRole('alert')).toHaveTextContent('Enter a name.');
+    expect(screen.getByLabelText('Name')).toHaveFocus();
+    await userEvent.type(screen.getByLabelText('Name'), 'N');
+    expect(screen.queryByRole('alert')).not.toBeInTheDocument();
+  });
+
+  it('starts a removal on Cancel, the choice that deletes nothing', () => {
+    render(<RemoveTravelerSheet traveler={dev} onClose={vi.fn()} />);
+    expect(screen.getByRole('button', { name: 'Cancel' })).toHaveFocus();
   });
 });
 

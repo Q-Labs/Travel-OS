@@ -6,7 +6,7 @@ import { newId } from '../../lib/ids';
 import { validateTravelerName } from '../../lib/travelers';
 import type { Traveler } from '../../lib/types';
 import { Banner } from '../atoms/Banner';
-import { Icon } from '../atoms/Icon';
+import { Sheet } from '../molecules/Sheet';
 
 const RELATIONSHIPS: { value: Traveler['relationship']; label: string }[] = [
   { value: 'spouse', label: 'Spouse or partner' },
@@ -44,31 +44,32 @@ export function TravelerSheet({ traveler, onClose }: { traveler?: Traveler; onCl
     },
   );
 
-  const save = () => {
+  const save = (e: React.FormEvent<HTMLFormElement>) => {
+    e.preventDefault();
     const problem = validateTravelerName(name);
     setNameError(problem);
-    if (!problem) void saving.submit();
+    if (problem) (e.currentTarget.elements.namedItem('traveler-name') as HTMLInputElement).focus();
+    else void saving.submit();
   };
 
   return (
-    <div className="modal-backdrop" onClick={onClose}>
-      <div className="modal" role="dialog" aria-modal="true" aria-labelledby="traveler-sheet-title" onClick={(e) => e.stopPropagation()}>
-        <div className="modal-head">
-          <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'flex-start' }}>
-            <h2 id="traveler-sheet-title">{editing ? 'Edit traveler' : 'Add a traveler'}</h2>
-            <button className="icon-btn" aria-label="Close" onClick={onClose}><Icon.Close /></button>
-          </div>
-        </div>
+    <Sheet title={editing ? 'Edit traveler' : 'Add a traveler'} onClose={onClose}>
+      {/* A form, so Enter in the name field saves. */}
+      <form noValidate onSubmit={save}>
         <div className="modal-body">
           <div className="field">
             <label htmlFor="traveler-name">Name</label>
             <Input
               id="traveler-name"
-              autoFocus
+              data-autofocus
+              autoComplete="off"
               value={name}
               aria-invalid={nameError !== null}
               aria-describedby={nameError ? 'traveler-name-error' : undefined}
-              onChange={(e) => setName(e.target.value)}
+              onChange={(e) => {
+                setName(e.target.value);
+                setNameError(null);
+              }}
             />
             {nameError && <p id="traveler-name-error" className="field-error" role="alert">{nameError}</p>}
           </div>
@@ -91,12 +92,12 @@ export function TravelerSheet({ traveler, onClose }: { traveler?: Traveler; onCl
           </div>
         )}
         <div className="modal-foot">
-          <Button variant="ghost" onClick={onClose}>Cancel</Button>
-          <Button variant="primary" disabled={saving.pending} onClick={save}>
+          <Button type="button" variant="ghost" onClick={onClose}>Cancel</Button>
+          <Button variant="primary" type="submit" disabled={saving.pending}>
             {saving.pending ? 'Saving…' : 'Save'}
           </Button>
         </div>
-      </div>
-    </div>
+      </form>
+    </Sheet>
   );
 }

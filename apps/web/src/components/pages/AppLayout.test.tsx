@@ -93,7 +93,7 @@ describe('the network-down pattern in the frame (#73)', () => {
       </AppProvider>,
     );
     fireEvent.click(await screen.findByRole('button', { name: 'Confirm' }));
-    expect(screen.getByRole('status')).toHaveTextContent('Saved.');
+    expect(screen.getByText('Saved.').closest('[role=status]')).not.toBeNull();
     await act(async () => { await vi.advanceTimersByTimeAsync(4100); });
     expect(screen.queryByText('Saved.')).not.toBeInTheDocument();
     vi.useRealTimers();

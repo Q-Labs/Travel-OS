@@ -2,6 +2,9 @@ import { useId, useState } from 'react';
 import { Input } from '@q-labs/cobalt';
 import { loadAirports, resolveAirport, searchAirports, type AirportIndex } from '../../lib/airports';
 
+/** Keeps the highlighted match in view. Defined once, so React calls it only when the highlight moves. */
+const showActive = (el: HTMLLIElement | null) => el?.scrollIntoView({ block: 'nearest' });
+
 /**
  * A text field for an airport. Typing a code, a city or part of an airport's
  * name lists matches; the arrow keys move through them and Enter picks one,
@@ -36,7 +39,13 @@ export function AirportField({
 
   const ensureLoaded = () => {
     if (index) return;
-    load().then(setIndex, () => setFailed(true));
+    load().then(
+      (loaded) => {
+        setIndex(loaded);
+        setFailed(false);
+      },
+      () => setFailed(true),
+    );
   };
 
   const pick = (code: string) => {
@@ -88,6 +97,8 @@ export function AirportField({
             id={`${id}-${i}`}
             role="option"
             aria-selected={i === active}
+            // The list can be taller than its box, so the match the arrow keys reach is scrolled to.
+            ref={i === active ? showActive : undefined}
             className={i === active ? 'on' : undefined}
             // mousedown, not click: the field's blur would close the list before a click lands.
             onMouseDown={(e) => {

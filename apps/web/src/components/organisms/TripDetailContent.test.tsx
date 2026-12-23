@@ -98,6 +98,21 @@ describe('TripDetailContent tab strip', () => {
     expect(selected()).toEqual([first]);
   });
 
+  // The strip is wider than a phone, so a tab chosen at its edge can be half out of view.
+  it('brings the chosen tab fully into view', () => {
+    renderContent();
+    const scroll = vi.spyOn(Element.prototype, 'scrollIntoView');
+    fireEvent.click(tabs()[1]);
+    expect(scroll.mock.contexts.slice(-1)[0]).toBe(tabs()[1]);
+    expect(scroll).toHaveBeenLastCalledWith({ block: 'nearest', inline: 'nearest' });
+  });
+
+  it('names the panel after the tab that shows it', () => {
+    renderContent();
+    fireEvent.click(tabs()[1]);
+    expect(screen.getByRole('tabpanel', { name: /Itinerary/ })).toBeInTheDocument();
+  });
+
   it('Home and End jump to the ends, and other keys do nothing', () => {
     renderContent();
     const strip = screen.getByRole('tablist');

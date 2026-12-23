@@ -109,6 +109,12 @@ export function TripDetailContent({
     }
   };
 
+  /** Selects a tab and brings it fully into view: on a phone the strip is wider than the screen. */
+  const selectTab = (key: TripDetailTab) => {
+    setTab(key);
+    document.getElementById(`trip-tab-${key}`)?.scrollIntoView({ block: 'nearest', inline: 'nearest' });
+  };
+
   /** Left and right move to the next or previous tab and select it; Home and End go to the first and last. */
   const onTabKeyDown = (event: React.KeyboardEvent) => {
     const at = TAB_ORDER.findIndex((item) => item.key === tab);
@@ -119,7 +125,7 @@ export function TripDetailContent({
       : null;
     if (target === null) return;
     event.preventDefault();
-    setTab(TAB_ORDER[target].key);
+    selectTab(TAB_ORDER[target].key);
     document.getElementById(`trip-tab-${TAB_ORDER[target].key}`)?.focus();
   };
 
@@ -167,7 +173,7 @@ export function TripDetailContent({
             key={item.key}
             id={`trip-tab-${item.key}`}
             className={`trip-tab${tab === item.key ? ' active' : ''}`}
-            onClick={() => setTab(item.key)}
+            onClick={() => selectTab(item.key)}
             role="tab"
             aria-selected={tab === item.key}
             // One tab stop for the strip; the arrow keys move within it.
@@ -182,7 +188,7 @@ export function TripDetailContent({
         ))}
       </div>
 
-      <div className="trip-panel">
+      <div className="trip-panel" role="tabpanel" aria-labelledby={`trip-tab-${tab}`}>
         {tab === 'overview' && (
           <div className="trip-overview-grid">
             <section className="trip-card">
@@ -224,13 +230,13 @@ export function TripDetailContent({
                 <h3>Quick actions</h3>
               </div>
               <div className="trip-quick-actions">
-                <Button variant="ghost"  onClick={() => setTab('bookings')}>
+                <Button variant="ghost"  onClick={() => selectTab('bookings')}>
                   <Icon.Plus /> Review bookings
                 </Button>
-                <Button variant="ghost"  onClick={() => setTab('packing')}>
+                <Button variant="ghost"  onClick={() => selectTab('packing')}>
                   <Icon.Check /> Update packing
                 </Button>
-                <Button variant="ghost"  onClick={() => setTab('documents')}>
+                <Button variant="ghost"  onClick={() => selectTab('documents')}>
                   <Icon.Notes /> Check documents
                 </Button>
               </div>

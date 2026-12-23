@@ -6,11 +6,12 @@ describe('OfflineBar', () => {
   it('is not there while online, appears once on going offline, and goes when back', () => {
     const state = vi.spyOn(navigator, 'onLine', 'get').mockReturnValue(true);
     render(<OfflineBar />);
-    expect(screen.queryByRole('status')).not.toBeInTheDocument();
+    // The region is there from the start, empty, so a screen reader announces what appears in it.
+    const region = screen.getByRole('status');
+    expect(region).toBeEmptyDOMElement();
     act(() => { state.mockReturnValue(false); window.dispatchEvent(new Event('offline')); });
-    expect(screen.getAllByRole('status')).toHaveLength(1);
-    expect(screen.getByRole('status')).toHaveTextContent(/offline/i);
+    expect(region).toHaveTextContent(/offline/i);
     act(() => { state.mockReturnValue(true); window.dispatchEvent(new Event('online')); });
-    expect(screen.queryByRole('status')).not.toBeInTheDocument();
+    expect(region).toBeEmptyDOMElement();
   });
 });
