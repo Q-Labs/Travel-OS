@@ -7,6 +7,8 @@ vi.mock('../../lib/db', () => ({
   signInWithPassword: vi.fn(),
   signInWithOAuth: vi.fn(),
 }));
+const flags = vi.hoisted(() => ({ FLAG_SIGNIN_GOOGLE: true }));
+vi.mock('../../lib/flags', () => flags);
 
 import { signInWithMagicLink, signInWithOAuth, signInWithPassword } from '../../lib/db';
 import { LoginPage } from './LoginPage';
@@ -26,7 +28,11 @@ function renderLogin() {
   );
 }
 
-beforeEach(() => vi.clearAllMocks());
+beforeEach(() => {
+  vi.clearAllMocks();
+  // Most cases below exercise the Google flow, so the flag is on unless a case turns it off.
+  flags.FLAG_SIGNIN_GOOGLE = true;
+});
 afterEach(() => vi.useRealTimers());
 
 describe('LoginPage', () => {
@@ -84,11 +90,25 @@ describe('LoginPage', () => {
     expect(screen.getByText('Lisbon')).toBeInTheDocument();
   });
 
-  it('renders Welcome back heading and social login buttons', () => {
+  it('renders Welcome back heading and, with the signin-google flag set, the Google button', () => {
     renderLogin();
     expect(screen.getByText(/welcome back/i)).toBeInTheDocument();
     expect(screen.getByRole('button', { name: /continue with google/i })).toBeInTheDocument();
-    expect(screen.getByRole('button', { name: /continue with apple/i })).toBeInTheDocument();
+  });
+
+  // #137: with no flags set, sign-in is email and magic link (or password) only.
+  it('offers no outside provider while the signin-google flag is off', () => {
+    flags.FLAG_SIGNIN_GOOGLE = false;
+    renderLogin();
+    expect(screen.queryByRole('button', { name: /continue with google/i })).toBeNull();
+    expect(screen.queryByText('or')).toBeNull();
+    expect(screen.getByLabelText('Email address')).toBeInTheDocument();
+  });
+
+  // #137: the owner decided not to offer Apple sign-in for now.
+  it('never offers Apple sign-in', () => {
+    renderLogin();
+    expect(screen.queryByRole('button', { name: /apple/i })).toBeNull();
   });
 
   it('shows mode toggle chips and defaults to magic link mode', () => {
@@ -149,21 +169,18 @@ describe('LoginPage', () => {
     await waitFor(() => expect(mockSignIn).toHaveBeenCalledWith('user@example.com'));
   });
 
-  it.each([
-    ['Continue with Google', 'google'],
-    ['Continue with Apple', 'apple'],
-  ])('%s starts the %s OAuth flow', async (label, provider) => {
+  it('Continue with Google starts the google OAuth flow', async () => {
     mockOAuth.mockResolvedValue({ error: null });
     renderLogin();
-    fireEvent.click(screen.getByRole('button', { name: label }));
-    await waitFor(() => expect(mockOAuth).toHaveBeenCalledWith(provider));
+    fireEvent.click(screen.getByRole('button', { name: 'Continue with Google' }));
+    await waitFor(() => expect(mockOAuth).toHaveBeenCalledWith('google'));
     expect(screen.queryByRole('alert')).not.toBeInTheDocument();
   });
 
   it('shows the error when a social provider cannot be started', async () => {
     mockOAuth.mockResolvedValue({ error: new Error('provider is not enabled') });
     renderLogin();
-    fireEvent.click(screen.getByRole('button', { name: 'Continue with Apple' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Continue with Google' }));
     expect(await screen.findByRole('alert')).toHaveTextContent('provider is not enabled');
   });
 
@@ -172,9 +189,8 @@ describe('LoginPage', () => {
     renderLogin();
     fireEvent.change(screen.getByLabelText('Email address'), { target: { value: 'user@example.com' } });
     fireEvent.click(screen.getByRole('button', { name: 'Continue with Google' }));
-    await waitFor(() => expect(screen.getByRole('button', { name: 'Continue with Apple' })).toBeDisabled());
-    expect(screen.getByRole('button', { name: 'Continue with Google' })).toBeDisabled();
-    fireEvent.click(screen.getByRole('button', { name: 'Continue with Apple' }));
+    await waitFor(() => expect(screen.getByRole('button', { name: 'Continue with Google' })).toBeDisabled());
+    fireEvent.click(screen.getByRole('button', { name: 'Continue with Google' }));
     expect(mockOAuth).toHaveBeenCalledTimes(1);
     // the email button is disabled but does not claim to be sending anything
     expect(screen.getByRole('button', { name: /send magic link/i })).toBeDisabled();

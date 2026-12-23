@@ -2,6 +2,7 @@ import { NavLink, useNavigate } from 'react-router-dom';
 import { LogoMark, NavItem, Sidebar as CobaltSidebar, UserBlock } from '@q-labs/cobalt';
 import { useApp } from '../../app/AppContext';
 import { signOut } from '../../lib/db';
+import { FLAG_TWEAKS } from '../../lib/flags';
 import { CATEGORIES } from '../../lib/utils';
 import { CatPip } from '../atoms/CatPip';
 import { Icon } from '../atoms/Icon';
@@ -21,8 +22,9 @@ const asButton = (onClick: () => void) => ({
 
 /**
  * The signed-in navigation: the Pipeline, Inbox, Calendar and Archive views
- * with their counts, the trip-category filters, the buttons for Integrations
- * and Tweaks, and sign-out.
+ * with their counts, the trip-category filters, the Integrations button, the
+ * Tweaks button when its flag is on, and sign-out. There is no Settings link
+ * until settings exist (#142).
  */
 export function Sidebar() {
   const {
@@ -89,8 +91,9 @@ export function Sidebar() {
 
       <div className="nav-section">Tools</div>
       <NavItem label="Integrations" icon={<Icon.Sparkle />} {...asButton(() => setShowIntegrations(true))} />
-      <NavItem label="Tweaks" icon={<Icon.Sliders />} {...asButton(() => setTweaksOpen(!tweaksOpen))} />
-      <NavItem label="Settings" icon={<Icon.Settings />} {...asButton(() => {})} />
+      {FLAG_TWEAKS && (
+        <NavItem label="Tweaks" icon={<Icon.Sliders />} {...asButton(() => setTweaksOpen(!tweaksOpen))} />
+      )}
     </CobaltSidebar>
   );
 }

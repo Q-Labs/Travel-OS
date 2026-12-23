@@ -1,5 +1,5 @@
 import type {
-  Traveler, Trip, TripDetail, Insight, InboxItem, Integration,
+  Traveler, Trip, TripDetail, Insight, InboxItem,
 } from './types';
 
 /** The date the app treats as today. It is fixed so the fixtures' dates stay in step; #134 replaces it with the real date. */
@@ -338,8 +338,6 @@ export const TRIP_DETAILS: Record<string, TripDetail> = {
 export const INSIGHTS: Insight[] = [
   { id: 'i1', trip_id: 'tr-kyoto', type: 'stage_stale', severity: 'info',
     title: 'Kyoto has been dreaming for 6 months', body: 'Ready to pick dates and move to Planning?' },
-  { id: 'i2', trip_id: 'tr-lisbon', type: 'price_drop', severity: 'urgent',
-    title: 'Lisbon flights dropped $180', body: 'TAP EWR→LIS Sep 12 now $1,240 (was $1,420). Rebook window: 2 days.' },
   { id: 'i3', trip_id: 'tr-iceland', type: 'passport_expiry', severity: 'warning',
     title: "Maren's passport expires 6mo after Iceland", body: 'Expires Aug 2027 — renew before July trip for Schengen buffer.' },
   { id: 'i4', trip_id: 'tr-mexico', type: 'packing_reminder', severity: 'info',
@@ -391,16 +389,4 @@ export const INBOX: InboxItem[] = [
     suggested_trip: 'tr-iceland', suggested_confidence: 0.88,
     note: 'Already matches a booking on this trip — dedupe?',
   },
-];
-
-/** The integrations listed on the Integrations screen, including some that are not built yet; #137 removes those rows. */
-export const INTEGRATIONS: Integration[] = [
-  { key: 'forward', name: 'Forwarding inbox', desc: 'Forward any confirmation to a dedicated address. Point Postmark, SendGrid or Cloudflare Email Routing at /api/inbox/ingest.', status: 'available', meta: 'POST /api/inbox/ingest' },
-  { key: 'calendar', name: 'Calendar export', desc: 'Subscribe to your trips and confirmed bookings as an iCal feed.', status: 'available', meta: '/api/calendar/<token>' },
-  { key: 'gmail', name: 'Gmail', desc: 'Read-only scan of confirmation senders. Needs an OAuth flow — not built yet.', status: 'available', meta: null },
-  { key: 'airlines', name: 'Flight tracking', desc: 'Price-drop alerts and itinerary sync. Duffel is self-serve and pay-as-you-go — not wired up yet.', status: 'available', meta: null },
-  { key: 'extension', name: 'Browser extension', desc: 'Save listings from Airbnb, Vrbo, Booking.com while researching. Not built yet.', status: 'available', meta: null },
-  { key: 'airbnb', name: 'Airbnb', desc: 'No public API — use the forwarding inbox.', status: 'email-only', meta: null },
-  { key: 'viator', name: 'Viator / GetYourGuide', desc: 'Affiliate search + deep links. Bookings come via email.', status: 'available', meta: null },
-  { key: 'opentable', name: 'OpenTable', desc: 'Forwarding inbox handles reservation confirmations.', status: 'email-only', meta: null },
 ];

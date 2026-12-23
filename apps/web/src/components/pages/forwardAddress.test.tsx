@@ -81,9 +81,10 @@ describe('forwarding address', () => {
     expect(screen.queryByText('POST /api/inbox/ingest')).toBeNull();
   });
 
-  it('falls back to the endpoint when there is no address yet', () => {
+  it('shows no server endpoint to the user while there is no address yet', () => {
     render(<IntegrationsModal />);
-    expect(screen.getByText('POST /api/inbox/ingest')).toBeInTheDocument();
+    expect(screen.getByText('Forwarding inbox')).toBeInTheDocument();
+    expect(screen.queryByText(/POST |ingest/)).toBeNull();
   });
 
   it('reports a failed feed copy rather than a false success', async () => {
