@@ -24,6 +24,7 @@ apps/web/
                    JSON document), rows.ts (rows → domain, reporting what does not parse),
                    result.ts (the Result every data call returns), dataPort.ts (the DataPort type),
                    supabasePort.ts + memoryPort.ts (its two adapters), data.ts (fixtures),
+                   integrations.ts (the Integrations dialog's rows),
                    db.ts (auth, plus the data functions as the Supabase port),
                    trips.ts (pure trip selectors), supabase.ts (client), utils.ts,
                    flags.ts (feature flags: VITE_FLAG_*, off unless "true"),

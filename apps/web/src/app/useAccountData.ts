@@ -54,7 +54,8 @@ async function loadAccount(port: AccountPort, userId: string): Promise<Result<Ac
   return ok({
     trips: trips.data.value,
     tripDetails: details.data.value,
-    insights: insights.data.value,
+    // Nothing produces a price-drop alert, and an invented one about money is harmful (#137).
+    insights: insights.data.value.filter((i) => i.type !== 'price_drop'),
     inbox: inbox.data.value,
     inboxToken: token.data,
     lockedDetails: [...unreadableDetailIds(details.data.unreadable)],

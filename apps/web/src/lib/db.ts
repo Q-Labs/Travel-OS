@@ -48,7 +48,7 @@ export async function signInWithPassword(email: string, password: string): Promi
  * to the provider, so the promise only matters when the flow could not start
  * (for example the provider is disabled).
  */
-export async function signInWithOAuth(provider: 'google' | 'apple'): Promise<{ error: Error | null }> {
+export async function signInWithOAuth(provider: 'google'): Promise<{ error: Error | null }> {
   if (DEMO) return { error: new Error(DEMO_SIGN_IN_OFF) };
   const { error } = await supabase.auth.signInWithOAuth({
     provider,
