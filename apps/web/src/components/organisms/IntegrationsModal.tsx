@@ -1,6 +1,6 @@
 import { useState } from 'react';
 import { useApp } from '../../app/AppContext';
-import { INTEGRATIONS } from '../../lib/data';
+import { INTEGRATIONS } from '../../lib/integrations';
 import { INBOX_DOMAIN, INBOX_MAILBOX } from '../../lib/inboxAddress';
 import { Icon } from '../atoms/Icon';
 import { Button } from '@q-labs/cobalt';
@@ -82,7 +82,7 @@ export function IntegrationsModal() {
                         {forwardAddress}
                       </div>
                     )}
-                    {it.meta && !(it.key === 'forward' && forwardAddress) && (
+                    {it.meta && (
                       <div style={{ fontSize: 11.5, color: 'var(--ink-2)', marginTop: 4, fontFamily: 'var(--font-mono)' }}>
                         {it.meta}
                       </div>

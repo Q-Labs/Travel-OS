@@ -94,11 +94,11 @@ describe('signInWithPassword', () => {
 });
 
 describe('signInWithOAuth', () => {
-  it.each(['google', 'apple'] as const)('starts the %s flow and returns to the app afterwards', async (provider) => {
+  it('starts the Google flow and returns to the app afterwards', async () => {
     mockAuth.signInWithOAuth.mockResolvedValue({ error: null });
-    expect(await signInWithOAuth(provider)).toEqual({ error: null });
+    expect(await signInWithOAuth('google')).toEqual({ error: null });
     expect(mockAuth.signInWithOAuth).toHaveBeenCalledWith({
-      provider,
+      provider: 'google',
       options: { redirectTo: `${window.location.origin}/app/pipeline` },
     });
   });
@@ -106,7 +106,7 @@ describe('signInWithOAuth', () => {
   it('returns the error when the provider cannot be started', async () => {
     const err = new Error('Unsupported provider: provider is not enabled');
     mockAuth.signInWithOAuth.mockResolvedValue({ error: err });
-    expect(await signInWithOAuth('apple')).toEqual({ error: err });
+    expect(await signInWithOAuth('google')).toEqual({ error: err });
   });
 });
 

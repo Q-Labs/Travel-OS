@@ -17,7 +17,8 @@ vi.mock('../../lib/db', () => ({
 }));
 
 import { AppProvider, useApp, type InitialAppData } from '../../app/AppContext';
-import { INBOX, INSIGHTS, INTEGRATIONS, TRAVELERS, TRIPS } from '../../lib/data';
+import { INBOX, INSIGHTS, TRAVELERS, TRIPS } from '../../lib/data';
+import { INTEGRATIONS } from '../../lib/integrations';
 import type { Trip } from '../../lib/types';
 import { Avatars } from '../molecules/Avatars';
 import { CategoryPips } from '../molecules/CategoryPips';
@@ -755,11 +756,7 @@ describe('modals and tweaks panel', () => {
     fireEvent.click(screen.getByRole('button', { name: /Open integrations/i }));
 
     expect(screen.getByText('Forwarding inbox')).toBeInTheDocument();
-    expect(screen.getByText('Gmail')).toBeInTheDocument();
-    expect(screen.getByText('Flight tracking')).toBeInTheDocument();
-    expect(screen.getByText('Browser extension')).toBeInTheDocument();
     expect(screen.getByText('Airbnb')).toBeInTheDocument();
-    expect(screen.getByText('Viator / GetYourGuide')).toBeInTheDocument();
     expect(screen.getByText('OpenTable')).toBeInTheDocument();
     expect(screen.getByText('Calendar export')).toBeInTheDocument();
 
@@ -768,8 +765,8 @@ describe('modals and tweaks panel', () => {
     expect(screen.getAllByText(/◐ Via forwarding/).length).toBeGreaterThan(0);
     expect(screen.getAllByText(/○ Available/).length).toBeGreaterThan(0);
 
-    // Meta points at the real endpoint, not a fictional mailbox
-    expect(screen.getByText(/POST \/api\/inbox\/ingest/)).toBeInTheDocument();
+    // The calendar row names the feed's path
+    expect(screen.getByText('/api/calendar/<token>')).toBeInTheDocument();
   });
 
   it('IntegrationsModal advertises no connection the code cannot make', () => {
