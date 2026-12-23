@@ -9,8 +9,8 @@ import {
   readTripDetails,
   readTrips,
 } from './rows';
-import { inboxItemSchema, tripDetailSchema, tripSchema } from './schemas';
-import type { InboxItem, Trip, TripDetail } from './types';
+import { inboxItemSchema, tripDetailSchema, tripSchema, travelerSchema } from './schemas';
+import type { InboxItem, Traveler, Trip, TripDetail } from './types';
 
 /**
  * Turns the server's answer to a write into a result, logging a failure as
@@ -19,7 +19,22 @@ import type { InboxItem, Trip, TripDetail } from './types';
 function writeResult(label: string, error: { message: string } | null): Result<void> {
   if (!error) return ok(undefined);
   console.warn(`[db] ${label}:`, error.message);
+  if (isNetworkFailure(error.message)) return fail('offline', NO_CONNECTION);
   return fail('write_failed', error.message);
+}
+
+/** What a person reads when a request never reached the server. */
+export const NO_CONNECTION = "There's no connection.";
+
+/**
+ * True when a write failed because the request never got an answer: the
+ * browser says it is offline, or `fetch` threw the message each browser uses
+ * for that ("Failed to fetch" in Chrome, "Load failed" in Safari, "NetworkError
+ * when attempting to fetch resource" in Firefox).
+ */
+function isNetworkFailure(message: string): boolean {
+  return navigator.onLine === false
+    || /failed to fetch|load failed|networkerror|network request failed/i.test(message);
 }
 
 /** The `inbox_items` columns for an item. */
@@ -138,6 +153,24 @@ export function createSupabasePort(client: SupabaseClient): DataPort {
         .eq('id', id)
         .eq('user_id', userId);
       return writeResult('deleteInsight', error);
+    },
+
+    async upsertTraveler(userId, traveler: Traveler) {
+      const checked = travelerSchema.safeParse(traveler);
+      if (!checked.success) return fail('invalid', describeError(checked.error));
+      const { error } = await client.from('travelers').upsert(
+        {
+          id: traveler.id, user_id: userId,
+          name: traveler.name, relationship: traveler.relationship, initials: traveler.initials,
+        },
+        { onConflict: 'id,user_id' },
+      );
+      return writeResult('upsertTraveler', error);
+    },
+
+    async deleteTraveler(userId, id) {
+      const { error } = await client.from('travelers').delete().eq('id', id).eq('user_id', userId);
+      return writeResult('deleteTraveler', error);
     },
 
     async deleteInboxItem(userId, id) {

@@ -1,22 +1,27 @@
 import { createContext, useContext, useEffect, useMemo, useState } from 'react';
-import { INBOX, INSIGHTS, TRIP_DETAILS, TRIPS } from '../lib/data';
+import { INBOX, INSIGHTS, TRAVELERS, TRIP_DETAILS, TRIPS } from '../lib/data';
 import {
   deleteInboxItem,
   deleteInsight,
+  deleteTraveler,
   fetchInboxItems,
   fetchInboxToken,
   fetchInsights,
+  fetchTravelers,
   fetchTripDetails,
   fetchTrips,
   subscribeAuthChange,
   subscribeInbox,
+  upsertTraveler,
   upsertTrip,
   upsertTripDetail,
 } from '../lib/db';
+import { DEMO_TODAY, startOfDay } from '../lib/clock';
 import { DEMO } from '../lib/demo';
-import type { DataError } from '../lib/result';
+import { fail, type DataError, type Result } from '../lib/result';
 import type { AccentKey } from '../lib/accents';
-import type { InboxItem, Insight, Trip, TripDetail, TripStage } from '../lib/types';
+import { holderFromEmail, initialsOf, removalBlock, travelerUsage, unreadableBlock, withHolder } from '../lib/travelers';
+import type { InboxItem, Insight, Traveler, Trip, TripDetail, TripStage } from '../lib/types';
 import { useAccountData, type Account, type AccountPort, type Op } from './useAccountData';
 
 /**
@@ -29,6 +34,7 @@ const dbPort: AccountPort = {
   fetchTripDetails: (u) => fetchTripDetails(u),
   fetchInsights: (u) => fetchInsights(u),
   fetchInboxItems: (u) => fetchInboxItems(u),
+  fetchTravelers: (u) => fetchTravelers(u),
   fetchInboxToken: (u) => fetchInboxToken(u),
   subscribeInbox: (u, onChange) => subscribeInbox(u, onChange),
 };
@@ -40,6 +46,10 @@ type AppState = {
   tripDetails: Record<string, TripDetail>;
   insights: Insight[];
   inbox: InboxItem[];
+  /** The account's people, the account holder first (marked self). Every screen that names a traveler reads this, never a fixed list. */
+  travelers: Traveler[];
+  /** How many trips have stored details that could not be read in full. Usage of a traveler is unknown while any do. */
+  unreadableDetails: number;
   search: string;
   categoryFilter: string[];
   theme: 'light' | 'dark';
@@ -50,6 +60,8 @@ type AppState = {
   showModal: boolean;
   showIntegrations: boolean;
   userId: string | null;
+  /** The device's calendar day, read once when the app starts (the sample data's day while it runs on the sample data). Every date-based figure works from this. */
+  today: Date;
   inboxToken: string | null;
   /** Why the account's data could not be read, or null when it could. A screen shows this instead of an empty list. */
   loadError: DataError | null;
@@ -62,7 +74,8 @@ type AppState = {
 type AppActions = {
   moveStage: (tripId: string, stage: TripStage) => void;
   updateTrip: (tripId: string, patch: Partial<Trip>) => void;
-  addTrip: (trip: Trip) => void;
+  /** Saves a new trip. The result says whether the server confirmed it; the trip shows only when it did, and a failure is left to the form to show. */
+  addTrip: (trip: Trip) => Promise<Result<void>>;
   togglePacked: (tripId: string, idx: number) => void;
   toggleBookingStatus: (tripId: string, idx: number, status: string) => void;
   dismissInsight: (id: string) => void;
@@ -82,12 +95,24 @@ type AppActions = {
   reload: () => void;
   /** Clears the last save error. */
   dismissSaveError: () => void;
+  /** Adds a traveler, or changes one with the same id. The result says whether the server confirmed it; a failure is left to the form to show. */
+  saveTraveler: (traveler: Traveler) => Promise<Result<void>>;
+  /** Removes a traveler who is on no booking and no expense, and takes them off any trip. Refused with a reason otherwise. */
+  removeTraveler: (id: string) => Promise<Result<void>>;
+  /** Runs the save that last failed again ("Try again"). */
+  retrySave: () => void;
+  /** A short confirmation such as "Saved.", shown for a few seconds, or null. */
+  notice: string | null;
+  /** Shows a confirmation such as "Saved.". */
+  notify: (message: string) => void;
 };
 
 const Ctx = createContext<(AppState & AppActions) | null>(null);
 
 /** The data `AppProvider` starts on, for the parts a caller wants to replace. */
-export type InitialAppData = Partial<Pick<AppState, 'trips' | 'tripDetails' | 'insights' | 'inbox' | 'inboxToken'>> & {
+export type InitialAppData = Partial<Pick<AppState, 'trips' | 'tripDetails' | 'insights' | 'inbox' | 'inboxToken' | 'travelers'>> & {
+  /** Pins "today" to this day, so a story or test can show a countdown on a chosen date. */
+  today?: Date;
   /** Starts the app showing this read error, so a story or test can show that state. */
   loadError?: DataError;
   /** Starts the app showing this save error, so a story or test can show that state. */
@@ -124,9 +149,13 @@ export function AppProvider({ children, initial }: { children: React.ReactNode; 
       insights: initial?.insights ?? (sample ? INSIGHTS : []),
       inbox: initial?.inbox ?? (sample ? INBOX : []),
       inboxToken: initial?.inboxToken ?? null,
+      travelers: initial?.travelers ?? (sample ? TRAVELERS : []),
       lockedDetails: [],
     };
   });
+  // One clock, read once. On the sample data it is the sample's own day, so the
+  // fixtures' dates stay in step; on an account's own data it is the device's day (#134).
+  const [today] = useState<Date>(() => initial?.today ?? (DEMO || !import.meta.env['VITE_SUPABASE_URL'] ? DEMO_TODAY : startOfDay()));
   const data = useAccountData({ userId, port: dbPort, initial: startingAccount });
   const { account, loading, commit, reload } = data;
   const [shownSaveError, setShownSaveError] = useState<DataError | null>(initial?.saveError ?? null);
@@ -136,7 +165,19 @@ export function AppProvider({ children, initial }: { children: React.ReactNode; 
     setShownSaveError(null);
     data.dismissSaveError();
   };
+  const [notice, setNotice] = useState<string | null>(null);
+  useEffect(() => {
+    if (notice === null) return;
+    const timer = setTimeout(() => setNotice(null), 4000);
+    return () => clearTimeout(timer);
+  }, [notice]);
   const { trips, tripDetails, insights, inbox, inboxToken } = account;
+  const unreadableDetails = account.lockedDetails.length;
+  const [userEmail, setUserEmail] = useState<string | null>(null);
+  const travelers = useMemo(
+    () => withHolder(account.travelers, holderFromEmail(userEmail)),
+    [account.travelers, userEmail],
+  );
 
   useEffect(() => { document.documentElement.setAttribute('data-theme', theme); }, [theme]);
   useEffect(() => {
@@ -147,7 +188,10 @@ export function AppProvider({ children, initial }: { children: React.ReactNode; 
   useEffect(() => {
     /* v8 ignore next -- Supabase env vars are absent in the test environment */
     if (!DEMO && !import.meta.env['VITE_SUPABASE_URL']) return;
-    const sub = subscribeAuthChange((session) => setUserId(session ? session.user.id : null));
+    const sub = subscribeAuthChange((session) => {
+      setUserId(session ? session.user.id : null);
+      setUserEmail(session?.user.email ?? null);
+    });
     return () => sub.unsubscribe();
   }, []);
 
@@ -202,11 +246,16 @@ export function AppProvider({ children, initial }: { children: React.ReactNode; 
   const updateTrip = (tripId: string, patch: Partial<Trip>) =>
     void commit(tripOp(tripId, (t) => ({ ...t, ...patch })));
 
+  // A form calls this and shows its own error, so the page does not show it too.
+  // The same id on a second try finds the same row rather than adding another.
   const addTrip = (trip: Trip) =>
-    void commit(() => ({
+    commit(() => ({
       run: (uid) => upsertTrip(uid, trip),
-      apply: (acct) => ({ ...acct, trips: [...acct.trips, trip] }),
-    }));
+      apply: (acct) => ({
+        ...acct,
+        trips: acct.trips.some((t) => t.id === trip.id) ? acct.trips : [...acct.trips, trip],
+      }),
+    }), { quiet: true });
 
   const togglePacked = (tripId: string, idx: number) =>
     void commit(detailOp(tripId, (d) => ({
@@ -221,6 +270,48 @@ export function AppProvider({ children, initial }: { children: React.ReactNode; 
         i === idx ? { ...b, status: status as import('../lib/types').BookingStatus } : b,
       ),
     })));
+
+  // Saved under the traveler's own id, so a second try after a lost reply changes the same row.
+  const saveTraveler = (traveler: Traveler) =>
+    commit(() => ({
+      run: (uid) => upsertTraveler(uid, { ...traveler, initials: initialsOf(traveler.name) }),
+      apply: (acct) => {
+        const saved = { ...traveler, initials: initialsOf(traveler.name) };
+        return {
+          ...acct,
+          travelers: acct.travelers.some((t) => t.id === traveler.id)
+            ? acct.travelers.map((t) => (t.id === traveler.id ? saved : t))
+            : [...acct.travelers, saved],
+        };
+      },
+    }), { quiet: true });
+
+  const removeTraveler = (id: string): Promise<Result<void>> => {
+    const gone = travelers.find((t) => t.id === id);
+    if (!gone) return Promise.resolve(fail('invalid', 'That traveler is no longer on the account.'));
+    if (gone.relationship === 'self') return Promise.resolve(fail('invalid', 'The account holder cannot be removed.'));
+    const block = unreadableBlock(gone.name, unreadableDetails) ?? removalBlock(gone.name, travelerUsage(id, trips, tripDetails));
+    if (block) return Promise.resolve(fail('invalid', block));
+    return commit((a) => {
+      const onTrips = a.trips.filter((t) => t.travelers.includes(id));
+      return {
+        // The trips are saved first, then the traveler: a failure part-way leaves a
+        // state the same press can finish (a trip that no longer lists them is harmless).
+        run: async (uid) => {
+          for (const trip of onTrips) {
+            const saved = await upsertTrip(uid, { ...trip, travelers: trip.travelers.filter((x) => x !== id) });
+            if (!saved.ok) return saved;
+          }
+          return deleteTraveler(uid, id);
+        },
+        apply: (acct) => ({
+          ...acct,
+          trips: acct.trips.map((t) => (t.travelers.includes(id) ? { ...t, travelers: t.travelers.filter((x) => x !== id) } : t)),
+          travelers: acct.travelers.filter((t) => t.id !== id),
+        }),
+      };
+    }, { quiet: true });
+  };
 
   const dismissInsight = (id: string) =>
     void commit(() => ({
@@ -242,12 +333,19 @@ export function AppProvider({ children, initial }: { children: React.ReactNode; 
   return (
     <Ctx.Provider
       value={{
-        trips, tripDetails, insights, inbox, search, categoryFilter,
+        trips, tripDetails, insights, inbox, travelers, unreadableDetails, search, categoryFilter,
         theme, accent, density, showInsights, tweaksOpen, showModal, showIntegrations,
         userId,
+        today,
         inboxToken,
         loadError, loading, saveError, reload, dismissSaveError,
+        retrySave: () => {
+          setShownSaveError(null);
+          data.retrySave();
+        },
+        notice, notify: setNotice,
         searchedTrips,
+        saveTraveler, removeTraveler,
         moveStage, updateTrip, addTrip, togglePacked, toggleBookingStatus,
         dismissInsight, dismissInboxItem, assignInboxItem,
         setSearch, toggleCategoryFilter,

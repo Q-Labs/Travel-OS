@@ -2238,3 +2238,120 @@ input, textarea, select {
   width: 100%;
   margin-top: var(--space-2);
 }
+
+/* AirportField: the match list under the field (#74). */
+.airport-field { position: relative; }
+.airport-list {
+  position: absolute; top: 100%; left: 0; right: 0; z-index: 20;
+  margin: 4px 0 0; padding: 4px; list-style: none;
+  max-height: 260px; overflow-y: auto;
+  background: var(--surface);
+  border: 1px solid var(--divider-strong);
+  border-radius: 8px;
+}
+.airport-list[hidden] { display: none; }
+.airport-list li { padding: 8px 10px; border-radius: 6px; font-size: 13px; cursor: pointer; }
+.airport-list li.on, .airport-list li:hover { background: var(--bg-sunken); }
+.airport-list li span { color: var(--ink-3); }
+.airport-note { margin: 0; font-size: 12px; color: var(--ink-3); }
+
+/* Network-down pattern (#73): the banner, the toast and the offline bar. */
+.banner {
+  display: flex; align-items: center; justify-content: space-between; gap: 12px;
+  padding: 10px 14px; border-radius: 8px; font-size: 13px;
+  border: 1px solid var(--divider-strong); background: var(--bg-sunken); color: var(--ink);
+}
+.banner-error { border-color: var(--danger-default); background: var(--danger-subtle); }
+.toast {
+  position: fixed; left: 50%; bottom: calc(20px + env(safe-area-inset-bottom)); transform: translateX(-50%); z-index: 1000;
+  padding: 10px 16px; border-radius: 999px; font-size: 13px;
+  background: var(--surface); color: var(--ink); border: 1px solid var(--divider-strong);
+}
+/* The region sticks, not the bar in it: a sticky box cannot leave its parent. */
+.offline-region { position: sticky; top: 0; z-index: 900; }
+.offline-bar {
+  padding: calc(8px + env(safe-area-inset-top)) 16px 8px; text-align: center; font-size: 13px;
+  background: var(--bg-sunken); color: var(--ink); border-bottom: 1px solid var(--divider-strong);
+}
+.sheet-error { margin: 12px 28px; }
+
+/* Sheet: the browser's modal dialog around the same card as the other dialogs. */
+.sheet {
+  width: min(560px, 100% - 32px); max-width: none; padding: 0;
+  border: none; background: none; color: inherit;
+  overscroll-behavior: contain;
+}
+.sheet::backdrop { background: rgba(20,18,16,0.4); backdrop-filter: blur(4px); }
+.sheet-head { display: flex; justify-content: space-between; align-items: flex-start; }
+
+/* Travelers page (#135). */
+.traveler-list { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 8px; }
+.traveler-row {
+  display: flex; align-items: center; gap: 12px;
+  padding: 12px 14px; border-radius: 10px;
+  background: var(--surface); border: 1px solid var(--divider);
+}
+.traveler-info { flex: 1; display: flex; flex-direction: column; gap: 2px; }
+.traveler-info span { font-size: 12.5px; color: var(--ink-3); }
+.field-error { margin: 0; font-size: 12px; color: var(--danger-default); }
+
+/* ================================================================ */
+/* Phone shell (#72): under 720px a trip has a top bar and one tab   */
+/* strip, and no bottom navigation. From 720px up none of it shows.  */
+/* ================================================================ */
+.phone-bar { display: none; }
+/* `viewport-fit=cover` in index.html lets every page reach under a notch at the side. */
+body { padding-inline: env(safe-area-inset-left) env(safe-area-inset-right); }
+
+/* An edge of the tab strip fades while there are more tabs past it. Scroll-driven
+   animation is new, so a browser without it keeps the scrollbar as the hint. */
+@property --fade-start { syntax: "<length>"; inherits: false; initial-value: 0px; }
+@property --fade-end { syntax: "<length>"; inherits: false; initial-value: 0px; }
+@keyframes tabs-fade-start { to { --fade-start: 32px; } }
+@keyframes tabs-fade-end { from { --fade-end: 32px; } }
+@supports (animation-timeline: scroll()) {
+  .trip-tabs {
+    scrollbar-width: none;
+    mask-image: linear-gradient(to right, transparent, #000 var(--fade-start), #000 calc(100% - var(--fade-end)), transparent);
+    /* Any duration but zero: the scroll position sets the pace. The build writes 0s when it is left out. */
+    animation: tabs-fade-start 1s linear both, tabs-fade-end 1s linear both;
+    animation-timeline: scroll(self inline);
+    animation-range: 0 32px, calc(100% - 32px) 100%;
+    scroll-padding-inline: 32px;
+  }
+}
+
+@media (max-width: 720px) {
+  /* The sidebar gives way on a trip so the trip has the whole width. */
+  .is-trip .app-sidebar { display: none; }
+  .phone-bar {
+    display: flex; align-items: center; gap: 12px;
+    /* Out through the padding of Cobalt's content pane, or the page shows above the stuck bar. */
+    position: sticky; top: calc(-1 * var(--space-6)); z-index: 50;
+    margin: calc(-1 * var(--space-6)) calc(-1 * var(--space-6)) 0;
+    padding: calc(10px + env(safe-area-inset-top)) 16px 10px;
+    background: var(--surface);
+    border-bottom: 1px solid var(--divider);
+  }
+  /* The offline bar has already cleared the notch. */
+  .offline-region:not(:empty) + * .phone-bar { padding-top: 10px; }
+  .phone-bar-back {
+    display: inline-flex; align-items: center; justify-content: center;
+    width: 44px; height: 44px; margin-left: -10px; /* 44px: a comfortable thumb target */
+    color: var(--ink);
+  }
+  .phone-bar-title {
+    flex: 1; min-width: 0; margin: 0;
+    font-family: var(--font-display); font-weight: 400; font-size: 20px;
+    white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
+  }
+  .trip-back { display: none; }
+  .trip-tabs {
+    padding: 12px 16px 0;
+    margin-top: 0; flex-wrap: nowrap; scroll-snap-type: x proximity;
+  }
+  .trip-tab { flex: none; scroll-snap-align: start; min-height: 44px; }
+  /* Tabbing backwards must not leave the focused control under the sticky bar. */
+  .trip-panel :is(a, button, input, select, textarea) { scroll-margin-top: calc(80px + env(safe-area-inset-top)); }
+  .trip-panel, .tab-content { padding-bottom: calc(24px + env(safe-area-inset-bottom)); }
+}

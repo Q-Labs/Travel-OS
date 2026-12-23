@@ -103,6 +103,10 @@ export const fetchInsights = port.fetchInsights;
 export const fetchInboxItems = port.fetchInboxItems;
 /** Loads the user's travelers as a result. */
 export const fetchTravelers = port.fetchTravelers;
+/** Saves a traveler: a new one, or a changed name or relationship. */
+export const upsertTraveler = port.upsertTraveler;
+/** Removes a traveler, and with it their passports and entry authorisations. */
+export const deleteTraveler = port.deleteTraveler;
 /** The user's routing token, which addresses both the forwarding inbox and the calendar feed. */
 export const fetchInboxToken = port.fetchInboxToken;
 /** Saves a trip. Refused before any network call if it does not pass its schema. */

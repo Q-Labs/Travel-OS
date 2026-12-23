@@ -1,23 +1,19 @@
 import { useState } from 'react';
 import { useNavigate } from 'react-router-dom';
-import { TODAY } from '../../lib/data';
+import { isoDate } from '../../lib/clock';
 import { useApp } from '../../app/AppContext';
 import { Icon } from '../atoms/Icon';
 import { Button } from '@q-labs/cobalt';
 
 const DOW = ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'];
 
-function iso(d: Date) {
-  return d.toISOString().slice(0, 10);
-}
-
 /** The Calendar page: a month grid with previous and next controls, showing the trips that fall on each day. Clicking a trip opens it. */
 export function CalendarPage() {
-  const { trips } = useApp();
+  const { trips, today } = useApp();
   const navigate = useNavigate();
   const onOpen = (id: string) => navigate(`/app/trip/${id}`);
 
-  const [cursor, setCursor] = useState(new Date(TODAY.getFullYear(), TODAY.getMonth(), 1));
+  const [cursor, setCursor] = useState(new Date(today.getFullYear(), today.getMonth(), 1));
 
   const year = cursor.getFullYear();
   const month = cursor.getMonth();
@@ -47,11 +43,11 @@ export function CalendarPage() {
       return d >= s && d <= e;
     });
 
-  const todayIso = iso(TODAY);
+  const todayIso = isoDate(today);
 
   const goPrev = () => setCursor(new Date(year, month - 1, 1));
   const goNext = () => setCursor(new Date(year, month + 1, 1));
-  const goToday = () => setCursor(new Date(TODAY.getFullYear(), TODAY.getMonth(), 1));
+  const goToday = () => setCursor(new Date(today.getFullYear(), today.getMonth(), 1));
 
   return (
     <div className="calendar">
@@ -71,7 +67,7 @@ export function CalendarPage() {
         {DOW.map((d) => <div key={d} className="cal-head">{d}</div>)}
         {cells.map((c, i) => {
           const dayTrips = tripsForCell(c.date);
-          const isToday = iso(c.date) === todayIso;
+          const isToday = isoDate(c.date) === todayIso;
           return (
             <div key={i} className={`cal-cell${c.dim ? ' dim' : ''}${isToday ? ' today' : ''}`}>
               <div className="cal-day">{c.date.getDate()}</div>

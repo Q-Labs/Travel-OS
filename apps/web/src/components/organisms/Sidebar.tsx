@@ -28,7 +28,7 @@ const asButton = (onClick: () => void) => ({
  */
 export function Sidebar() {
   const {
-    trips, inbox, categoryFilter, toggleCategoryFilter,
+    trips, inbox, travelers, categoryFilter, toggleCategoryFilter,
     tweaksOpen, setShowIntegrations, setTweaksOpen,
   } = useApp();
   const navigate = useNavigate();
@@ -44,6 +44,7 @@ export function Sidebar() {
 
   return (
     <CobaltSidebar
+      className="app-sidebar"
       logo={
         <div className="brand">
           <LogoMark name="quincy-os" size={28} />
@@ -71,6 +72,7 @@ export function Sidebar() {
       {view('inbox', 'Inbox', <Icon.Notes />, inbox.length)}
       {view('calendar', 'Calendar', <Icon.Calendar />)}
       {view('archive', 'Archive', <Icon.Archive />, archiveCount)}
+      {view('travelers', 'Travelers', <Icon.Inbox />, travelers.length)}
 
       <div className="nav-section">Categories</div>
       {CATEGORIES.map((c) => {

@@ -1,10 +1,12 @@
 import { useRef, useState } from 'react';
 import { useApp } from '../../app/AppContext';
-import { TRAVELERS } from '../../lib/data';
+import { notSavedMessage, useSubmit } from '../../app/useSubmit';
+import { newId } from '../../lib/ids';
 import type { Trip, TripCategory } from '../../lib/types';
 import { CATEGORIES } from '../../lib/utils';
 import { geocode } from '../../lib/clients/openMeteo';
 import { HOME_CURRENCY } from '../../lib/currency';
+import { Banner } from '../atoms/Banner';
 import { Icon } from '../atoms/Icon';
 import { Button, Input } from '@q-labs/cobalt';
 
@@ -33,7 +35,9 @@ const COVER_HUES = [20, 180, 350, 260, 60, 110, 300];
  * the user typed.
  */
 export function AddTripModal() {
-  const { addTrip, setShowModal } = useApp();
+  const { addTrip, setShowModal, notify, travelers } = useApp();
+  // Made once, when the form opens: pressing Save again after a lost reply sends the same id, so it cannot save twice.
+  const [tripId] = useState(() => newId('tr'));
   const [step, setStep] = useState(0);
   const [data, setData] = useState<FormData>({
     destination: '',
@@ -43,7 +47,8 @@ export function AddTripModal() {
     start_date: '',
     end_date: '',
     categories: [],
-    travelers: ['t1'],
+    // The account holder is on the trip to begin with; the first step down can untick them.
+    travelers: travelers.filter((t) => t.relationship === 'self').map((t) => t.id),
     budget_total: '',
     budget_currency: HOME_CURRENCY,
   });
@@ -106,10 +111,10 @@ export function AddTripModal() {
     return true;
   };
 
-  const submit = () => {
+  const buildTrip = (): Trip => {
     const hue = COVER_HUES[Math.floor(Math.random() * COVER_HUES.length)];
     const trip: Trip = {
-      id: 'tr-' + Math.random().toString(36).slice(2, 8),
+      id: tripId,
       destination: data.destination.trim(),
       region: data.region.trim(),
       country: data.country.trim(),
@@ -126,9 +131,17 @@ export function AddTripModal() {
       notes: '',
       nights: 0,
     };
-    addTrip(trip);
-    close();
+    return trip;
   };
+
+  // The sheet stays open, with everything typed, until the server confirms the trip.
+  const saving = useSubmit(
+    () => addTrip(buildTrip()),
+    () => {
+      close();
+      notify('Saved.');
+    },
+  );
 
   return (
     <div className="modal-backdrop" onClick={close}>
@@ -213,7 +226,7 @@ export function AddTripModal() {
               <div className="field">
                 <label>Travelers</label>
                 <div className="cat-pick">
-                  {TRAVELERS.map((t) => (
+                  {travelers.map((t) => (
                     <button
                       key={t.id}
                       className={`c${data.travelers.includes(t.id) ? ' on' : ''}`}
@@ -263,15 +276,21 @@ export function AddTripModal() {
           )}
         </div>
 
+        {saving.error && (
+          <div className="sheet-error">
+            <Banner tone="error">{notSavedMessage(saving.error)}</Banner>
+          </div>
+        )}
+
         <div className="modal-foot">
           <Button variant="ghost"  onClick={step === 0 ? close : () => setStep((s) => s - 1)}>
             {step === 0 ? 'Cancel' : '← Back'}
           </Button>
           <Button variant="primary"
-            disabled={!canProceed()}
-            onClick={() => (step < 2 ? setStep((s) => s + 1) : submit())}
+            disabled={!canProceed() || saving.pending}
+            onClick={() => (step < 2 ? setStep((s) => s + 1) : void saving.submit())}
           >
-            {step < 2 ? 'Next →' : 'Add trip'}
+            {step < 2 ? 'Next →' : saving.pending ? 'Saving…' : 'Add trip'}
           </Button>
         </div>
       </div>

@@ -1,4 +1,4 @@
-import { TODAY } from '../../lib/data';
+import { useApp } from '../../app/AppContext';
 import { CAT_MAP, coverStyle, daysBetween, fmtDateRange } from '../../lib/utils';
 import { fmtMoneyIn } from '../../lib/currency';
 import type { Trip } from '../../lib/types';
@@ -19,15 +19,16 @@ type Props = {
  * budget bar. It can be dragged between columns when `onDragStart` is given.
  */
 export function TripCard({ trip, onClick, onDragStart, onDragEnd, isDragging }: Props) {
+  const { today, travelers } = useApp();
   let countdown: string | null = null;
   let range: string | null = null;
 
   if (trip.start_date) {
-    const days = daysBetween(TODAY, trip.start_date);
+    const days = daysBetween(today, trip.start_date);
     if (days > 0 && days <= 60) countdown = `in ${days}d`;
     else if (days > 60) countdown = `in ${Math.floor(days / 7)}w`;
     else if (days === 0) countdown = 'today';
-    else if (days < 0 && trip.end_date && daysBetween(TODAY, trip.end_date) >= 0) countdown = 'active';
+    else if (days < 0 && trip.end_date && daysBetween(today, trip.end_date) >= 0) countdown = 'active';
     range = fmtDateRange(trip.start_date, trip.end_date);
   }
 
@@ -65,7 +66,7 @@ export function TripCard({ trip, onClick, onDragStart, onDragEnd, isDragging }: 
               <span key={k} className="cat-pip" style={{ background: CAT_MAP[k]?.color }} title={CAT_MAP[k]?.label} />
             ))}
           </div>
-          <Avatars ids={trip.travelers} />
+          <Avatars ids={trip.travelers} travelers={travelers} />
         </div>
 
         {(trip.stage === 'booked' || trip.stage === 'upcoming') && trip.budget_total > 0 && (

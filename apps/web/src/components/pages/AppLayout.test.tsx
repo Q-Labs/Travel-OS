@@ -1,9 +1,9 @@
-import { render, screen, fireEvent } from '@testing-library/react';
+import { act, render, screen, fireEvent } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { MemoryRouter, Route, Routes } from 'react-router-dom';
 import { describe, expect, it, vi } from 'vitest';
-import { TODAY, TRIPS, TRIP_DETAILS } from '../../lib/data';
-import { AppProvider, type InitialAppData } from '../../app/AppContext';
+import { TRIPS, TRIP_DETAILS } from '../../lib/data';
+import { AppProvider, useApp, type InitialAppData } from '../../app/AppContext';
 import { AppLayout, greeting, localDateLabel } from './AppLayout';
 import { ArchivePage } from './ArchivePage';
 import { CalendarPage } from './CalendarPage';
@@ -65,21 +65,80 @@ describe('when the data could not be read or saved', () => {
     expect(screen.queryByText('Dreaming')).not.toBeInTheDocument();
   });
 
-  it('shows a save that failed above the page, and lets it be dismissed', async () => {
-    renderAt('/app/pipeline', 'trip/:tripId', { saveError: { code: 'write_failed', message: 'No connection.' } });
-    expect(await screen.findByRole('alert')).toHaveTextContent('Not saved');
+  it('shows a save that failed above the page, with the reason and a way to try again', async () => {
+    renderAt('/app/pipeline', 'trip/:tripId', { saveError: { code: 'offline', message: "There's no connection." } });
+    expect(await screen.findByRole('alert')).toHaveTextContent("Not saved. There's no connection.");
     expect(screen.getByText('Dreaming')).toBeInTheDocument();
-    await userEvent.click(screen.getByRole('button', { name: 'Dismiss' }));
+    await userEvent.click(screen.getByRole('button', { name: 'Try again' }));
     expect(screen.queryByRole('alert')).not.toBeInTheDocument();
   });
 });
 
+describe('the network-down pattern in the frame (#73)', () => {
+  it('shows a confirmation that goes away by itself', async () => {
+    vi.useFakeTimers({ shouldAdvanceTime: true });
+    function Notifier() {
+      const { notify } = useApp();
+      return <button onClick={() => notify('Saved.')}>Confirm</button>;
+    }
+    render(
+      <AppProvider>
+        <MemoryRouter initialEntries={['/app/pipeline']}>
+          <Routes>
+            <Route path="/app" element={<AppLayout />}>
+              <Route path="pipeline" element={<Notifier />} />
+            </Route>
+          </Routes>
+        </MemoryRouter>
+      </AppProvider>,
+    );
+    fireEvent.click(await screen.findByRole('button', { name: 'Confirm' }));
+    expect(screen.getByText('Saved.').closest('[role=status]')).not.toBeNull();
+    await act(async () => { await vi.advanceTimersByTimeAsync(4100); });
+    expect(screen.queryByText('Saved.')).not.toBeInTheDocument();
+    vi.useRealTimers();
+  });
+
+  it('shows the offline bar when the browser goes offline, above a page that stays readable', async () => {
+    const state = vi.spyOn(navigator, 'onLine', 'get').mockReturnValue(true);
+    renderAt('/app/pipeline');
+    expect(await screen.findByText('Dreaming')).toBeInTheDocument();
+    expect(screen.queryByText(/You.re offline/)).not.toBeInTheDocument();
+    act(() => { state.mockReturnValue(false); window.dispatchEvent(new Event('offline')); });
+    expect(screen.getByText(/You.re offline/)).toBeInTheDocument();
+    expect(screen.getByText('Dreaming')).toBeInTheDocument();
+    // A sticky bar sits where it is in the document, so it comes before the page: after it, a tall page would push it offscreen.
+    const bar = screen.getByText(/You.re offline/);
+    expect(bar.compareDocumentPosition(screen.getByText('Dreaming')) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+  });
+});
+
+describe('the date on screen (#134)', () => {
+  it('greets with the day the app is opened', async () => {
+    renderAt('/app/pipeline', 'trip/:tripId', { today: new Date(2027, 8, 3) });
+    expect(await screen.findByText(/September 3, 2027/)).toBeInTheDocument();
+  });
+
+  it('opens the calendar on the month of that day and Today returns to it', async () => {
+    renderAt('/app/calendar', 'trip/:tripId', { today: new Date(2027, 8, 3) });
+    expect(await screen.findByRole('heading', { name: /September\s*2027/ })).toBeInTheDocument();
+    fireEvent.click(document.querySelector('.calendar .icon-btn') as HTMLElement);
+    expect(screen.getByRole('heading', { name: /August\s*2027/ })).toBeInTheDocument();
+    fireEvent.click(screen.getByRole('button', { name: 'Today' }));
+    expect(screen.getByRole('heading', { name: /September\s*2027/ })).toBeInTheDocument();
+  });
+
+  it('puts the year ribbon on the year of that day', async () => {
+    renderAt('/app/pipeline', 'trip/:tripId', { today: new Date(2031, 5, 15) });
+    expect((await screen.findAllByText(/2031/)).length).toBeGreaterThan(0);
+  });
+});
+
 describe('localDateLabel', () => {
-  it('formats a UTC-midnight date using calendar date, not local timezone shift', () => {
-    // new Date('YYYY-MM-DD') is UTC midnight — would shift back a day in negative-offset zones
-    expect(localDateLabel(new Date('2026-04-20'))).toBe('April 20, 2026');
-    expect(localDateLabel(new Date('2026-01-01'))).toBe('January 1, 2026');
-    expect(localDateLabel(new Date('2026-12-31'))).toBe('December 31, 2026');
+  it('formats the local calendar day of a date', () => {
+    expect(localDateLabel(new Date(2026, 3, 20))).toBe('April 20, 2026');
+    expect(localDateLabel(new Date(2026, 0, 1))).toBe('January 1, 2026');
+    expect(localDateLabel(new Date(2026, 11, 31, 23, 59))).toBe('December 31, 2026');
   });
 });
 
@@ -153,7 +212,7 @@ describe('route components', () => {
 
   it('renders trip detail and not found state', async () => {
     renderAt('/app/trip/tr-lisbon');
-    expect(await screen.findByText('Lisbon')).toBeInTheDocument();
+    expect((await screen.findAllByText('Lisbon')).length).toBe(2); // the hero and the phone bar
     expect(screen.getByText(/Portugal/)).toBeInTheDocument();
     expect(screen.getByRole('tab', { name: /Bookings/i })).toBeInTheDocument();
 
@@ -192,14 +251,10 @@ describe('route components', () => {
     expect(screen.getByText(/Flights/)).toBeInTheDocument();
     expect(screen.getByText(/\$1,420 \/ \$1,420/)).toBeInTheDocument();
 
-    const originalToday = TODAY.toISOString();
-    TODAY.setTime(new Date('2027-04-01T00:00:00.000Z').getTime());
     fireEvent.click(screen.getByRole('tab', { name: /Documents/i }));
     expect(screen.getByText('Quincy passport')).toBeInTheDocument();
     expect(screen.getByText('TAP e-ticket.pdf')).toBeInTheDocument();
-    expect(screen.getByText(/Renew soon: under 6 months remaining./i)).toBeInTheDocument();
     expect(screen.getByText('No expiry date')).toBeInTheDocument();
-    TODAY.setTime(new Date(originalToday).getTime());
 
     fireEvent.click(screen.getByRole('tab', { name: /Bookings/i }));
     expect(screen.getByText('Airport transfer')).toBeInTheDocument();
@@ -217,6 +272,24 @@ describe('route components', () => {
     expect(screen.queryByText('Sintra Boutique')).not.toBeInTheDocument();
   });
 
+  it('warns about a passport by the day the app is opened, not by a fixed day (#134)', async () => {
+    window.localStorage.setItem('airtight:tab:tr-lisbon', 'documents');
+    renderAt('/app/trip/tr-lisbon', 'trip/:tripId', { today: new Date(2027, 3, 1) });
+    expect(await screen.findByText('Quincy passport')).toBeInTheDocument();
+    expect(screen.getByText(/Renew soon: under 6 months remaining./i)).toBeInTheDocument();
+  });
+
+  it('counts down to a trip from the day the app is opened (#134)', async () => {
+    // Lisbon starts on a fixed date; the same trip is a different number of days away on different days.
+    const start = TRIPS.find((t) => t.id === 'tr-lisbon')!.start_date!;
+    const [y, m, d] = start.split('-').map(Number);
+    const { unmount } = renderAt('/app/trip/tr-lisbon', 'trip/:tripId', { today: new Date(y, m - 1, d - 10) });
+    expect((await screen.findByText('days to go')).previousElementSibling).toHaveTextContent('10');
+    unmount();
+    renderAt('/app/trip/tr-lisbon', 'trip/:tripId', { today: new Date(y, m - 1, d - 3) });
+    expect((await screen.findByText('days to go')).previousElementSibling).toHaveTextContent('3');
+  });
+
   it('renders someday and completed countdown states', async () => {
     renderAt('/app/trip/tr-kyoto');
     expect(await screen.findByText('Someday')).toBeInTheDocument();
@@ -230,7 +303,7 @@ describe('route components', () => {
   it('covers quick actions, notes handlers, and booking status toggles', async () => {
     window.localStorage.removeItem('airtight:tab:tr-lisbon');
     renderAt('/app/trip/tr-lisbon');
-    await screen.findByText('Lisbon');
+    await screen.findAllByText('Lisbon');
     fireEvent.click(screen.getByRole('tab', { name: /Overview/i }));
 
     fireEvent.click(screen.getByRole('button', { name: /Review bookings/i }));
@@ -343,7 +416,7 @@ describe('route components', () => {
 
   it('budget tab shows split section for trips with splits data', async () => {
     renderAt('/app/trip/tr-lisbon');
-    await screen.findByText('Lisbon');
+    await screen.findAllByText('Lisbon');
     fireEvent.click(screen.getByRole('tab', { name: /Budget/i }));
     expect(screen.getByText(/who owes what/i)).toBeInTheDocument();
     expect(screen.getByText(/gets back/i)).toBeInTheDocument();
@@ -353,7 +426,7 @@ describe('route components', () => {
 
   it('budget split mark paid removes settle row', async () => {
     renderAt('/app/trip/tr-lisbon');
-    await screen.findByText('Lisbon');
+    await screen.findAllByText('Lisbon');
     fireEvent.click(screen.getByRole('tab', { name: /Budget/i }));
     const markPaidBtns = screen.getAllByRole('button', { name: /mark paid/i });
     expect(markPaidBtns.length).toBeGreaterThan(0);
@@ -363,7 +436,7 @@ describe('route components', () => {
 
   it('budget tab shows split cards for iceland (4 travelers)', async () => {
     renderAt('/app/trip/tr-iceland');
-    await screen.findByText('Reykjavík');
+    await screen.findAllByText('Reykjavík');
     fireEvent.click(screen.getByRole('tab', { name: /Budget/i }));
     expect(screen.getByText(/who owes what/i)).toBeInTheDocument();
     expect(screen.getAllByText(/gets back|owes/i).length).toBeGreaterThan(0);
@@ -372,7 +445,7 @@ describe('route components', () => {
   it('budget tab shows empty split state when no splits configured', async () => {
     // tr-catskills has 4 travelers but no splits
     renderAt('/app/trip/tr-catskills');
-    await screen.findByText('Catskills');
+    await screen.findAllByText('Catskills');
     fireEvent.click(screen.getByRole('tab', { name: /Budget/i }));
     expect(screen.getByText(/no split set up yet/i)).toBeInTheDocument();
     expect(screen.getByRole('button', { name: /set up split/i })).toBeInTheDocument();
@@ -411,7 +484,7 @@ describe('route components', () => {
     };
     try {
       renderAt(`/app/trip/${evenTrip.id}`);
-      await screen.findByText('EvenVille');
+      await screen.findAllByText('EvenVille');
       fireEvent.click(screen.getByRole('tab', { name: /Budget/i }));
       expect(screen.getAllByText(/±/i).length).toBeGreaterThan(0);
       expect(screen.getAllByText(/^even$/i).length).toBeGreaterThan(0);
