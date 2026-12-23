@@ -95,6 +95,24 @@ describe('the in-memory port writes', () => {
   });
 });
 
+describe('the in-memory port saves travelers', () => {
+  it('adds a traveler, changes one that has the same id, and removes one', async () => {
+    const port = createMemoryPort({ travelers: [TRAVELERS[0]] });
+    unwrap(await port.upsertTraveler('u1', { id: 'tv-new', name: 'Nia', relationship: 'friend', initials: 'N' }));
+    unwrap(await port.upsertTraveler('u1', { ...TRAVELERS[0], name: 'Quin' }));
+    const after = unwrap(await port.fetchTravelers('u1')).value;
+    expect(after.map((t) => t.name)).toEqual(['Quin', 'Nia']);
+    unwrap(await port.deleteTraveler('u1', 'tv-new'));
+    expect(unwrap(await port.fetchTravelers('u1')).value.map((t) => t.id)).toEqual([TRAVELERS[0].id]);
+  });
+
+  it('refuses a traveler that does not pass its schema', async () => {
+    const port = createMemoryPort();
+    expect(await port.upsertTraveler('u1', { id: 'x', name: 'N', relationship: 'cousin', initials: 'N' } as never))
+      .toMatchObject({ ok: false, error: { code: 'invalid' } });
+  });
+});
+
 describe('the in-memory port tells a listener what changes in the inbox', () => {
   it('reports an insert, an update and a delete, and stops when unsubscribed', async () => {
     const port = createMemoryPort();
@@ -135,6 +153,7 @@ describe('the in-memory port can be told to fail, so a screen can show its error
       failing.upsertTripDetail('u1', 'tr-1', TRIP_DETAILS['tr-lisbon']),
       failing.deleteInsight('u1', 'i'), failing.deleteInboxItem('u1', 'in-new'),
       failing.insertInboxItem('u1', newItem),
+      failing.upsertTraveler('u1', TRAVELERS[0]), failing.deleteTraveler('u1', 't1'),
     ]);
     for (const result of calls) expect(result).toEqual({ ok: false, error: { code: 'write_failed', message: 'offline' } });
   });

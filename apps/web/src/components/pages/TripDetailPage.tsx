@@ -17,7 +17,7 @@ const EMPTY_DETAIL: TripDetail = {
  * not found", and a trip with no detail row yet gets an empty one.
  */
 export function TripDetailPage() {
-  const { trips, tripDetails, updateTrip, togglePacked, toggleBookingStatus } = useApp();
+  const { trips, tripDetails, today, travelers, updateTrip, togglePacked, toggleBookingStatus } = useApp();
   const { tripId } = useParams() as { tripId: string };
   const trip = findTripById(trips, tripId);
 
@@ -31,6 +31,8 @@ export function TripDetailPage() {
       trip={trip}
       tripId={tripId}
       detail={tripDetails[tripId] ?? EMPTY_DETAIL}
+      today={today}
+      travelers={travelers}
       updateTrip={updateTrip}
       togglePacked={togglePacked}
       toggleBookingStatus={toggleBookingStatus}

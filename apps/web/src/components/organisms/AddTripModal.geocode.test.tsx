@@ -6,7 +6,7 @@ const addTrip = vi.fn();
 
 vi.mock('../../lib/clients/openMeteo', () => ({ geocode: (...a: unknown[]) => geocode(...a) }));
 vi.mock('../../app/AppContext', () => ({
-  useApp: () => ({ addTrip, setShowModal: vi.fn() }),
+  useApp: () => ({ addTrip, setShowModal: vi.fn(), notify: vi.fn(), travelers: [{ id: 't1', name: 'Quincy', relationship: 'self', initials: 'Q' }] }),
 }));
 
 import { AddTripModal } from './AddTripModal';

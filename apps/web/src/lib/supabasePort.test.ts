@@ -250,6 +250,24 @@ describe('upsertTrip', () => {
     expect(warn).toHaveBeenCalledWith('[db] upsertTrip:', 'fail');
   });
 
+  it.each(['TypeError: Failed to fetch', 'Load failed', 'NetworkError when attempting to fetch resource.'])(
+    'returns an offline result when the request never reached the server (%s)',
+    async (message) => {
+      mockFrom.mockReturnValue(makeChain({ data: null, error: new Error(message) }));
+      vi.spyOn(console, 'warn').mockImplementation(() => {});
+      expect(await port.upsertTrip('u1', tripFixture)).toEqual({
+        ok: false, error: { code: 'offline', message: "There's no connection." },
+      });
+    },
+  );
+
+  it('returns an offline result when the browser reports it is offline, whatever the message', async () => {
+    mockFrom.mockReturnValue(makeChain({ data: null, error: new Error('fail') }));
+    vi.spyOn(console, 'warn').mockImplementation(() => {});
+    vi.spyOn(navigator, 'onLine', 'get').mockReturnValue(false);
+    expect(await port.upsertTrip('u1', tripFixture)).toMatchObject({ ok: false, error: { code: 'offline' } });
+  });
+
   it('refuses a trip with no destination before any network call', async () => {
     const bad = { ...tripFixture, destination: undefined } as unknown as Trip;
     expect(await port.upsertTrip('u1', bad)).toMatchObject({
@@ -335,6 +353,45 @@ describe('deleteInsight', () => {
       ok: false, error: { code: 'write_failed', message: 'fail' },
     });
     expect(warn).toHaveBeenCalledWith('[db] deleteInsight:', 'fail');
+  });
+});
+
+describe('upsertTraveler and deleteTraveler', () => {
+  const traveler = { id: 'tv-1', name: 'Nia', relationship: 'friend' as const, initials: 'N' };
+
+  it('saves a traveler under the user, keyed on id and user', async () => {
+    const chain = makeChain({ data: null, error: null });
+    mockFrom.mockReturnValue(chain);
+    expect(await port.upsertTraveler('u1', traveler)).toEqual({ ok: true, data: undefined });
+    expect(mockFrom).toHaveBeenCalledWith('travelers');
+    expect(chain.upsert).toHaveBeenCalledWith(
+      { id: 'tv-1', user_id: 'u1', name: 'Nia', relationship: 'friend', initials: 'N' },
+      { onConflict: 'id,user_id' },
+    );
+  });
+
+  it('refuses a traveler that does not pass its schema before any network call', async () => {
+    mockFrom.mockClear();
+    expect(await port.upsertTraveler('u1', { ...traveler, relationship: 'cousin' } as never))
+      .toMatchObject({ ok: false, error: { code: 'invalid' } });
+    expect(mockFrom).not.toHaveBeenCalled();
+  });
+
+  it('deletes a traveler by id and user', async () => {
+    const chain = makeChain({ data: null, error: null });
+    mockFrom.mockReturnValue(chain);
+    expect(await port.deleteTraveler('u1', 'tv-1')).toEqual({ ok: true, data: undefined });
+    expect(chain.delete).toHaveBeenCalled();
+    expect(chain.eq).toHaveBeenCalledWith('id', 'tv-1');
+    expect(chain.eq).toHaveBeenCalledWith('user_id', 'u1');
+  });
+
+  it('returns a failure for either call when the server refuses, and when the connection is gone', async () => {
+    vi.spyOn(console, 'warn').mockImplementation(() => {});
+    mockFrom.mockReturnValue(makeChain({ data: null, error: new Error('fail') }));
+    expect(await port.upsertTraveler('u1', traveler)).toMatchObject({ ok: false, error: { code: 'write_failed' } });
+    mockFrom.mockReturnValue(makeChain({ data: null, error: new Error('Failed to fetch') }));
+    expect(await port.deleteTraveler('u1', 'tv-1')).toMatchObject({ ok: false, error: { code: 'offline' } });
   });
 });
 

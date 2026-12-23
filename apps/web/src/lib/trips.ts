@@ -1,5 +1,5 @@
 export type { TripStage, Trip } from './types';
-export { TRIPS as tripsFixture, TRAVELERS, TRIP_DETAILS } from './data';
+export { TRIPS as tripsFixture, TRIP_DETAILS } from './data';
 
 /** The trips that are not archived, which are the ones that belong on the pipeline. */
 export const activeTrips = (trips: import('./types').Trip[]) =>

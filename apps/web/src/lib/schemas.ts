@@ -68,6 +68,8 @@ export const bookingSchema = z.object({
   travel_date: z.string().optional(),
   source: bookingSourceSchema.optional(),
   notes: z.string().optional(),
+  /** The travelers this booking is for, by traveler id. A traveler on a booking cannot be removed (#135). */
+  travelers: z.array(z.string()).optional(),
 });
 
 /** One category in a trip's budget. */

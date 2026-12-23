@@ -1,4 +1,8 @@
-import { INBOX, TRIPS, TRIP_DETAILS } from '../lib/data';
+import { INBOX, TRAVELERS, TRIPS, TRIP_DETAILS } from '../lib/data';
+
+/** The fixture travelers, for a story that has to pass them as props. */
+export const fixtureTravelers = TRAVELERS;
+
 import type { InboxItem, Trip, TripDetail } from '../lib/types';
 
 /** The fixture trip with this id. It throws when there is none, so a story fails loudly if a fixture is renamed. */

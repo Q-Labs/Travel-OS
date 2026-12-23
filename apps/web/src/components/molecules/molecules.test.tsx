@@ -1,6 +1,7 @@
 import { render, screen } from '@testing-library/react';
 import { describe, expect, it } from 'vitest';
-import { TODAY } from '../../lib/data';
+import { DEMO_TODAY, isoDate } from '../../lib/clock';
+import { TRAVELERS } from '../../lib/data';
 import { Avatars } from './Avatars';
 import { CategoryPips } from './CategoryPips';
 import { DocumentCard } from './DocumentCard';
@@ -10,14 +11,14 @@ import { ProgressRow } from './ProgressRow';
 import { TripStat } from './TripStat';
 
 const isoDaysFromToday = (days: number) => {
-  const d = new Date(TODAY);
-  d.setUTCDate(d.getUTCDate() + days);
-  return d.toISOString().slice(0, 10);
+  const d = new Date(DEMO_TODAY);
+  d.setDate(d.getDate() + days);
+  return isoDate(d);
 };
 
 describe('molecules', () => {
   it('Avatars shows travelers up to the max and counts the rest', () => {
-    render(<Avatars ids={['t1', 't2', 't3', 't4', 't5', 'nobody']} max={2} />);
+    render(<Avatars ids={['t1', 't2', 't3', 't4', 't5', 'nobody']} travelers={TRAVELERS} max={2} />);
     expect(screen.getByTitle('Quincy')).toHaveTextContent('Q');
     expect(screen.getByTitle('Maren')).toHaveTextContent('M');
     expect(screen.queryByTitle('Ezra')).not.toBeInTheDocument();
@@ -25,7 +26,7 @@ describe('molecules', () => {
   });
 
   it('Avatars shows no overflow count when everyone fits', () => {
-    render(<Avatars ids={['t1']} />);
+    render(<Avatars ids={['t1']} travelers={TRAVELERS} />);
     expect(screen.getByTitle('Quincy')).toBeInTheDocument();
     expect(screen.queryByText(/^\+/)).not.toBeInTheDocument();
   });
@@ -80,13 +81,13 @@ describe('molecules', () => {
 
   it('DocumentCard warns when a document expires within six months', () => {
     const { container, rerender } = render(
-      <DocumentCard document={{ type: 'passport', title: 'Quincy passport', expiry: isoDaysFromToday(30) }} />,
+      <DocumentCard today={DEMO_TODAY} document={{ type: 'passport', title: 'Quincy passport', expiry: isoDaysFromToday(30) }} />,
     );
     expect(container.querySelector('.document-card')).toHaveClass('warning');
     expect(screen.getByText(/Renew soon/)).toBeInTheDocument();
-    rerender(<DocumentCard document={{ type: 'passport', title: 'Quincy passport', expiry: isoDaysFromToday(900) }} />);
+    rerender(<DocumentCard today={DEMO_TODAY} document={{ type: 'passport', title: 'Quincy passport', expiry: isoDaysFromToday(900) }} />);
     expect(container.querySelector('.document-card')).not.toHaveClass('warning');
-    rerender(<DocumentCard document={{ type: 'confirmation', title: 'Boarding pass' }} />);
+    rerender(<DocumentCard today={DEMO_TODAY} document={{ type: 'confirmation', title: 'Boarding pass' }} />);
     expect(screen.getByText('No expiry date')).toBeInTheDocument();
   });
 });

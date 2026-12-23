@@ -26,6 +26,10 @@ export type DataPort = {
   fetchTravelers: (userId: string) => Promise<Result<Read<Traveler[]>>>;
   /** The user's routing token, or null when they have none yet. */
   fetchInboxToken: (userId: string) => Promise<Result<string | null>>;
+  /** Saves a traveler, adding it or changing its name or relationship. */
+  upsertTraveler: (userId: string, traveler: Traveler) => Promise<Result<void>>;
+  /** Removes a traveler. The traveler's passports and entry authorisations go with it. */
+  deleteTraveler: (userId: string, id: string) => Promise<Result<void>>;
   /** Saves a trip, creating or updating it. */
   upsertTrip: (userId: string, trip: Trip) => Promise<Result<void>>;
   /** Saves a trip's detail as one row. */
