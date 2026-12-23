@@ -14,6 +14,12 @@ One page per architecture decision: what was chosen, what was not, and what woul
 | [0008](0008-flight-times-as-wall-time-plus-zone.md) | A flight time is stored as the local time on the ticket, plus its zone | Accepted | #71, #76, #85 |
 | [0009](0009-money-and-exchange-rates.md) | Money: numeric in the database, minor units in the maths, the rate kept with the expense | Accepted | #93, #94, #96, #97 |
 | [0010](0010-no-offline-no-storage-in-this-release.md) | No offline queue, no file storage and no service worker in this release | Accepted | #108, #112 |
+| [0011](0011-events-go-to-posthog.md) | Events from the app go to PostHog; Netlify Analytics counts marketing-page visits | Proposed | #184, #185, #181 |
+| [0012](0012-one-event-per-call-at-the-end.md) | A call is one event, written when it ends | Proposed | #185 |
+| [0013](0013-no-bodies-in-any-record.md) | No request or response body is ever kept, in an event or a log | Proposed | #184, #185 |
+| [0014](0014-first-release-logs-screens-answers-calls.md) | The first release logs screens, answers and calls | Proposed | #184 |
+| [0015](0015-events-made-offline-are-dropped.md) | An event made while the network is down is dropped | Proposed | #184 |
+| [0016](0016-calendar-feed-logged-like-any-call.md) | The calendar feed is logged like any other call | Proposed | #185 |
 
 ## Adding one
 
