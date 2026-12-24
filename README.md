@@ -139,6 +139,21 @@ Bump `package.json`'s version (`npm version <patch|minor|major> --no-git-tag-ver
 4. For the Edge Functions: the repository **secret** `SUPABASE_ACCESS_TOKEN` (a Supabase personal access token; the release's "Deploy Edge Functions" step is the only one that sees it) and the repository **variable** `SUPABASE_PROJECT_REF`. If the Supabase project changes, update its address in `public/_redirects` and `public/_headers` too.
 5. Optional: add required reviewers to the `production` environment (Settings → Environments) to put a click in front of every production deploy.
 
+**Each value, its kind and its level**, as the handbook's [Secrets and variables](https://github.com/qiheme/handbook/blob/master/standards/secrets.md) registry has them:
+
+| Name | Kind | Level |
+|---|---|---|
+| `NETLIFY_AUTH_TOKEN` | GitHub secret | Repository |
+| `NETLIFY_SITE_ID` | GitHub variable | Repository |
+| `SUPABASE_ACCESS_TOKEN` | GitHub secret | Repository |
+| `SUPABASE_PROJECT_REF` | GitHub variable | Repository |
+| `DIRECT_URL` | GitHub secret | Environment `production`, not the repository (#215) |
+| `COBALT_PACKAGES_TOKEN` (optional) | GitHub secret | Organization |
+| `VITE_SUPABASE_URL`, `VITE_SUPABASE_ANON_KEY` | GitHub variables | Repository |
+| `INGEST_SECRET`, `INSIGHTS_REFRESH_SECRET`, `ANTHROPIC_API_KEY` | Supabase Function secrets | The Supabase project. Never in GitHub |
+
+The registry lists the Netlify and Supabase tokens at the organization. They stay on this repository because the handbook's rule moves a value up only when two or more repositories share it and all of them can read it there: only this repository uses the Supabase token, and the other one that uses the Netlify token is private, which a free organization's secrets do not reach.
+
 **The site's own files (#123).** `public/_redirects` serves the app for every path that is not a file (so a deep link such as `/app/trip/<id>` loads) and proxies `/api/calendar/:token` to the `calendar-feed` Edge Function. `public/_headers` sends HSTS, `X-Content-Type-Options`, `X-Frame-Options`, `Referrer-Policy`, `Permissions-Policy` and a Content-Security-Policy on every path. Both travel inside the prebuilt upload, so a preview and production behave the same. The policy names the only outside origins the browser may reach: the Supabase project, Open-Meteo, Frankfurter, Wikipedia (and its two image hosts), and Google Fonts for Cobalt's typefaces. **Adding a call to a new outside origin means adding it to `public/_headers` in the same change**, or the browser blocks it; `apps/web/src/siteHeaders.test.ts` and `e2e/integration/csp.spec.ts` fail until you do. If the Supabase project changes, update the address in both `_redirects` and `_headers`.
 
 **A release must never be a demo build.** `release.yml` stops, with a message, if a `VITE_DEMO` variable is `true`, and after building it refuses a bundle that contains the demo user. Do not set `VITE_DEMO` on the repository or the `production` environment.
@@ -273,7 +288,7 @@ Components import the flag from `lib/flags.ts` and never read the variable; `fla
 | `INGEST_SECRET` | Required. What a webhook must present: the `x-ingest-secret` header, a `?secret=` query parameter, or either half of HTTP basic auth. JWT verification is off for this function, so this is its only gate |
 | `ANTHROPIC_API_KEY` | Required unless the provider is `mock`. Anthropic API key used to parse emails |
 | `INGEST_MODEL` | Optional. The model's name; the default is in `ingestConfig.ts`, the only place a model is named |
-| `INGEST_MODEL_PROVIDER` | Optional. `anthropic` (default) or `mock`, which answers a reading that goes to review and needs no key: for running the function locally |
+| `INGEST_PROVIDER` | Optional. `anthropic` (default) or `mock`, which answers a reading that goes to review and needs no key: for running the function locally |
 
 **The insights refresh Edge Function** (`insights-refresh`, #122) reads one secret, set the same way:
 
