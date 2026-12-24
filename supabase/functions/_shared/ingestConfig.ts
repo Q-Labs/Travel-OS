@@ -26,9 +26,9 @@ export function loadIngestConfig(env: (name: string) => string | undefined): Ing
   const ingestSecret = env('INGEST_SECRET');
   if (!ingestSecret) throw new Error('INGEST_SECRET is not set');
 
-  const provider = env('INGEST_MODEL_PROVIDER') ?? 'anthropic';
+  const provider = env('INGEST_PROVIDER') ?? 'anthropic';
   if (provider !== 'anthropic' && provider !== 'mock') {
-    throw new Error('INGEST_MODEL_PROVIDER must be "anthropic" or "mock"');
+    throw new Error('INGEST_PROVIDER must be "anthropic" or "mock"');
   }
 
   const anthropicApiKey = env('ANTHROPIC_API_KEY');
