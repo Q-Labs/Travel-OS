@@ -116,3 +116,10 @@ describe('migrations (#116)', () => {
     expect(step).toContain('secrets.DIRECT_URL');
   });
 });
+
+describe('the Edge Functions deploy', () => {
+  it("answers the Supabase CLI's confirmation, which a workflow cannot", () => {
+    // The first --yes is npx's own (install without asking). The CLI needs one after its command.
+    expect(read('.github/workflows/release.yml')).toMatch(/supabase@[\d.]+ functions deploy .*--yes/);
+  });
+});
