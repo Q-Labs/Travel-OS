@@ -32,7 +32,7 @@ env:
   # Pinned on purpose. Bump it deliberately, in its own PR.
   NETLIFY_CLI: netlify-cli@27.10.2
   NETLIFY_AUTH_TOKEN: ${{ secrets.NETLIFY_AUTH_TOKEN }}
-  NETLIFY_SITE_ID: ${{ secrets.NETLIFY_SITE_ID }}
+  NETLIFY_SITE_ID: ${{ vars.NETLIFY_SITE_ID }}
 
 jobs:
   deploy:

@@ -194,7 +194,7 @@ jobs:
       url: ${{ steps.deploy.outputs.url }}
     env:
       NETLIFY_AUTH_TOKEN: ${{ secrets.NETLIFY_AUTH_TOKEN }}
-      NETLIFY_SITE_ID: ${{ secrets.NETLIFY_SITE_ID }}
+      NETLIFY_SITE_ID: ${{ vars.NETLIFY_SITE_ID }}
       TAG: ${{ needs.tag.outputs.tag || inputs.tag }}
     steps:
       - name: Check deploy secrets

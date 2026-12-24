@@ -131,11 +131,11 @@ The repository carries the Netlify pipeline from the Engineering Handbook (#60):
 
 Bump `package.json`'s version (`npm version <patch|minor|major> --no-git-tag-version`) in a pull request when a change is user-facing; nothing commits back to `main`.
 
-**One-time setup, by the owner.** Where it stands, from the workflow runs on 2 Dec 2026: the Netlify site and its two secrets exist (a preview deployed for #189), and the last release run, on the merge of #187, got as far as "Deploy Edge Functions" and stopped there because step 4 below was not done. Until it is, no production release completes. Without steps 1 and 2 the previews skip with a notice, and the release fails at "Check deploy secrets".
+**One-time setup, by the owner.** Where it stands, from the workflow runs on 2 Dec 2026: the Netlify site, its token and its site ID exist (a preview deployed for #189), and the last release run, on the merge of #187, got as far as "Deploy Edge Functions" and stopped there because step 4 below was not done. Until it is, no production release completes. Without steps 1 and 2 the previews skip with a notice, and the release fails at "Check deploy secrets".
 
 1. Create the Netlify site, and stop Netlify building it (turn builds off in the Netlify project, or leave it unlinked from Git).
-2. Repository **secrets**: `NETLIFY_AUTH_TOKEN` and `NETLIFY_SITE_ID`, and `DIRECT_URL`, the Supabase session pooler connection string, which only the release's migrate step ever sees. `COBALT_PACKAGES_TOKEN` is optional (the built-in token reads `@q-labs/cobalt`, #152).
-3. Repository **variables** (public values, they end up in the bundle): `VITE_SUPABASE_URL` and `VITE_SUPABASE_ANON_KEY`.
+2. Repository **secrets**: `NETLIFY_AUTH_TOKEN` and `DIRECT_URL`, the Supabase session pooler connection string, which only the release's migrate step ever sees. `COBALT_PACKAGES_TOKEN` is optional (the built-in token reads `@q-labs/cobalt`, #152).
+3. Repository **variables**: `NETLIFY_SITE_ID` (the Netlify project ID: not confidential, so a variable, #192), and the public values that end up in the bundle, `VITE_SUPABASE_URL` and `VITE_SUPABASE_ANON_KEY`.
 4. For the Edge Functions: the repository **secret** `SUPABASE_ACCESS_TOKEN` (a Supabase personal access token; the release's "Deploy Edge Functions" step is the only one that sees it) and the repository **variable** `SUPABASE_PROJECT_REF`. If the Supabase project changes, update its address in `public/_redirects` and `public/_headers` too.
 5. Optional: add required reviewers to the `production` environment (Settings → Environments) to put a click in front of every production deploy.
 
