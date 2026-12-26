@@ -1,5 +1,6 @@
 import { useState } from 'react';
 import { useApp } from '../../app/AppContext';
+import { useRecordPayments } from '../../app/useRecordPayments';
 import { useRateRetry } from '../../app/useRateRetry';
 import { fmtMoneyExact } from '../../lib/currency';
 import type { Ledger } from '../../lib/ledger';
@@ -7,6 +8,7 @@ import type { Booking, BudgetLine, Expense, Traveler, Trip } from '../../lib/typ
 import { Banner } from '../atoms/Banner';
 import { ChoiceGroup } from '../molecules/ChoiceGroup';
 import { ErrorState } from '../molecules/ErrorState';
+import { BalancesPanel } from './BalancesPanel';
 import { BookingPickerSheet } from './BookingPickerSheet';
 import { BudgetPanel } from './BudgetPanel';
 import { ExpenseEditor } from './ExpenseEditor';
@@ -20,6 +22,7 @@ type OpenSheet = { form: { expense?: Expense; booking?: Booking } } | 'bookings'
 const VIEWS: { value: LedgerView; label: string }[] = [
   { value: 'budget', label: 'Budget' },
   { value: 'expenses', label: 'Expenses' },
+  { value: 'balances', label: 'Balances' },
 ];
 
 /**
@@ -35,12 +38,14 @@ export function LedgerPanel({ trip, lines, bookings, ledger, travelers }: {
   ledger: Ledger | null;
   travelers: readonly Traveler[];
 }) {
-  const { ledgerLoading, reloadLedger, unreadableLedger } = useApp();
+  const { settlements, ledgerLoading, reloadLedger, unreadableLedger } = useApp();
   const [view, setView] = useState<LedgerView>('budget');
   const [sheet, setSheet] = useState<OpenSheet>(null);
   const close = () => setSheet(null);
   const paidFor = bookings.filter((b) => b.cost > 0);
   const retry = useRateRetry(ledger?.unconverted ?? [], trip.budget_currency);
+
+  const recording = useRecordPayments(trip);
 
   const body = () => {
     if (view === 'budget') return <BudgetPanel trip={trip} lines={lines} ledger={ledger} />;
@@ -52,6 +57,11 @@ export function LedgerPanel({ trip, lines, bookings, ledger, travelers }: {
         </div>
       );
     }
+    const add = () => setSheet({ form: {} });
+    const balances = {
+      ledger, travelers, payments: settlements.filter((p) => p.trip_id === trip.id),
+      busy: recording.busy, onPaid: recording.markPaid, onUndo: recording.undo, onAdd: add,
+    };
     const [first] = ledger.unconverted;
     const missing = ledger.unconverted.length;
     return (
@@ -73,14 +83,24 @@ export function LedgerPanel({ trip, lines, bookings, ledger, travelers }: {
           </Banner>
         )}
         <p className="ledger-note" role="status" aria-label="Exchange rate">{retry.outcome}</p>
-        <ExpensesPanel
-          ledger={ledger}
-          tripTravelers={trip.travelers}
-          travelers={travelers}
-          onAdd={() => setSheet({ form: {} })}
-          onFromBooking={paidFor.length > 0 ? () => setSheet('bookings') : undefined}
-          onOpen={(expense) => setSheet({ form: { expense } })}
-        />
+        {recording.failed && (
+          <Banner tone="error" action={{ label: 'Try again', onClick: recording.failed.again }}>{recording.failed.message}</Banner>
+        )}
+        {view === 'balances' ? <BalancesPanel {...balances} /> : (
+          <div className={ledger.rows.length > 0 ? 'expenses-grid' : undefined}>
+            <ExpensesPanel
+              ledger={ledger}
+              tripTravelers={trip.travelers}
+              travelers={travelers}
+              onAdd={add}
+              onFromBooking={paidFor.length > 0 ? () => setSheet('bookings') : undefined}
+              onOpen={(expense) => setSheet({ form: { expense } })}
+            />
+            {ledger.rows.length > 0 && (
+              <aside className="expenses-aside" aria-label="Balances"><BalancesPanel {...balances} compact /></aside>
+            )}
+          </div>
+        )}
       </>
     );
   };

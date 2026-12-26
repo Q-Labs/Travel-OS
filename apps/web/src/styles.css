@@ -2228,6 +2228,40 @@ body { padding-inline: env(safe-area-inset-left) env(safe-area-inset-right); }
 }
 .ledger-skeleton { height: 40px; margin: 14px 16px; border-radius: 8px; background: var(--bg-sunken); }
 
+.ledger-card-head { margin: 0; padding: 14px 16px 10px; font-size: 15px; font-weight: 600; }
+.ledger-card-foot { margin: 0; padding: 10px 16px; font-size: 12px; color: var(--ink-3); border-top: 1px solid var(--divider); }
+.balance-row { display: flex; align-items: center; gap: 12px; width: 100%; min-height: 64px; padding: 12px 16px; text-align: left; }
+.balance-row:hover { background: var(--bg-sunken); }
+.balance-who { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 2px; }
+.balance-net { display: flex; flex-direction: column; align-items: flex-end; font-size: 12px; }
+.balance-net strong { font-family: var(--font-mono); font-size: 14px; font-weight: 600; font-variant-numeric: tabular-nums; }
+/* Mixed with the text colour, because the plain ones are too pale to read on white. */
+.balance-owed { color: color-mix(in oklab, var(--status-active) 65%, var(--ink)); }
+.balance-owes { color: color-mix(in oklab, var(--status-warning) 65%, var(--ink)); }
+.balance-square { color: var(--ink-2); }
+.balance-chevron { color: var(--ink-3); transition: transform 120ms ease; }
+.balance-row[aria-expanded="true"] .balance-chevron { transform: rotate(90deg); }
+.balance-lines { padding: 0 16px 14px; overflow-x: auto; }
+.balance-lines table { width: 100%; border-collapse: collapse; font-size: 12px; }
+.balance-lines th, .balance-lines td {
+  padding: 6px 0 6px 10px; text-align: right; white-space: nowrap; border-bottom: 1px solid var(--divider);
+}
+.balance-lines th { font-weight: 500; color: var(--ink-3); }
+.balance-lines td { font-family: var(--font-mono); color: var(--ink-2); font-variant-numeric: tabular-nums; }
+.balance-lines th:first-child, .balance-lines td:first-child { padding-left: 0; text-align: left; font-family: inherit; white-space: normal; color: var(--ink); }
+.balance-lines tfoot th, .balance-lines tfoot td { border-bottom: none; font-weight: 600; color: var(--ink); }
+.payment-row { display: flex; flex-wrap: wrap; align-items: center; gap: 12px; padding: 12px 16px; }
+.payment-what { flex: 1; min-width: 150px; display: flex; flex-direction: column; gap: 2px; }
+.from-to { display: inline-flex; align-items: center; gap: 6px; color: var(--ink-3); }
+/* Two columns where both have room; the balances sit beside the expenses only on a wide screen. */
+.balances-grid { display: grid; gap: 16px; align-items: start; }
+.expenses-aside { display: none; }
+@media (min-width: 900px) { .balances-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
+@media (min-width: 1100px) {
+  .expenses-grid { display: grid; grid-template-columns: minmax(0, 3fr) minmax(0, 2fr); gap: 24px; align-items: start; }
+  .expenses-aside { display: block; }
+}
+
 .picker-list { margin: 0 12px 20px; }
 .field-pair { display: grid; grid-template-columns: minmax(0, 1fr) 112px; gap: 12px; align-items: start; }
 .field-pair-even { grid-template-columns: 1fr 1fr; }

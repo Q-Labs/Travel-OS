@@ -181,4 +181,14 @@ describe('settling up (#97)', () => {
     await act(async () => press('Try again'));
     expect(removePayment).toHaveBeenCalledTimes(2);
   });
+
+  it('records a new payment after a failed undo of one just like it, rather than the old one again', async () => {
+    actions = { recordPayment, removePayment: vi.fn().mockResolvedValue(offline) };
+    const old = makePayment({ from_traveler: 't2', amount: 10 });
+    show({ expenses: [makeExpense({ amount: 40 })], settlements: [old] });
+    await pressAsync(screen.getByRole('region', { name: 'Payments recorded' }), 'Undo: Maren paid Quincy');
+    await pressAsync(owes(), 'Mark as paid: Maren pays Quincy');
+    expect(recordPayment.mock.calls[0][0]).toMatchObject({ from_traveler: 't2', amount: 10 });
+    expect(recordPayment.mock.calls[0][0].id).not.toBe(old.id);
+  });
 });
