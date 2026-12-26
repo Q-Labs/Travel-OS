@@ -91,6 +91,24 @@ export function fmtMoneyIn(amount: number, currency: string): string {
   }
 }
 
+/** Formats an amount to the last cent, such as `$1,420.00` or `¥1,200`. The ledger uses it, because its figures must be checkable by hand. */
+export function fmtMoneyExact(amount: number, currency: string): string {
+  try {
+    return new Intl.NumberFormat('en-US', { style: 'currency', currency }).format(amount);
+  } catch {
+    return `${currency} ${amount.toFixed(2)}`;
+  }
+}
+
+/** Formats what one unit of another currency buys, such as `$1.0850`: four decimals, or four figures when it is a small fraction. */
+export function fmtRate(rate: number, homeCurrency: string): string {
+  return new Intl.NumberFormat('en-US', {
+    style: 'currency',
+    currency: homeCurrency,
+    ...(rate < 0.1 ? { maximumSignificantDigits: 4 } : { minimumFractionDigits: 4, maximumFractionDigits: 4 }),
+  }).format(rate);
+}
+
 /**
  * Totals only the amounts already held in `currency`, and reports how many were
  * left out.

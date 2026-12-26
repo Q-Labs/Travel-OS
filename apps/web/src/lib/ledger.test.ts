@@ -34,6 +34,7 @@ describe('allocate', () => {
   it('gives the cents left over to the largest remainders first', () => {
     // 100 by 3:2:2 is 42.86, 28.57 and 28.57.
     expect(allocate(100, { t1: 3, t2: 2, t3: 2 })).toEqual({ t1: 43, t2: 29, t3: 28 });
+    expect(allocate(101, { t1: 2, t2: 3 })).toEqual({ t1: 40, t2: 61 });
   });
 
   it('always adds up, for amounts far past what a multiplied number can hold', () => {
