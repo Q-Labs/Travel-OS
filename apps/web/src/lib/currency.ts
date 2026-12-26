@@ -8,6 +8,9 @@
 /** The currency budgets are converted into for display. */
 export const HOME_CURRENCY = 'USD';
 
+/** The currencies a form offers. */
+export const CURRENCIES = ['USD', 'EUR', 'GBP', 'JPY', 'CHF', 'CAD', 'AUD', 'MXN', 'SEK', 'NOK'];
+
 /** Exchange rates against one base currency: how many units of each currency one unit of `base` buys. */
 export type RateTable = {
   base: string;
@@ -42,6 +45,21 @@ export function roundDecimal(amount: number, digits: number): number {
 /** Whole minor units back to an amount: 7378 cents is 73.78. */
 export function fromMinor(units: number, currency: string): number {
   return units / 10 ** minorDigits(currency);
+}
+
+/**
+ * Reads an amount as a person types it: `68`, `68.50`, `68,50`, `1,200.50` or
+ * `1 200`. A comma with three digits after it separates thousands; with one or
+ * two it is a decimal point. Null when it is not an amount, or has more decimals
+ * than the currency does, because guessing which part was meant could be wrong
+ * by a hundred times.
+ */
+export function parseAmount(text: string, currency: string): number | null {
+  const compact = text.replace(/\s/g, '');
+  const plain = /^\d{1,3}(,\d{3})+(\.\d+)?$/.test(compact) ? compact.replace(/,/g, '') : compact.replace(',', '.');
+  if (!/^(\d+(\.\d*)?|\.\d+)$/.test(plain)) return null;
+  const decimals = plain.split('.')[1] ?? '';
+  return decimals.length > minorDigits(currency) ? null : Number(plain);
 }
 
 /** Rate to convert one unit of `code` into the table's base currency. */

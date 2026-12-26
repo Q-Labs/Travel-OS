@@ -3,14 +3,19 @@ import { useApp } from '../../app/AppContext';
 import { useRateRetry } from '../../app/useRateRetry';
 import { fmtMoneyExact } from '../../lib/currency';
 import type { Ledger } from '../../lib/ledger';
-import type { Booking, BudgetLine, Traveler, Trip } from '../../lib/types';
+import type { Booking, BudgetLine, Expense, Traveler, Trip } from '../../lib/types';
 import { Banner } from '../atoms/Banner';
 import { ChoiceGroup } from '../molecules/ChoiceGroup';
 import { ErrorState } from '../molecules/ErrorState';
+import { BookingPickerSheet } from './BookingPickerSheet';
 import { BudgetPanel } from './BudgetPanel';
+import { ExpenseEditor } from './ExpenseEditor';
 import { ExpensesPanel } from './ExpensesPanel';
 
 type LedgerView = 'budget' | 'expenses' | 'balances';
+
+/** The sheet that is open: the form, on nothing, an expense or a booking, or the list of bookings to start from. */
+type OpenSheet = { form: { expense?: Expense; booking?: Booking } } | 'bookings' | null;
 
 const VIEWS: { value: LedgerView; label: string }[] = [
   { value: 'budget', label: 'Budget' },
@@ -32,6 +37,9 @@ export function LedgerPanel({ trip, lines, bookings, ledger, travelers }: {
 }) {
   const { ledgerLoading, reloadLedger, unreadableLedger } = useApp();
   const [view, setView] = useState<LedgerView>('budget');
+  const [sheet, setSheet] = useState<OpenSheet>(null);
+  const close = () => setSheet(null);
+  const paidFor = bookings.filter((b) => b.cost > 0);
   const retry = useRateRetry(ledger?.unconverted ?? [], trip.budget_currency);
 
   const body = () => {
@@ -54,7 +62,11 @@ export function LedgerPanel({ trip, lines, bookings, ledger, travelers }: {
           </Banner>
         )}
         {first && (
-          <Banner tone="notice" action={{ label: retry.pending ? 'Looking…' : 'Try again', onClick: retry.run }}>
+          <Banner
+            tone="notice"
+            action={{ label: retry.pending ? 'Looking…' : 'Try again', onClick: retry.run }}
+            otherAction={{ label: 'Enter a rate', onClick: () => setSheet({ form: { expense: first } }) }}
+          >
             {missing === 1 ? 'One exchange rate is unavailable. ' : `${missing} exchange rates are unavailable. `}
             {first.description} ({fmtMoneyExact(first.amount, first.currency)}){missing > 1 && ` and ${missing - 1} more`}
             {missing === 1 ? ' is' : ' are'} left out of totals and balances until a rate is set.
@@ -65,9 +77,9 @@ export function LedgerPanel({ trip, lines, bookings, ledger, travelers }: {
           ledger={ledger}
           tripTravelers={trip.travelers}
           travelers={travelers}
-          onAdd={() => {}}
-          onFromBooking={bookings.length > 0 ? () => {} : undefined}
-          onOpen={() => {}}
+          onAdd={() => setSheet({ form: {} })}
+          onFromBooking={paidFor.length > 0 ? () => setSheet('bookings') : undefined}
+          onOpen={(expense) => setSheet({ form: { expense } })}
         />
       </>
     );
@@ -77,6 +89,18 @@ export function LedgerPanel({ trip, lines, bookings, ledger, travelers }: {
     <div className="ledger-stack">
       <ChoiceGroup label="Budget view" look="segments" choices={VIEWS} value={view} onChange={setView} />
       {body()}
+      {sheet === 'bookings' && ledger && (
+        <BookingPickerSheet
+          bookings={paidFor}
+          expenses={ledger.rows.map((r) => r.expense)}
+          currency={trip.budget_currency}
+          onPick={(booking) => setSheet({ form: { booking } })}
+          onClose={close}
+        />
+      )}
+      {sheet !== null && sheet !== 'bookings' && (
+        <ExpenseEditor trip={trip} categories={lines.map((l) => l.category)} travelers={travelers} {...sheet.form} onClose={close} />
+      )}
     </div>
   );
 }

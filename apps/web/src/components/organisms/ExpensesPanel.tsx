@@ -3,7 +3,7 @@ import { Avatar, Button } from '@q-labs/cobalt';
 import { fmtMoneyExact, fromMinor } from '../../lib/currency';
 import { involves, splitTravelers, type Ledger, type LedgerRow } from '../../lib/ledger';
 import { travelerName } from '../../lib/travelers';
-import type { Traveler } from '../../lib/types';
+import type { Expense, Traveler } from '../../lib/types';
 import { fmtDate } from '../../lib/utils';
 import { ChoiceGroup } from '../molecules/ChoiceGroup';
 import { EmptyState } from '../molecules/EmptyState';
@@ -38,7 +38,7 @@ export function ExpensesPanel({ ledger, tripTravelers, travelers, onAdd, onFromB
   onAdd: () => void;
   /** Left out when the trip has no booking to start from. */
   onFromBooking?: () => void;
-  onOpen: (expenseId: string) => void;
+  onOpen: (expense: Expense) => void;
 }) {
   const [chosenTraveler, setTraveler] = useState(ALL);
   const [chosenCategory, setCategory] = useState(ALL);
@@ -134,7 +134,7 @@ export function ExpensesPanel({ ledger, tripTravelers, travelers, onAdd, onFromB
               <ul className="ledger-list">
                 {dayRows.map((row) => (
                   <li key={row.expense.id}>
-                    <ExpenseRow row={row} currency={currency} travelers={travelers} onOpen={() => onOpen(row.expense.id)} />
+                    <ExpenseRow row={row} currency={currency} travelers={travelers} onOpen={() => onOpen(row.expense)} />
                   </li>
                 ))}
               </ul>

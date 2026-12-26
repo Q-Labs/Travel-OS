@@ -20,7 +20,7 @@ vi.mock('../../app/AppContext', async (original) => {
 const saveExpense = vi.fn<(e: Expense) => Promise<Result<void>>>();
 /** Collects what is sent and lets it save. */
 const watchSaves = () => { actions = { saveExpense }; };
-const sent = () => saveExpense.mock.calls.at(-1)![0];
+const sent = () => saveExpense.mock.lastCall![0];
 
 const sheet = () => screen.getByRole('dialog', { name: /expense/i });
 const type = (label: string | RegExp, value: string) => fireEvent.change(within(sheet()).getByLabelText(label), { target: { value } });
@@ -110,7 +110,10 @@ describe('adding an expense (#96)', () => {
     fill('68');
     tick('Ezra');
     pressIn('How to split', 'By amount');
+    type('Amount', '');
     type('Amount for Quincy', '30');
+    expect(within(sheet()).getByText('$30.00 too much')).toBeInTheDocument();
+    type('Amount', '68');
     type('Amount for Maren', '15');
     type('Amount for Dev', '15');
     expect(within(sheet()).queryByRole('alert')).not.toBeInTheDocument();

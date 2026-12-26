@@ -159,6 +159,28 @@ describe('an expense with no exchange rate (#95)', () => {
     expect(screen.queryByText(/exchange rate is unavailable/)).not.toBeInTheDocument();
   });
 
+  it('says it is looking, and a second press while it is does nothing', async () => {
+    let answer: (q: null) => void = () => {};
+    vi.mocked(fetchRateOn).mockReturnValue(new Promise((resolve) => { answer = resolve; }));
+    show({ expenses: pair });
+    press('Try again');
+    press('Looking…');
+    await act(async () => answer(null));
+    expect(fetchRateOn).toHaveBeenCalledTimes(1);
+    expect(screen.getByRole('button', { name: 'Try again' })).toBeInTheDocument();
+  });
+
+  it('asks the real service through the browser', async () => {
+    const real = await vi.importActual<typeof import('../../lib/clients/frankfurter')>('../../lib/clients/frankfurter');
+    vi.mocked(fetchRateOn).mockImplementation(real.fetchRateOn);
+    const fetched = vi.fn().mockResolvedValue({ ok: true, json: async () => ({ date: '2026-04-10', rates: { USD: 1.1 } }) });
+    vi.stubGlobal('fetch', fetched);
+    show({ expenses: pair });
+    await act(async () => press('Try again'));
+    expect(row(/Fado night/)).toHaveTextContent('$104.50');
+    expect(fetched.mock.calls[0][0]).toBe('https://api.frankfurter.dev/v1/2026-04-12?base=EUR&symbols=USD');
+  });
+
   it('says so when there is still no rate', async () => {
     show({ expenses: pair });
     await act(async () => press('Try again'));
@@ -191,7 +213,7 @@ describe('the other states of the list (#95)', () => {
 
   it('says it is loading', () => {
     show({ ledgerLoading: true });
-    expect(screen.getByRole('status')).toHaveTextContent('Loading expenses');
+    expect(screen.getByText('Loading expenses')).toHaveAttribute('role', 'status');
     expect(screen.queryByText('No expenses yet')).not.toBeInTheDocument();
   });
 

@@ -294,7 +294,7 @@ export function TripDetailContent({
 
         {tab === 'bookings' && <BookingsPanel detail={detail} tripId={trip.id} currency={trip.budget_currency} onToggleStatus={toggleBookingStatus} />}
 
-        {tab === 'budget' && <LedgerPanel trip={trip} lines={detail.budget_breakdown} bookings={detail.bookings} ledger={ledger} travelers={travelers} />}
+        {tab === 'budget' && <LedgerPanel trip={trip} lines={detail.budget_breakdown} bookings={detail.bookings} ledger={ledger} travelers={everyone} />}
 
         {tab === 'packing' && (
           <section className="trip-card">
