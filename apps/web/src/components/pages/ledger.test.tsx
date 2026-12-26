@@ -1,13 +1,12 @@
-import { act, fireEvent, render, screen, within } from '@testing-library/react';
-import { MemoryRouter, Route, Routes } from 'react-router-dom';
+import { act, screen, within } from '@testing-library/react';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
-import { AppProvider, type InitialAppData } from '../../app/AppContext';
+import type { InitialAppData } from '../../app/AppContext';
 import type * as AppContextModule from '../../app/AppContext';
 import { fetchRateOn } from '../../lib/clients/frankfurter';
 import { fail } from '../../lib/result';
 import type { Expense } from '../../lib/types';
-import { fixtureTrip, makeExpense } from '../../storybook/fixtures';
-import { TripDetailPage } from './TripDetailPage';
+import { makeExpense } from '../../storybook/fixtures';
+import { press, pressIn, row, showLedger } from '../../storybook/ledgerHarness';
 
 vi.mock('../../lib/clients/wikipedia', () => ({ fetchDestinationSummary: vi.fn().mockResolvedValue(null) }));
 vi.mock('../../lib/clients/frankfurter', () => ({ fetchRates: vi.fn().mockResolvedValue(null), fetchRateOn: vi.fn() }));
@@ -19,7 +18,6 @@ vi.mock('../../app/AppContext', async (original) => {
   return { ...real, useApp: () => ({ ...real.useApp(), ...actions }) };
 });
 
-const trip = { ...fixtureTrip('tr-lisbon'), travelers: ['t1', 't2', 't3', 't5'] };
 const expenses: Expense[] = [
   makeExpense({ description: 'Van to dinner', amount: 68, currency: 'EUR', home_amount: 73.78, rate: 1.085, rate_date: '2026-04-10', spent_on: '2026-04-11', category: 'Transport', split: { type: 'shares', parts: { t1: 3, t2: 1, t5: 1 } } }),
   makeExpense({ description: 'Groceries', amount: 40, spent_on: '2026-04-11', category: 'Food', payer_id: 't2' }),
@@ -30,23 +28,10 @@ const expenses: Expense[] = [
 ];
 const fado = makeExpense({ description: 'Fado night', amount: 95, currency: 'EUR', home_amount: null, spent_on: '2026-04-12', category: 'Activities' });
 
-function show(initial: InitialAppData = {}, view = 'Expenses') {
-  render(
-    <MemoryRouter initialEntries={[`/app/trip/${trip.id}`]}>
-      <AppProvider initial={{ trips: [trip], expenses, settlements: [], ...initial }}>
-        <Routes><Route path="/app/trip/:tripId" element={<TripDetailPage />} /></Routes>
-      </AppProvider>
-    </MemoryRouter>,
-  );
-  fireEvent.click(screen.getByRole('tab', { name: /Budget/ }));
-  press(view);
-}
-const press = (name: string | RegExp) => fireEvent.click(screen.getByRole('button', { name }));
-const pressIn = (group: string, name: string) => fireEvent.click(within(screen.getByRole('group', { name: group })).getByRole('button', { name }));
+const show = (initial: InitialAppData = {}, view = 'Expenses') => showLedger({ expenses, ...initial }, view);
 const list = () => screen.getByRole('region', { name: 'Expenses by day' });
 /** The descriptions in the list, top to bottom. */
 const listed = () => [...list().querySelectorAll('.expense-title')].map((e) => e.textContent);
-const row = (name: RegExp) => screen.getByRole('button', { name });
 
 beforeEach(() => {
   window.localStorage.clear();

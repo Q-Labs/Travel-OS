@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { convertAmount, fmtMoneyIn, fmtMoneyExact, fmtRate, fromMinor, minorDigits, toMinor } from './currency';
+import { convertAmount, fmtMoneyIn, fmtMoneyExact, fmtRate, fromMinor, minorDigits, parseAmount, toMinor } from './currency';
 import type { RateTable } from './currency';
 
 const TABLE: RateTable = { base: 'USD', rates: { EUR: 0.92, JPY: 155, MAD: 10 } };
@@ -82,5 +82,22 @@ describe('fmtRate', () => {
     expect(fmtRate(1.085, 'USD')).toBe('$1.0850');
     expect(fmtRate(161.237, 'JPY')).toBe('¥161.2370');
     expect(fmtRate(0.0066312, 'USD')).toBe('$0.006631');
+  });
+});
+
+describe('parseAmount', () => {
+  it.each([
+    ['68', 'EUR', 68], ['68.5', 'EUR', 68.5], [' 68.50 ', 'EUR', 68.5], ['12,50', 'EUR', 12.5], ['.5', 'USD', 0.5],
+    ['1,200', 'USD', 1200], ['1,200.50', 'USD', 1200.5], ['1 200', 'SEK', 1200], ['3600', 'JPY', 3600], ['0', 'USD', 0],
+  ])('reads %j in %s as %d', (text, currency, amount) => {
+    expect(parseAmount(text, currency)).toBe(amount);
+  });
+
+  it.each([
+    ['', 'USD'], ['abc', 'USD'], ['-5', 'USD'], ['1.2.3', 'USD'], ['1e3', 'USD'],
+    // More decimals than the currency has: nobody can pay that, so it is a slip.
+    ['12.345', 'USD'], ['12.5', 'JPY'],
+  ])('refuses %j in %s', (text, currency) => {
+    expect(parseAmount(text, currency)).toBeNull();
   });
 });
