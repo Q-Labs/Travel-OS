@@ -34,7 +34,7 @@ function Everything() {
     <>
       <button onClick={() => void addOnBoth()}>Add 90 to both</button>
       <div data-testid="card"><TripCard trip={live} /></div>
-      <div data-testid="metrics"><MetricsStrip trips={trips} /></div>
+      <MetricsStrip trips={trips} />
       <div data-testid="archive"><ArchivePage /></div>
       <div data-testid="trip"><Routes><Route path="/app/trip/:tripId" element={<TripDetailPage />} /></Routes></div>
     </>
@@ -48,14 +48,16 @@ function show(initial: InitialAppData = {}) {
   );
   fireEvent.click(screen.getByRole('tab', { name: /Budget/ }));
 }
+/** The figure on the metric card with this label. */
+const metric = (label: string) => screen.getByText(label).parentElement;
 const cardTitle = () => screen.getByTestId('card').querySelector('.tcard-progress')?.getAttribute('title') ?? null;
 
 /** Checks that every place shows this much spent. */
 function expectSpent(amount: number) {
   const money = fmtMoneyIn(amount, 'USD');
   expect(cardTitle()).toBe(`${money} of $2,000`);
-  expect(screen.getByTestId('metrics')).toHaveTextContent(`2026 spend${money}`);
-  expect(screen.getByTestId('archive')).toHaveTextContent(`Lifetime spend${money}`);
+  expect(metric('2026 spend')).toHaveTextContent(money);
+  expect(metric('Lifetime spend')).toHaveTextContent(money);
   expect(screen.getByTestId('trip')).toHaveTextContent(`${money} / $2,000`);
   expect(document.querySelector('.budget-summary')).toHaveTextContent(`${money}of $2,000`);
 }
@@ -86,8 +88,8 @@ describe('spent', () => {
   it('is shown as unknown, not as nothing, when the expenses did not load', () => {
     show({ ledgerError: { code: 'read_failed', message: 'down' }, expenses: [] });
     expect(cardTitle()).toBeNull();
-    expect(screen.getByTestId('metrics')).toHaveTextContent('2026 spend—');
-    expect(screen.getByTestId('archive')).toHaveTextContent('Lifetime spend—');
+    expect(metric('2026 spend')).toHaveTextContent('—');
+    expect(metric('Lifetime spend')).toHaveTextContent('—');
     expect(screen.getByTestId('archive')).toHaveTextContent('1 trip');
     expect(screen.getByTestId('archive')).not.toHaveTextContent('$0');
     expect(screen.getByTestId('trip')).toHaveTextContent('— / $2,000');

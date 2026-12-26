@@ -393,7 +393,7 @@ describe('route components', () => {
       expect(screen.getAllByText('—').length).toBeGreaterThan(0);
       fireEvent.click(screen.getByRole('tab', { name: /Budget/i }));
       expect(screen.getAllByText(/\$0/).length).toBeGreaterThan(0);
-      expect(screen.getByText(/^\$0 \/ \$0$/)).toBeInTheDocument();
+      expect(screen.getAllByText(/^\$0 \/ \$0$/)).toHaveLength(2); // the stat at the top, and the category
 
       renderAt('/app/trip/tr-test-one-day');
       expect(await screen.findByText('day to go')).toBeInTheDocument();

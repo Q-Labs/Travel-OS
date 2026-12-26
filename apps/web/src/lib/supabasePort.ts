@@ -53,27 +53,27 @@ function inboxRow(userId: string, item: InboxItem) {
 /** The most rows Supabase's API returns to one request. A longer read asks again for the next ones. */
 const PAGE = 1000;
 
-/** The `trips` columns for a trip, with the cover flattened into two columns. */
+/** The `trips` columns for a trip, with the cover flattened into two columns. `budget_spent` is no longer written: spent comes from the expenses (#98). */
 function tripRow(userId: string, trip: Trip) {
   return {
     id: trip.id, user_id: userId,
     destination: trip.destination, region: trip.region, country: trip.country,
     stage: trip.stage, categories: trip.categories,
     start_date: trip.start_date, end_date: trip.end_date, date_approx: trip.date_approx,
-    budget_total: trip.budget_total, budget_spent: trip.budget_spent,
+    budget_total: trip.budget_total,
     budget_currency: trip.budget_currency, travelers: trip.travelers,
     cover_hue: trip.cover.hue, cover_label: trip.cover.label,
     notes: trip.notes, nights: trip.nights,
   };
 }
 
-/** The `trip_details` columns for a trip's detail. */
+/** The `trip_details` columns for a trip's detail. The old `splits` column is left as it is. */
 function detailRow(userId: string, tripId: string, detail: TripDetail) {
   return {
     trip_id: tripId, user_id: userId,
     itinerary: detail.itinerary, bookings: detail.bookings,
     budget_breakdown: detail.budget_breakdown, packing: detail.packing,
-    documents: detail.documents, splits: detail.splits,
+    documents: detail.documents,
   };
 }
 

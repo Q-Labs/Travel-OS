@@ -124,7 +124,6 @@ export function AddTripModal() {
       end_date: data.end_date || null,
       date_approx: data.date_approx || null,
       budget_total: Number(data.budget_total) || 0,
-      budget_spent: 0,
       budget_currency: data.budget_currency,
       travelers: data.travelers,
       cover: { hue, label: 'new·' + data.country.toLowerCase().slice(0, 4) },

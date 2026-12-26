@@ -24,6 +24,7 @@ import {
 } from '../lib/db';
 import { DEMO_TODAY, startOfDay } from '../lib/clock';
 import { DEMO } from '../lib/demo';
+import { spentByTrip } from '../lib/ledger';
 import { fail, type DataError, type Result } from '../lib/result';
 import type { AccentKey } from '../lib/accents';
 import { holderFromEmail, initialsOf, removalBlock, travelerUsage, unreadableBlock, withHolder } from '../lib/travelers';
@@ -60,6 +61,8 @@ type AppState = {
   expenses: Expense[];
   /** The payments recorded between travelers. */
   settlements: Settlement[];
+  /** What has been spent on a trip, in its own currency, from its expenses: the one "spent" figure every screen shows (#98). Null when the expenses did not load, so nothing passes for zero. */
+  spentOn: (tripId: string) => number | null;
   /** Why the expenses and payments could not be read, or null when they could. */
   ledgerError: DataError | null;
   /** True while the expenses and payments are being read again. */
@@ -205,6 +208,8 @@ export function AppProvider({ children, initial }: { children: React.ReactNode; 
   }, [notice]);
   const { trips, tripDetails, insights, inbox, inboxToken, expenses, settlements, ledgerError, unreadableLedger } = account;
   const unreadableDetails = account.lockedDetails.length + unreadableLedger + (ledgerError ? 1 : 0);
+  const spent = useMemo(() => spentByTrip(trips, expenses), [trips, expenses]);
+  const spentOn = (tripId: string) => (ledgerError ? null : spent[tripId] ?? 0);
   const [userEmail, setUserEmail] = useState<string | null>(null);
   const travelers = useMemo(
     () => withHolder(account.travelers, holderFromEmail(userEmail)),
@@ -408,7 +413,7 @@ export function AppProvider({ children, initial }: { children: React.ReactNode; 
         notice, notify: setNotice,
         searchedTrips,
         saveTraveler, removeTraveler,
-        expenses, settlements, ledgerError, unreadableLedger,
+        expenses, settlements, spentOn, ledgerError, unreadableLedger,
         ledgerLoading: data.ledgerLoading || (initial?.ledgerLoading ?? false),
         reloadLedger: () => void data.reloadLedger(),
         saveExpense, removeExpense, recordPayment, removePayment,

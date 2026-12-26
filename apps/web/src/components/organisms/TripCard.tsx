@@ -16,10 +16,11 @@ type Props = {
  * A trip's card on the pipeline: its cover, destination and region, its dates
  * (or the rough-dates note), a countdown such as `in 12d`, `in 9w`, `today` or
  * `active`, category pips, travelers and, for booked and upcoming trips, a
- * budget bar. It can be dragged between columns when `onDragStart` is given.
+ * budget bar (left out when the expenses did not load). It can be dragged between columns when `onDragStart` is given.
  */
 export function TripCard({ trip, onClick, onDragStart, onDragEnd, isDragging }: Props) {
-  const { today, travelers } = useApp();
+  const { today, travelers, spentOn } = useApp();
+  const spent = spentOn(trip.id);
   let countdown: string | null = null;
   let range: string | null = null;
 
@@ -31,10 +32,6 @@ export function TripCard({ trip, onClick, onDragStart, onDragEnd, isDragging }: 
     else if (days < 0 && trip.end_date && daysBetween(today, trip.end_date) >= 0) countdown = 'active';
     range = fmtDateRange(trip.start_date, trip.end_date);
   }
-
-  const budgetPct = trip.budget_total > 0
-    ? Math.min(100, (trip.budget_spent / trip.budget_total) * 100)
-    : 0;
 
   return (
     <div
@@ -69,9 +66,9 @@ export function TripCard({ trip, onClick, onDragStart, onDragEnd, isDragging }: 
           <Avatars ids={trip.travelers} travelers={travelers} />
         </div>
 
-        {(trip.stage === 'booked' || trip.stage === 'upcoming') && trip.budget_total > 0 && (
-          <div className="tcard-progress" title={`${fmtMoneyIn(trip.budget_spent, trip.budget_currency)} of ${fmtMoneyIn(trip.budget_total, trip.budget_currency)}`}>
-            <div className="bar" style={{ width: budgetPct + '%' }} />
+        {(trip.stage === 'booked' || trip.stage === 'upcoming') && trip.budget_total > 0 && spent !== null && (
+          <div className="tcard-progress" title={`${fmtMoneyIn(spent, trip.budget_currency)} of ${fmtMoneyIn(trip.budget_total, trip.budget_currency)}`}>
+            <div className="bar" style={{ width: `${Math.min(100, (spent / trip.budget_total) * 100)}%` }} />
           </div>
         )}
       </div>

@@ -73,11 +73,10 @@ export const bookingSchema = z.object({
   travelers: z.array(z.string()).optional(),
 });
 
-/** One category in a trip's budget. */
+/** What is planned for one category of a trip's budget. What was spent on it comes from the expenses (#98). */
 export const budgetLineSchema = z.object({
   category: z.string(),
   total: z.number(),
-  spent: z.number(),
 });
 
 /** One line on a trip's packing list. */
@@ -95,13 +94,6 @@ export const tripDocumentSchema = z.object({
   expiry: z.string().nullable().optional(),
 });
 
-/** How one traveler stands in a trip's shared costs. */
-export const tripSplitSchema = z.object({
-  travelerId: z.string(),
-  paid: z.number(),
-  share: z.number(),
-});
-
 /** Everything about a trip beyond its card, as the app holds and saves it. */
 export const tripDetailSchema = z.object({
   itinerary: z.array(itineraryDaySchema),
@@ -109,7 +101,6 @@ export const tripDetailSchema = z.object({
   budget_breakdown: z.array(budgetLineSchema),
   packing: z.array(packingItemSchema),
   documents: z.array(tripDocumentSchema),
-  splits: z.array(tripSplitSchema).optional(),
 });
 
 // ── The expense ledger (#93) ─────────────────────────────────────────────────
@@ -212,7 +203,6 @@ export const tripSchema = z.object({
   end_date: isoDate.nullable(),
   date_approx: z.string().nullable(),
   budget_total: z.number(),
-  budget_spent: z.number(),
   budget_currency: z.string(),
   travelers: z.array(z.string()),
   cover: z.object({ hue: z.number(), label: z.string() }),
@@ -284,7 +274,6 @@ export const tripRowSchema = z
     end_date: isoDate.nullable(),
     date_approx: z.string().nullable(),
     budget_total: z.number(),
-    budget_spent: z.number(),
     budget_currency: z.string(),
     travelers: z.array(z.string()),
     cover_hue: z.number(),

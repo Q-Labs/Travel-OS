@@ -11,7 +11,7 @@ import { TripCard } from '../organisms/TripCard';
  * in the home currency) and the archived trips grouped by year, newest first.
  */
 export function ArchivePage() {
-  const { trips } = useApp();
+  const { trips, ledgerError, spentOn } = useApp();
   const navigate = useNavigate();
   const onOpen = (id: string) => navigate(`/app/trip/${id}`);
 
@@ -32,7 +32,10 @@ export function ArchivePage() {
   );
   // Same reasoning as the pipeline metrics: only home-currency trips are
   // summed, and anything left out is disclosed rather than silently folded in.
-  const lifetime = sumInCurrency(archived, HOME_CURRENCY, (t) => t.budget_spent, (t) => t.budget_currency);
+  const spendOf = (some: typeof archived) => sumInCurrency(some, HOME_CURRENCY, (t) => spentOn(t.id) ?? 0, (t) => t.budget_currency);
+  /** A spend figure, or a dash when the expenses did not load: not knowing is not zero. */
+  const money = (amount: number) => (ledgerError ? '—' : fmtMoneyIn(amount, HOME_CURRENCY));
+  const lifetime = spendOf(archived);
   const totalSpend = lifetime.total;
   const avgSpend = lifetime.counted > 0 ? totalSpend / lifetime.counted : 0;
 
@@ -46,8 +49,8 @@ export function ArchivePage() {
         <MetricCard label="Days traveled" value={String(allDays)} delta="across all archived trips" />
         <MetricCard
           label="Lifetime spend"
-          value={fmtMoneyIn(totalSpend, HOME_CURRENCY)}
-          delta={`avg ${fmtMoneyIn(avgSpend, HOME_CURRENCY)}/trip${
+          value={money(totalSpend)}
+          delta={`avg ${money(avgSpend)}/trip${
             lifetime.excluded > 0 ? ` · ${lifetime.excluded} in other currencies not counted` : ''
           }`}
         />
@@ -58,7 +61,7 @@ export function ArchivePage() {
         .sort((a, b) => b - a)
         .map((y) => {
           const yearTrips = byYear[y];
-          const ySpend = sumInCurrency(yearTrips, HOME_CURRENCY, (t) => t.budget_spent, (t) => t.budget_currency).total;
+          const ySpend = spendOf(yearTrips).total;
           const yDays = yearTrips.reduce((s, t) => s + (t.nights || 0), 0);
           return (
             <div key={y} className="archive-year">
@@ -67,7 +70,7 @@ export function ArchivePage() {
                 <div className="archive-year-stats">
                   {yearTrips.length} {yearTrips.length === 1 ? 'trip' : 'trips'}<br />
                   {yDays} days<br />
-                  {fmtMoneyIn(ySpend, HOME_CURRENCY)}
+                  {money(ySpend)}
                 </div>
               </div>
               <div className="archive-trips">
