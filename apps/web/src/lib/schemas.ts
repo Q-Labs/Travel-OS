@@ -1,4 +1,5 @@
 import { z } from 'zod';
+import { toMinor } from './currency.ts';
 
 /**
  * One schema per stored row shape and per JSON document the app keeps (decision
@@ -110,6 +111,82 @@ export const tripDetailSchema = z.object({
   documents: z.array(tripDocumentSchema),
   splits: z.array(tripSplitSchema).optional(),
 });
+
+// ── The expense ledger (#93) ─────────────────────────────────────────────────
+
+/** A three-letter currency code in capitals, such as `EUR`. */
+const currencyCode = z.string().regex(/^[A-Z]{3}$/, 'Expected a currency code such as EUR');
+
+/** An amount for each of the travelers a split names, by traveler id. */
+const partsOf = <T extends z.ZodType>(amount: T) =>
+  z.record(z.string(), amount).refine((parts) => Object.keys(parts).length > 0, 'Expected at least one traveler');
+
+/**
+ * How one expense is shared: `equal` between the travelers listed, by `shares`
+ * (someone covering two others has three), or by `exact` amounts in the
+ * expense's own currency. It is stored inside the expense's row, so an expense
+ * and its split are saved in one write.
+ */
+export const expenseSplitSchema = z.discriminatedUnion('type', [
+  z.object({
+    type: z.literal('equal'),
+    among: z.array(z.string()).min(1, 'Expected at least one traveler')
+      .refine((ids) => new Set(ids).size === ids.length, 'Expected each traveler once'),
+  }),
+  z.object({ type: z.literal('shares'), parts: partsOf(z.number().int().positive()) }),
+  z.object({ type: z.literal('exact'), parts: partsOf(z.number().nonnegative()) }),
+]);
+
+/**
+ * One expense on a trip. `opening` entries were carried over from what was typed
+ * before expenses were tracked; only those may have no payer and no split, and
+ * then they count toward spent and stay out of balances. `home_amount` is the
+ * amount in `home_currency` (the trip's own), worked out once from `rate`, the
+ * units of home currency one unit of `currency` bought on `rate_date`. All three
+ * are null when there was no rate (decision 0009).
+ */
+export const expenseSchema = z.object({
+  // Any UUID, not only a random one: opening entries get theirs from a hash.
+  id: z.guid(),
+  trip_id: z.string(),
+  kind: z.enum(['expense', 'opening']),
+  description: z.string().trim().min(1, 'Expected a description'),
+  amount: z.number().positive(),
+  currency: currencyCode,
+  spent_on: isoDate,
+  category: z.string().min(1),
+  payer_id: z.string().nullable(),
+  split: expenseSplitSchema.nullable(),
+  home_amount: z.number().nonnegative().nullable(),
+  home_currency: currencyCode,
+  rate: z.number().positive().nullable(),
+  rate_date: isoDate.nullable(),
+  from_booking: z.boolean(),
+}).superRefine((e, ctx) => {
+  const refuse = (path: string[], message: string) => ctx.addIssue({ code: 'custom', path, message });
+  if ((e.payer_id === null) !== (e.split === null)) refuse(['payer_id'], 'Expected a payer and a split, or neither');
+  else if (e.payer_id === null && e.kind !== 'opening') refuse(['payer_id'], 'Expected who paid');
+  if (e.split?.type === 'exact') {
+    const assigned = Object.values(e.split.parts).reduce((sum, part) => sum + toMinor(part, e.currency), 0);
+    if (assigned !== toMinor(e.amount, e.currency)) refuse(['split', 'parts'], 'Expected amounts that add up to the total');
+  }
+  const conversion = [e.home_amount, e.rate, e.rate_date].filter((v) => v !== null).length;
+  const whole = e.currency === e.home_currency
+    ? e.home_amount === e.amount && conversion === 1
+    : conversion === 0 || conversion === 3;
+  if (!whole) refuse(['home_amount'], 'Expected a home amount with its rate and date, or none of them');
+});
+
+/** A payment one traveler made another to settle up. A record only: the app never moves money. */
+export const settlementSchema = z.object({
+  id: z.guid(),
+  trip_id: z.string(),
+  from_traveler: z.string(),
+  to_traveler: z.string(),
+  amount: z.number().positive(),
+  currency: currencyCode,
+  paid_on: isoDate,
+}).refine((s) => s.from_traveler !== s.to_traveler, { path: ['to_traveler'], message: 'Expected two different travelers' });
 
 /** What Claude read out of a forwarded email, stored in `inbox_items.parsed`. */
 export const parsedInboxSchema = z.object({

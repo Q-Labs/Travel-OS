@@ -2,16 +2,18 @@ import type { z } from 'zod';
 import {
   bookingSchema,
   budgetLineSchema,
+  expenseSchema,
   inboxItemRowSchema,
   insightRowSchema,
   itineraryDaySchema,
   packingItemSchema,
+  settlementSchema,
   travelerRowSchema,
   tripDocumentSchema,
   tripRowSchema,
   tripSplitSchema,
 } from './schemas.ts';
-import type { InboxItem, Insight, Traveler, Trip, TripDetail } from './types.ts';
+import type { Expense, InboxItem, Insight, Settlement, Traveler, Trip, TripDetail } from './types.ts';
 
 /**
  * Postgres rows → domain objects, checked against the schemas in `schemas.ts`.
@@ -94,6 +96,16 @@ export function readTravelers(rows: readonly unknown[]): Read<Traveler[]> {
 /** Reads an `inbox_items` result set. `from_address` becomes `from`. */
 export function readInboxItems(rows: readonly unknown[]): Read<InboxItem[]> {
   return readRows('inbox_items', inboxItemRowSchema, rows);
+}
+
+/** Reads an `expenses` result set. Bookkeeping columns such as `user_id` and `created_at` are dropped. */
+export function readExpenses(rows: readonly unknown[]): Read<Expense[]> {
+  return readRows('expenses', expenseSchema, rows);
+}
+
+/** Reads a `settlements` result set. */
+export function readSettlements(rows: readonly unknown[]): Read<Settlement[]> {
+  return readRows('settlements', settlementSchema, rows);
 }
 
 /**

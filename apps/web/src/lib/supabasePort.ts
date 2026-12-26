@@ -3,13 +3,15 @@ import type { DataPort, InboxChange } from './dataPort';
 import { fail, ok, type Result } from './result';
 import {
   describeError,
+  readExpenses,
   readInboxItems,
   readInsights,
+  readSettlements,
   readTravelers,
   readTripDetails,
   readTrips,
 } from './rows';
-import { inboxItemSchema, tripDetailSchema, tripSchema, travelerSchema } from './schemas';
+import { expenseSchema, inboxItemSchema, settlementSchema, tripDetailSchema, tripSchema, travelerSchema } from './schemas';
 import type { InboxItem, Traveler, Trip, TripDetail } from './types';
 
 /**
@@ -47,6 +49,9 @@ function inboxRow(userId: string, item: InboxItem) {
     suggested_confidence: item.suggested_confidence, note: item.note,
   };
 }
+
+/** The most rows Supabase's API returns to one request. A longer read asks again for the next ones. */
+const PAGE = 1000;
 
 /** The `trips` columns for a trip, with the cover flattened into two columns. */
 function tripRow(userId: string, trip: Trip) {
@@ -86,6 +91,20 @@ export function createSupabasePort(client: SupabaseClient): DataPort {
     const { data, error } = await run();
     if (error || !data) return fail('read_failed', error?.message ?? 'No data came back');
     return ok(read(data));
+  }
+
+  /** Reads every row of a ledger table, a page at a time: a list cut short at 1,000 would make the balances wrong without saying so. */
+  function readLedger<T>(table: 'expenses' | 'settlements', userId: string, read: (rows: readonly unknown[]) => T) {
+    return readList(async () => {
+      const rows: unknown[] = [];
+      for (;;) {
+        const { data, error } = await client.from(table).select('*').eq('user_id', userId)
+          .order('created_at').order('id').range(rows.length, rows.length + PAGE - 1);
+        if (error || !data) return { data: null, error };
+        rows.push(...data);
+        if (data.length < PAGE) return { data: rows, error: null };
+      }
+    }, read);
   }
 
   return {
@@ -171,6 +190,38 @@ export function createSupabasePort(client: SupabaseClient): DataPort {
     async deleteTraveler(userId, id) {
       const { error } = await client.from('travelers').delete().eq('id', id).eq('user_id', userId);
       return writeResult('deleteTraveler', error);
+    },
+
+    fetchExpenses: (userId) => readLedger('expenses', userId, readExpenses),
+
+    fetchSettlements: (userId) => readLedger('settlements', userId, readSettlements),
+
+    async upsertExpense(userId, expense) {
+      const checked = expenseSchema.safeParse(expense);
+      if (!checked.success) return fail('invalid', describeError(checked.error));
+      const { error } = await client
+        .from('expenses')
+        .upsert({ ...checked.data, user_id: userId }, { onConflict: 'id,user_id' });
+      return writeResult('upsertExpense', error);
+    },
+
+    async deleteExpense(userId, id) {
+      const { error } = await client.from('expenses').delete().eq('id', id).eq('user_id', userId);
+      return writeResult('deleteExpense', error);
+    },
+
+    async upsertSettlement(userId, settlement) {
+      const checked = settlementSchema.safeParse(settlement);
+      if (!checked.success) return fail('invalid', describeError(checked.error));
+      const { error } = await client
+        .from('settlements')
+        .upsert({ ...checked.data, user_id: userId }, { onConflict: 'id,user_id' });
+      return writeResult('upsertSettlement', error);
+    },
+
+    async deleteSettlement(userId, id) {
+      const { error } = await client.from('settlements').delete().eq('id', id).eq('user_id', userId);
+      return writeResult('deleteSettlement', error);
     },
 
     async deleteInboxItem(userId, id) {

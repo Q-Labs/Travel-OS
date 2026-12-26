@@ -72,6 +72,15 @@ export type TripSplit = z.infer<typeof S.tripSplitSchema>;
 /** Everything about a trip beyond its card: itinerary, bookings, budget lines, packing, documents and, optionally, how costs split. It is loaded and saved apart from `Trip`. */
 export type TripDetail = z.infer<typeof S.tripDetailSchema>;
 
+/** How one expense is shared between travelers: equally, by share, or by exact amounts. */
+export type ExpenseSplit = z.infer<typeof S.expenseSplitSchema>;
+
+/** One expense on a trip: who paid, how it is split, the amount in the currency paid and, when there was a rate, in the trip's own. */
+export type Expense = z.infer<typeof S.expenseSchema>;
+
+/** A payment recorded between two travelers to settle up. The app never moves money. */
+export type Settlement = z.infer<typeof S.settlementSchema>;
+
 /** A nudge about a trip, such as a passport about to expire. The insights job generates them and the user can dismiss one. */
 export type Insight = z.infer<typeof S.insightSchema>;
 

@@ -14,6 +14,35 @@ export type RateTable = {
   rates: Record<string, number>;
 };
 
+/** How many decimal places a currency's smallest unit has: 2 for dollars, 0 for yen. A code nobody knows counts as 2. */
+export function minorDigits(currency: string): number {
+  try {
+    return new Intl.NumberFormat('en-US', { style: 'currency', currency }).resolvedOptions().maximumFractionDigits ?? 2;
+  } catch {
+    return 2;
+  }
+}
+
+/**
+ * An amount in whole minor units (cents, or whole yen). It rounds from the
+ * number as it is written in decimal, so 1.005 becomes 101 cents: multiplying
+ * by 100 would give 100.49999999999999 and lose the cent.
+ */
+export function toMinor(amount: number, currency: string): number {
+  return roundDecimal(amount, minorDigits(currency));
+}
+
+/** `amount × 10^digits` rounded half away from zero, on the decimal digits rather than the binary value. */
+export function roundDecimal(amount: number, digits: number): number {
+  const [mantissa, exponent = '0'] = String(Math.abs(amount)).split('e');
+  return Math.sign(amount) * Math.round(Number(`${mantissa}e${Number(exponent) + digits}`));
+}
+
+/** Whole minor units back to an amount: 7378 cents is 73.78. */
+export function fromMinor(units: number, currency: string): number {
+  return units / 10 ** minorDigits(currency);
+}
+
 /** Rate to convert one unit of `code` into the table's base currency. */
 function toBase(code: string, table: RateTable): number | null {
   if (code === table.base) return 1;
