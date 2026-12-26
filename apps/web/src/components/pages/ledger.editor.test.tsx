@@ -387,6 +387,18 @@ describe('deleting an expense (#96)', () => {
     expect(screen.getByText('Expense deleted.')).toBeInTheDocument();
   });
 
+  it('says it is deleting while it is, and cannot be pressed twice', async () => {
+    let answer: (r: Result<void>) => void = () => {};
+    actions = { removeExpense: vi.fn().mockReturnValue(new Promise((resolve) => { answer = resolve; })) };
+    showLedger({ expenses: [makeExpense({ description: 'Taxi' })] });
+    fireEvent.click(row(/Taxi/));
+    press('Delete expense');
+    press('Delete');
+    expect(screen.getByRole('button', { name: 'Deleting…' })).toBeDisabled();
+    await act(async () => answer(ok(undefined)));
+    expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
+  });
+
   it('says why when it was not deleted, and keeps the expense', async () => {
     actions = { removeExpense: vi.fn().mockResolvedValue(fail('offline', "There's no connection.")) };
     showLedger({ expenses: [makeExpense({ description: 'Taxi' })] });

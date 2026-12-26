@@ -125,7 +125,7 @@ erDiagram
     PASSPORTS { uuid id PK text traveler_id text issuing_country date issued_on date expires_on text number_last4 }
     ENTRY_AUTHORISATIONS { uuid id PK text traveler_id uuid passport_id FK text kind date expires_on }
     SCHENGEN_STAYS { uuid id PK text traveler_id date entered_on date left_on text note }
-    EXPENSES { uuid id PK text trip_id text kind "expense or opening" text description numeric amount text currency date spent_on text category text payer_id "empty for an opening entry with no payer" jsonb split numeric home_amount text home_currency numeric rate date rate_date text booking_id }
+    EXPENSES { uuid id PK text trip_id text kind "expense or opening" text description numeric amount text currency date spent_on text category text payer_id "empty for an opening entry with no payer" jsonb split numeric home_amount text home_currency numeric rate date rate_date boolean from_booking }
     SETTLEMENTS { uuid id PK text trip_id text from_traveler text to_traveler numeric amount text currency date paid_on }
     DISRUPTION_RECORDS { uuid id PK text trip_id text booking_id text segment_id text kind jsonb scheduled_departure timestamptz started_at timestamptz ended_at }
     DISRUPTION_ENTRIES { uuid id PK uuid record_id FK text kind "note or cost" text body numeric amount text currency timestamptz noted_at timestamptz created_at }
@@ -278,7 +278,7 @@ Workstream 3 (the ledger) needs only waves 0 to 2. It can start while waves 3 an
 | ~~How Edge Functions are deployed from the release workflow~~ | Written in #120: `release.yml` "Deploy Edge Functions", after the migrations. First real run pending the owner's secret and variable | #120 |
 | What a hibernating free-tier project does with a scheduled job and an inbound call | If it sleeps through them, the daily job and the calendar feed are unreliable on the free plan | #122 |
 | Netlify proxying `/api/calendar/<token>` to a Supabase function address, with private caching intact | If it cannot, the feed is a Netlify Function instead (the handbook's stated exception) | #120, #123 |
-| Frankfurter's dated-rate endpoint and how far back it goes | Decides the "rate unavailable" state in #96 | #96 |
+| ~~Frankfurter's dated-rate endpoint and how far back it goes~~ | Settled in #96 from its documentation: `/v1/<date>?base=EUR&symbols=USD`, with 1999-01-04 as its example date. The documentation does not say what it answers for a weekend or a future date, so the app records the `date` in the answer and never asks for a day after today. Not yet called from this app against the live service | #96 |
 | The live schema | Read on 28 Nov 2026: the live project is empty, so reconciling means applying the files once with `supabase db push`. See [`architecture.md`](../architecture.md#production-today) | #115 |
 | Two devices on one account editing the same trip's bookings | Reduced, not removed: a write now sends one column, not six. [0004](../decisions/0004-tables-for-new-data-one-action-one-row.md) says what would move bookings to a table | Watch |
 | The standalone work is large next to the features it supports | Eight M-sized stories and one L before or beside the first feature | The owner's call on order; wave 2 is the only hard gate |
