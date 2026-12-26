@@ -21,7 +21,7 @@ describe('loadIngestConfig', () => {
   });
 
   it('needs no key for the mock provider, which is how the function runs locally without one', () => {
-    expect(loadIngestConfig(env({ INGEST_SECRET: 's', INGEST_MODEL_PROVIDER: 'mock' }))).toMatchObject({
+    expect(loadIngestConfig(env({ INGEST_SECRET: 's', INGEST_PROVIDER: 'mock' }))).toMatchObject({
       provider: 'mock',
       anthropicApiKey: undefined,
     });
@@ -36,8 +36,8 @@ describe('loadIngestConfig', () => {
   });
 
   it('refuses an unknown provider', () => {
-    expect(() => loadIngestConfig(env({ INGEST_SECRET: 's', INGEST_MODEL_PROVIDER: 'gpt' }))).toThrow(
-      /INGEST_MODEL_PROVIDER/,
+    expect(() => loadIngestConfig(env({ INGEST_SECRET: 's', INGEST_PROVIDER: 'gpt' }))).toThrow(
+      /INGEST_PROVIDER/,
     );
   });
 });
