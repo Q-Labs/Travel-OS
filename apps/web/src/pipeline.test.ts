@@ -30,6 +30,15 @@ describe('the Netlify pipeline files', () => {
     expect(read('.github/workflows/deploy-preview.yml')).toMatch(/name: preview\b/);
   });
 
+  it('read the Netlify site ID as a repository variable, not a secret (handbook: secrets.md, #192)', () => {
+    // The site ID is not confidential, so the handbook stores it as a variable; a secret would hide it in logs.
+    for (const file of ['.github/workflows/deploy-preview.yml', '.github/workflows/release.yml']) {
+      const workflow = read(file);
+      expect(workflow, file).toContain('NETLIFY_SITE_ID: ${{ vars.NETLIFY_SITE_ID }}');
+      expect(workflow, file).not.toContain('secrets.NETLIFY_SITE_ID');
+    }
+  });
+
   it('make the preview from a demo build, so it never needs a database', () => {
     // The preview is the build the end-to-end job already made with VITE_DEMO=true.
     expect(read('playwright.config.ts')).toMatch(/VITE_DEMO: 'true'/);
