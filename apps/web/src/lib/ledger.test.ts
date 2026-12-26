@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { allocate, homeAmountAt, involves, ledgerFor, shareOut, spentByTrip, splitTravelers } from './ledger';
+import { allocate, homeAmountAt, involves, ledgerFor, priced, shareOut, spentByTrip, splitTravelers } from './ledger';
 import type { Expense, Settlement } from './types';
 
 const trip = { id: 'tr-1', travelers: ['t1', 't2', 't3'], budget_currency: 'USD' };
@@ -171,5 +171,24 @@ describe('spentByTrip', () => {
     expect(spentByTrip(trips, [expense({ amount: 0.1 }), expense({ amount: 0.2 }), yen])).toEqual({
       'tr-1': 0.3, 'tr-2': 1200, 'tr-3': 0,
     });
+  });
+});
+
+describe('priced', () => {
+  const euros = expense({ amount: 68, currency: 'EUR', home_amount: null });
+
+  it('records the home amount with the rate and the day it is from', () => {
+    expect(priced(euros, 'USD', { rate: 1.085, date: '2026-09-11' }))
+      .toMatchObject({ amount: 68, home_amount: 73.78, home_currency: 'USD', rate: 1.085, rate_date: '2026-09-11' });
+  });
+
+  it('records no home amount when there is no rate, rather than a guess', () => {
+    const old = { ...euros, home_amount: 73.78, rate: 1.085, rate_date: '2026-09-11' };
+    expect(priced(old, 'USD', null)).toMatchObject({ home_amount: null, rate: null, rate_date: null });
+  });
+
+  it('needs no rate in the trip’s own currency', () => {
+    expect(priced({ ...euros, currency: 'USD' }, 'USD', { rate: 9, date: '2026-09-11' }))
+      .toMatchObject({ home_amount: 68, rate: null, rate_date: null });
   });
 });
