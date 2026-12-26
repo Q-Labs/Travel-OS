@@ -160,6 +160,40 @@ describe('settling up (#97)', () => {
     expect(ids[2]).not.toBe(ids[0]);
   });
 
+  it('keeps the id of a payment that failed while others are recorded, so a lost reply is not recorded twice', async () => {
+    actions = { recordPayment };
+    recordPayment.mockResolvedValueOnce(offline);
+    show();
+    await pressAsync(owes(), 'Mark as paid: Dev pays Quincy');
+    await pressAsync(owes(), 'Mark as paid: Maren pays Quincy');
+    await pressAsync(owes(), 'Mark as paid: Dev pays Quincy');
+    const ids = recordPayment.mock.calls.map(([p]) => p.id);
+    expect(ids[2]).toBe(ids[0]);
+    expect(ids[1]).not.toBe(ids[0]);
+  });
+
+  it('keeps that id after the Budget tab was left and opened again', async () => {
+    actions = { recordPayment };
+    recordPayment.mockResolvedValue(offline);
+    show();
+    await pressAsync(owes(), 'Mark as paid: Dev pays Quincy');
+    fireEvent.click(screen.getByRole('tab', { name: /^Overview/ }));
+    fireEvent.click(screen.getByRole('tab', { name: /^Budget/ }));
+    press('Balances');
+    await pressAsync(owes(), 'Mark as paid: Dev pays Quincy');
+    expect(recordPayment.mock.calls[1][0].id).toBe(recordPayment.mock.calls[0][0].id);
+  });
+
+  it('uses a new id once the payment went through, so a later one does not replace it', async () => {
+    actions = { recordPayment };
+    recordPayment.mockResolvedValueOnce(offline);
+    show();
+    for (let i = 0; i < 3; i += 1) await pressAsync(owes(), 'Mark as paid: Dev pays Quincy');
+    const ids = recordPayment.mock.calls.map(([p]) => p.id);
+    expect(ids[1]).toBe(ids[0]);
+    expect(ids[2]).not.toBe(ids[0]);
+  });
+
   it('ignores a second press while the first is out', async () => {
     let answer: (r: Result<void>) => void = () => {};
     recordPayment.mockReturnValue(new Promise((resolve) => { answer = resolve; }));

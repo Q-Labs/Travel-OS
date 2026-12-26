@@ -365,6 +365,35 @@ describe('editing an expense (#96)', () => {
 });
 
 describe('deleting an expense (#96)', () => {
+  /** Opens the taxi, moves it to euros and presses Save while the rate is still on its way. */
+  async function saveWithoutAnAnswer() {
+    let answer: (q: RateQuote | null) => void = () => {};
+    vi.mocked(fetchRateOn).mockReturnValue(new Promise((resolve) => { answer = resolve; }));
+    showLedger({ expenses: [makeExpense({ description: 'Taxi' })] });
+    fireEvent.click(row(/Taxi/));
+    type('Currency', 'EUR');
+    await save();
+    return () => act(async () => answer({ rate: 1.1, date: '2026-04-10' }));
+  }
+
+  it('cannot start while a save is waiting for its rate', async () => {
+    const answer = await saveWithoutAnAnswer();
+    expect(screen.getByRole('button', { name: 'Delete expense' })).toBeDisabled();
+    await answer();
+    expect(screen.getByText('Saved.')).toBeInTheDocument();
+  });
+
+  it('stays deleted when the form was closed on a save that was waiting for its rate', async () => {
+    const answer = await saveWithoutAnAnswer();
+    press('Cancel');
+    fireEvent.click(row(/Taxi/));
+    press('Delete expense');
+    await act(async () => press('Delete'));
+    await answer();
+    expect(screen.getByText('No expenses yet')).toBeInTheDocument();
+    expect(screen.queryByText('Saved.')).not.toBeInTheDocument();
+  });
+
   it('asks first, and Keep it changes nothing', () => {
     showLedger({ expenses: [makeExpense({ description: 'Taxi', amount: 18 })] });
     fireEvent.click(row(/Taxi/));
