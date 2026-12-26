@@ -70,6 +70,7 @@ describe('who is on an expense', () => {
     const e = expense({ payer_id: 't1', split: { type: 'shares', parts: { t2: 1 } } });
     expect(splitTravelers(e)).toEqual(['t2']);
     expect(['t1', 't2', 't3'].filter((id) => involves(e, id))).toEqual(['t1', 't2']);
+    expect(splitTravelers(expense())).toEqual(['t1', 't2', 't3']);
     expect(splitTravelers(expense({ kind: 'opening', payer_id: null, split: null }))).toEqual([]);
   });
 });

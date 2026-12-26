@@ -17,7 +17,8 @@ export type RateTable = {
 /** How many decimal places a currency's smallest unit has: 2 for dollars, 0 for yen. A code nobody knows counts as 2. */
 export function minorDigits(currency: string): number {
   try {
-    return new Intl.NumberFormat('en-US', { style: 'currency', currency }).resolvedOptions().maximumFractionDigits ?? 2;
+    // A currency format always has this; the type allows for formats that do not.
+    return new Intl.NumberFormat('en-US', { style: 'currency', currency }).resolvedOptions().maximumFractionDigits!;
   } catch {
     return 2;
   }

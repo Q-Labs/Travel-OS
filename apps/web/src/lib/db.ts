@@ -1,6 +1,6 @@
 import type { Session } from '@supabase/supabase-js';
 import { supabase } from './supabase';
-import { INBOX, INSIGHTS, TRAVELERS, TRIPS, TRIP_DETAILS } from './data';
+import { EXPENSES, INBOX, INSIGHTS, SETTLEMENTS, TRAVELERS, TRIPS, TRIP_DETAILS } from './data';
 import { DEMO } from './demo';
 import { createMemoryPort } from './memoryPort';
 import { createSupabasePort } from './supabasePort';
@@ -89,6 +89,7 @@ export function subscribeAuthChange(
 const port = DEMO
   ? createMemoryPort({
       trips: TRIPS, tripDetails: TRIP_DETAILS, insights: INSIGHTS, inbox: INBOX, travelers: TRAVELERS,
+      expenses: EXPENSES, settlements: SETTLEMENTS,
       inboxToken: 'demo-token',
     })
   : createSupabasePort(supabase);

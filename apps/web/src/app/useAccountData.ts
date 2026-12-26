@@ -3,7 +3,7 @@ import { useCallback, useEffect, useRef, useState } from 'react';
 import type { DataPort, InboxChange } from '../lib/dataPort';
 import { fail, ok, type DataError, type Result } from '../lib/result';
 import { unreadableDetailIds } from '../lib/rows';
-import type { InboxItem, Insight, Traveler, Trip, TripDetail } from '../lib/types';
+import type { Expense, InboxItem, Insight, Settlement, Traveler, Trip, TripDetail } from '../lib/types';
 
 /** What the account loads and saves: its trips, their details, insights, inbox, routing token, and the trips whose stored detail lost something when read and so cannot be saved. */
 export type Account = {
@@ -15,12 +15,24 @@ export type Account = {
   /** The people on the account, as saved. The account holder may not be among them yet; see `withHolder`. */
   travelers: Traveler[];
   lockedDetails: string[];
+  /** Every trip's expenses, in the order they were added. */
+  expenses: Expense[];
+  /** The payments recorded between travelers. */
+  settlements: Settlement[];
+  /** Why the expenses and payments could not be read, or null when they could. The rest of the account still works without them. */
+  ledgerError: DataError | null;
+  /** How many expenses and payments were left out because they did not read. */
+  unreadableLedger: number;
 };
+
+/** The ledger's part of the account. */
+type LedgerPart = Pick<Account, 'expenses' | 'settlements' | 'ledgerError' | 'unreadableLedger'>;
 
 /** The parts of the data port the account needs. */
 export type AccountPort = Pick<
   DataPort,
   | 'fetchTrips' | 'fetchTripDetails' | 'fetchInsights' | 'fetchInboxItems' | 'fetchTravelers' | 'fetchInboxToken' | 'subscribeInbox'
+  | 'fetchExpenses' | 'fetchSettlements'
 >;
 
 /** One change to the account: how to save it, and what it does to the account once saved. */
@@ -32,19 +44,39 @@ export type Change = {
 /** Works out a change from the account as it stands when the change's turn comes, or returns null when there is nothing to do. */
 export type Op = (account: Account) => Change | null;
 
-const EMPTY: Account = { trips: [], tripDetails: {}, insights: [], inbox: [], inboxToken: null, travelers: [], lockedDetails: [] };
+const EMPTY_LEDGER: LedgerPart = { expenses: [], settlements: [], ledgerError: null, unreadableLedger: 0 };
+const EMPTY: Account = { trips: [], tripDetails: {}, insights: [], inbox: [], inboxToken: null, travelers: [], lockedDetails: [], ...EMPTY_LEDGER };
+
+/**
+ * Reads the expenses and the recorded payments. They come as a pair: balances
+ * from one without the other would be wrong, so if either fails there are none,
+ * and `ledgerError` says why. A failure here does not fail the account, because
+ * the trips are still worth showing (the Expenses screen has its own error).
+ */
+async function loadLedger(port: AccountPort, userId: string): Promise<LedgerPart> {
+  const [expenses, settlements] = await Promise.all([port.fetchExpenses(userId), port.fetchSettlements(userId)]);
+  if (!expenses.ok) return { ...EMPTY_LEDGER, ledgerError: expenses.error };
+  if (!settlements.ok) return { ...EMPTY_LEDGER, ledgerError: settlements.error };
+  const unreadable = [...expenses.data.unreadable, ...settlements.data.unreadable];
+  if (unreadable.length > 0) console.warn('[app] unreadable ledger rows:', unreadable);
+  return {
+    expenses: expenses.data.value, settlements: settlements.data.value,
+    ledgerError: null, unreadableLedger: unreadable.length,
+  };
+}
 
 /**
  * Loads one user's account through the port. A new account is empty: nothing is
  * ever written into it that the user did not put there (#136). If any read
- * fails the whole load fails with that error: a screen must say "could not
+ * but the ledger's fails the whole load fails with that error: a screen must say "could not
  * load", not show a partial account. Rows that did not match their schema are
  * left out and logged.
  */
 async function loadAccount(port: AccountPort, userId: string): Promise<Result<Account>> {
-  const [trips, details, insights, inbox, travelers, token] = await Promise.all([
+  const [trips, details, insights, inbox, travelers, token, ledger] = await Promise.all([
     port.fetchTrips(userId), port.fetchTripDetails(userId), port.fetchInsights(userId),
     port.fetchInboxItems(userId), port.fetchTravelers(userId), port.fetchInboxToken(userId),
+    loadLedger(port, userId),
   ]);
   if (!trips.ok) return trips;
   if (!details.ok) return details;
@@ -63,6 +95,7 @@ async function loadAccount(port: AccountPort, userId: string): Promise<Result<Ac
     travelers: travelers.data.value,
     inboxToken: token.data,
     lockedDetails: [...unreadableDetailIds(details.data.unreadable)],
+    ...ledger,
   });
 }
 
@@ -215,7 +248,19 @@ export function useAccountData({ userId, port, initial }: {
     ).finally(() => { inFlight.current -= 1; });
   };
 
+  const [ledgerLoading, setLedgerLoading] = useState(false);
+  /** Reads the ledger again after it failed, without touching the rest of the account. */
+  const reloadLedger = async () => {
+    if (userId === null) return;
+    setLedgerLoading(true);
+    const ledger = await loadLedger(port, userId);
+    setLedgerLoading(false);
+    if (latestUser.current === userId) update((a) => ({ ...a, ...ledger }));
+  };
+
   return {
+    ledgerLoading,
+    reloadLedger,
     account: held.owner === userId ? held.account : EMPTY,
     loading: userId !== null && query.isPending,
     loadError: query.error ?? null,

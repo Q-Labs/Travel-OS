@@ -1,5 +1,5 @@
 import type {
-  Traveler, Trip, TripDetail, Insight, InboxItem,
+  Expense, ExpenseSplit, Settlement, Traveler, Trip, TripDetail, Insight, InboxItem,
 } from './types';
 
 /** The fixture travelers. */
@@ -330,6 +330,64 @@ export const TRIP_DETAILS: Record<string, TripDetail> = {
     ],
   },
 };
+
+/** A fixture row's id: ledger ids are UUIDs. */
+const ledgerId = (n: number) => `00000000-0000-4000-8000-${String(n).padStart(12, '0')}`;
+const bothOfUs: ExpenseSplit = { type: 'equal', among: ['t1', 't2'] };
+
+/** A fixture expense paid in dollars, on a trip budgeted in dollars. */
+function dollars(
+  n: number, trip_id: string, spent_on: string, category: string, description: string, amount: number,
+  payer_id: string, split: ExpenseSplit = bothOfUs,
+): Expense {
+  return {
+    id: ledgerId(n), trip_id, kind: 'expense', description, amount, currency: 'USD', spent_on, category, payer_id, split,
+    home_amount: amount, home_currency: 'USD', rate: null, rate_date: null, from_booking: false,
+  };
+}
+
+/** A fixture total typed before expenses were tracked: it has no payer and no split. */
+function carriedOver(n: number, trip_id: string, spent_on: string, amount: number): Expense {
+  return {
+    ...dollars(n, trip_id, spent_on, 'Other', 'Spent before expenses were tracked', amount, 't1'),
+    kind: 'opening', payer_id: null, split: null,
+  };
+}
+
+/** The fixture expenses. What each trip has "spent" is worked out from these. */
+export const EXPENSES: Expense[] = [
+  { ...dollars(1, 'tr-lisbon', '2026-03-02', 'Flights', 'EWR → LIS', 1200, 't1'), from_booking: true },
+  {
+    ...dollars(2, 'tr-lisbon', '2026-03-06', 'Flights', 'Seats and bags', 200, 't2'),
+    currency: 'EUR', home_amount: 220, rate: 1.1, rate_date: '2026-03-06',
+  },
+  { ...dollars(3, 'tr-iceland', '2026-02-11', 'Flights', 'EWR → KEF (×4)', 3120, 't1'), from_booking: true },
+  { ...dollars(4, 'tr-iceland', '2026-02-14', 'Lodging', '101 Hotel · 3 nights', 1890, 't2'), from_booking: true },
+  { ...dollars(5, 'tr-iceland', '2026-02-14', 'Lodging', 'Hotel Vík · 3 nights', 1240, 't1'), from_booking: true },
+  dollars(6, 'tr-iceland', '2026-03-01', 'Transport', 'Dacia Duster 4×4, deposit', 1070, 't2'),
+  { ...dollars(7, 'tr-iceland', '2026-03-20', 'Activities', 'Glacier hike · family of 4', 520, 't1'), from_booking: true },
+  { ...dollars(8, 'tr-mexico', '2026-02-20', 'Flights', 'EWR → OAX', 980, 't1'), from_booking: true },
+  { ...dollars(9, 'tr-mexico', '2026-02-22', 'Lodging', 'Casa Antonieta · 7 nights', 1820, 't1'), from_booking: true },
+  dollars(10, 'tr-mexico', '2026-03-15', 'Activities', 'Mezcal tour, driver and cooking class', 580, 't2', { type: 'exact', parts: { t1: 290, t2: 290 } }),
+  {
+    ...dollars(11, 'tr-mexico', '2026-04-08', 'Food', 'Criollo, opening night', 3600, 't2', { type: 'shares', parts: { t1: 1, t2: 1 } }),
+    currency: 'MXN', home_amount: 180, rate: 0.05, rate_date: '2026-04-08',
+  },
+  {
+    ...dollars(12, 'tr-mexico', '2026-04-08', 'Transport', 'Airport transfers', 2400, 't2'),
+    currency: 'MXN', home_amount: 120, rate: 0.05, rate_date: '2026-04-08',
+  },
+  carriedOver(13, 'tr-hyrox', '2026-01-18', 1950),
+  carriedOver(14, 'tr-catskills', '2026-03-30', 820),
+  carriedOver(15, 'tr-rome', '2025-10-20', 10240),
+  carriedOver(16, 'tr-boston', '2025-04-22', 1720),
+  carriedOver(17, 'tr-banff', '2025-07-10', 5180),
+];
+
+/** The fixture payments between travelers. */
+export const SETTLEMENTS: Settlement[] = [
+  { id: ledgerId(101), trip_id: 'tr-mexico', from_traveler: 't2', to_traveler: 't1', amount: 500, currency: 'USD', paid_on: '2026-04-10' },
+];
 
 /** The fixture insights, shown when no database is connected. */
 export const INSIGHTS: Insight[] = [
