@@ -3,12 +3,12 @@ import { act, renderHook, waitFor } from '@testing-library/react';
 import { describe, expect, it, vi } from 'vitest';
 import { INBOX, INSIGHTS, TRAVELERS, TRIPS, TRIP_DETAILS } from '../lib/data';
 import { createMemoryPort } from '../lib/memoryPort';
-import { ok, type Result } from '../lib/result';
-import type { InboxItem, Trip } from '../lib/types';
+import { fail, ok, type Result } from '../lib/result';
+import type { Expense, InboxItem, Settlement, Trip } from '../lib/types';
 import { useAccountData, type Account, type AccountPort } from './useAccountData';
 
 const seed = { trips: TRIPS, tripDetails: TRIP_DETAILS, insights: INSIGHTS, inbox: INBOX, travelers: TRAVELERS };
-const local: Account = { trips: [], tripDetails: {}, insights: [], inbox: [], inboxToken: null, travelers: [], lockedDetails: [] };
+const local: Account = { trips: [], tripDetails: {}, insights: [], inbox: [], inboxToken: null, travelers: [], lockedDetails: [], expenses: [], settlements: [], ledgerError: null, unreadableLedger: 0 };
 /** How a test's changes are saved. Tests replace it to make a save wait or fail. */
 let upsert: (userId: string, trip: Trip) => Promise<Result<void>>;
 const rename = (id: string, destination: string) => (a: Account) => {
@@ -29,6 +29,16 @@ const signedIn = (overrides: Partial<AccountPort> = {}, userId: string | null = 
       useAccountData({ userId: props.userId, port: { ...port, ...overrides } as AccountPort, initial: local }),
     { initialProps: { userId } },
   );
+};
+const expense: Expense = {
+  id: '00000000-0000-4000-8000-000000000001', trip_id: 'tr-lisbon', kind: 'expense', description: 'Dinner',
+  amount: 40, currency: 'USD', spent_on: '2026-09-13', category: 'Food', payer_id: 't1',
+  split: { type: 'equal', among: ['t1', 't2'] }, home_amount: 40, home_currency: 'USD',
+  rate: null, rate_date: null, from_booking: false,
+};
+const settlement: Settlement = {
+  id: '00000000-0000-4000-8000-000000000002', trip_id: 'tr-lisbon', from_traveler: 't2', to_traveler: 't1',
+  amount: 20, currency: 'USD', paid_on: '2026-09-14',
 };
 const newItem: InboxItem = {
   id: 'in-new', source: 'email', vendor: 'AA', subject: 'Flight', from: 'a@a.com',
@@ -341,5 +351,85 @@ describe('signing out', () => {
     rerender({ userId: null });
     expect(result.current.account.trips).toEqual([]);
     expect(result.current.account.lockedDetails).toEqual([]);
+  });
+});
+
+describe('the expense ledger (#93)', () => {
+  const down = async () => fail('read_failed', 'ledger down');
+  const loaded = { fetchExpenses: async () => ok({ value: [expense], unreadable: [] }), fetchSettlements: async () => ok({ value: [settlement], unreadable: [] }) };
+
+  it('loads with the account', async () => {
+    const { result } = signedIn(loaded);
+    await waitFor(() => expect(result.current.account.expenses).toEqual([expense]));
+    expect(result.current.account.settlements).toEqual([settlement]);
+    expect(result.current.account.ledgerError).toBeNull();
+  });
+
+  it.each(['fetchExpenses', 'fetchSettlements'] as const)(
+    'when %s fails, leaves the rest of the account usable and says why, with no half of a ledger',
+    async (name) => {
+      const { result } = signedIn({ ...loaded, [name]: down });
+      await waitFor(() => expect(result.current.account.trips).toEqual(TRIPS));
+      expect(result.current.loadError).toBeNull();
+      expect(result.current.account.ledgerError).toEqual({ code: 'read_failed', message: 'ledger down' });
+      expect(result.current.account.expenses).toEqual([]);
+      expect(result.current.account.settlements).toEqual([]);
+    },
+  );
+
+  it('reads only the ledger again when asked, and says so while it does', async () => {
+    let failing = true;
+    let release = () => {};
+    const { result } = signedIn({
+      ...loaded,
+      fetchExpenses: async () => {
+        if (failing) return fail('offline', 'no');
+        await new Promise<void>((resolve) => { release = resolve; });
+        return ok({ value: [expense], unreadable: [] });
+      },
+    });
+    await waitFor(() => expect(result.current.account.ledgerError).not.toBeNull());
+    const trips = vi.spyOn(port, 'fetchTrips');
+    failing = false;
+    act(() => { void result.current.reloadLedger(); });
+    expect(result.current.ledgerLoading).toBe(true);
+    await act(async () => { release(); });
+    await waitFor(() => expect(result.current.ledgerLoading).toBe(false));
+    expect(result.current.account.expenses).toEqual([expense]);
+    expect(result.current.account.ledgerError).toBeNull();
+    expect(trips).not.toHaveBeenCalled();
+  });
+
+  it('drops a ledger that arrives after its user signed out', async () => {
+    let release = () => {};
+    let calls = 0;
+    const { result, rerender } = signedIn({
+      ...loaded,
+      fetchExpenses: async () => {
+        calls += 1;
+        if (calls === 1) return fail('offline', 'no');
+        await new Promise<void>((resolve) => { release = resolve; });
+        return ok({ value: [expense], unreadable: [] });
+      },
+    });
+    await waitFor(() => expect(result.current.account.ledgerError).not.toBeNull());
+    let done: Promise<void> = Promise.resolve();
+    act(() => { done = result.current.reloadLedger(); });
+    rerender({ userId: null });
+    await act(async () => { release(); await done; });
+    expect(result.current.account.expenses).toEqual([]);
+  });
+
+  it('has nothing to read again with nobody signed in', async () => {
+    const { result } = signedIn({ fetchExpenses: down }, null);
+    await act(async () => { await result.current.reloadLedger(); });
+    expect(result.current.account).toEqual(local);
+  });
+
+  it('counts the rows it could not read', async () => {
+    vi.spyOn(console, 'warn').mockImplementation(() => {});
+    const bad = { table: 'expenses', id: 'x', path: 'amount', message: 'bad' };
+    const { result } = signedIn({ ...loaded, fetchExpenses: async () => ok({ value: [expense], unreadable: [bad, bad] }) });
+    await waitFor(() => expect(result.current.account.unreadableLedger).toBe(2));
   });
 });

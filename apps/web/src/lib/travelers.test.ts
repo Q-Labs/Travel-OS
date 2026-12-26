@@ -9,7 +9,7 @@ import {
   validateTravelerName,
   withHolder,
 } from './travelers';
-import type { Traveler, Trip, TripDetail } from './types';
+import type { Expense, Settlement, Traveler, Trip, TripDetail } from './types';
 
 const maren: Traveler = { id: 'tv-2', name: 'Maren', relationship: 'spouse', initials: 'M' };
 const you: Traveler = { id: 't1', name: 'Quincy', relationship: 'self', initials: 'Q' };
@@ -63,35 +63,49 @@ describe('the account holder', () => {
 });
 
 describe('travelerUsage', () => {
-  it('counts the trips, bookings and expenses a traveler is on', () => {
-    const trips = [trip('a', ['tv-2', 't1']), trip('b', ['t1']), trip('c', ['tv-2'])];
-    const details = {
-      a: detail({ bookings: [booking(['tv-2']), booking(['t1']), booking(undefined)], splits: [{ travelerId: 'tv-2', paid: 5, share: 5 }] }),
-      c: detail({ bookings: [booking(['tv-2', 't1'])], splits: [{ travelerId: 'tv-2', paid: 0, share: 0 }, { travelerId: 't1', paid: 0, share: 0 }] }),
+  const expense = (payer: string | null, among: string[]): Expense => ({
+    id: 'e', trip_id: 'a', kind: payer === null ? 'opening' : 'expense', description: 'x', amount: 1, currency: 'USD',
+    spent_on: '2026-01-01', category: 'Food', payer_id: payer, split: payer === null ? null : { type: 'equal', among },
+    home_amount: 1, home_currency: 'USD', rate: null, rate_date: null, from_booking: false,
+  });
+  const paid = (from: string, to: string): Settlement => ({
+    id: 's', trip_id: 'a', from_traveler: from, to_traveler: to, amount: 1, currency: 'USD', paid_on: '2026-01-01',
+  });
+
+  it('counts the trips, bookings, expenses and payments a traveler is on', () => {
+    const used = {
+      trips: [trip('a', ['tv-2', 't1']), trip('b', ['t1']), trip('c', ['tv-2'])],
+      details: {
+        a: detail({ bookings: [booking(['tv-2']), booking(['t1']), booking(undefined)] }),
+        c: detail({ bookings: [booking(['tv-2', 't1'])] }),
+      },
+      expenses: [expense('tv-2', ['t1']), expense('t1', ['t1', 'tv-2']), expense(null, [])],
+      settlements: [paid('tv-2', 't1'), paid('t1', 't5')],
     };
-    expect(travelerUsage('tv-2', trips, details)).toEqual({ trips: 2, bookings: 2, expenses: 2 });
-    expect(travelerUsage('t1', trips, details)).toEqual({ trips: 2, bookings: 2, expenses: 1 });
-    expect(travelerUsage('nobody', trips, details)).toEqual({ trips: 0, bookings: 0, expenses: 0 });
+    expect(travelerUsage('tv-2', used)).toEqual({ trips: 2, bookings: 2, expenses: 2, payments: 1 });
+    expect(travelerUsage('t5', used)).toEqual({ trips: 0, bookings: 0, expenses: 0, payments: 1 });
+    expect(travelerUsage('nobody', used)).toEqual({ trips: 0, bookings: 0, expenses: 0, payments: 0 });
   });
 });
 
 describe('removalBlock', () => {
-  it('says how many bookings and expenses a traveler is on', () => {
-    expect(removalBlock('Maren', { trips: 1, bookings: 2, expenses: 1 }))
+  const usage = { trips: 0, bookings: 0, expenses: 0, payments: 0 };
+  it('says how many bookings, expenses and payments a traveler is on', () => {
+    expect(removalBlock('Maren', { ...usage, trips: 1, bookings: 2, expenses: 1 }))
       .toBe('Maren is on 2 bookings and 1 expense, so cannot be removed.');
-    expect(removalBlock('Maren', { trips: 0, bookings: 1, expenses: 0 }))
-      .toBe('Maren is on 1 booking, so cannot be removed.');
-    expect(removalBlock('Maren', { trips: 0, bookings: 0, expenses: 3 }))
-      .toBe('Maren is on 3 expenses, so cannot be removed.');
+    expect(removalBlock('Maren', { ...usage, bookings: 1 })).toBe('Maren is on 1 booking, so cannot be removed.');
+    expect(removalBlock('Maren', { ...usage, bookings: 1, expenses: 3, payments: 1 }))
+      .toBe('Maren is on 1 booking, 3 expenses and 1 recorded payment, so cannot be removed.');
+    expect(removalBlock('Maren', { ...usage, payments: 2 })).toBe('Maren is on 2 recorded payments, so cannot be removed.');
   });
-  it('is null for a traveler on no booking and no expense, even if on trips', () => {
-    expect(removalBlock('Maren', { trips: 2, bookings: 0, expenses: 0 })).toBeNull();
+  it('is null for a traveler on none of them, even if on trips', () => {
+    expect(removalBlock('Maren', { ...usage, trips: 2 })).toBeNull();
   });
 });
 
 describe('unreadableBlock', () => {
   it('refuses removal while some details could not be read, since usage cannot be established', () => {
-    expect(unreadableBlock('Maren', 1)).toBe("Some trip details could not be read, so we can't tell whether Maren is on a booking or an expense. Reload and try again.");
+    expect(unreadableBlock('Maren', 1)).toBe("Some trip details or expenses could not be read, so we can't tell whether Maren is on a booking or an expense. Reload and try again.");
     expect(unreadableBlock('Maren', 0)).toBeNull();
   });
 });
