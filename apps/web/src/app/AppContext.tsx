@@ -24,7 +24,8 @@ import {
 } from '../lib/db';
 import { DEMO_TODAY, startOfDay } from '../lib/clock';
 import { DEMO } from '../lib/demo';
-import { spentByTrip } from '../lib/ledger';
+import type { RateQuote } from '../lib/clients/frankfurter';
+import { priced, spentByTrip, stillNeedsRate } from '../lib/ledger';
 import { fail, type DataError, type Result } from '../lib/result';
 import type { AccentKey } from '../lib/accents';
 import { holderFromEmail, initialsOf, removalBlock, travelerUsage, unreadableBlock, withHolder } from '../lib/travelers';
@@ -120,6 +121,8 @@ type AppActions = {
   saveTraveler: (traveler: Traveler) => Promise<Result<void>>;
   /** Adds an expense, or changes the one with the same id. The result says whether the server confirmed it; a failure is left to the form to show. */
   saveExpense: (expense: Expense) => Promise<Result<void>>;
+  /** Records a rate on an expense that had none, on the expense as it stands when the save runs. Does nothing when `asked`, the expense the rate was looked up for, has been removed, priced, or moved to another currency or day since. */
+  priceExpense: (asked: Expense, homeCurrency: string, quote: RateQuote) => Promise<Result<void>>;
   /** Removes an expense. A failure is left to the sheet to show. */
   removeExpense: (id: string) => Promise<Result<void>>;
   /** Records that one traveler paid another. No money moves. A failure is left to the screen to show. */
@@ -354,13 +357,24 @@ export function AppProvider({ children, initial }: { children: React.ReactNode; 
   const put = <T extends { id: string }>(rows: T[], row: T): T[] =>
     rows.some((r) => r.id === row.id) ? rows.map((r) => (r.id === row.id ? row : r)) : [...rows, row];
 
-  // The ledger's four actions are each one write to one row (decision 0004). The
+  // The ledger's actions are each one write to one row (decision 0004). The
   // screen that takes the action shows its own error, so the page does not.
   const saveExpense = (expense: Expense) =>
     commit(() => ({
       run: (uid) => upsertExpense(uid, expense),
       apply: (acct) => ({ ...acct, expenses: put(acct.expenses, expense) }),
     }), { quiet: true });
+
+  const priceExpense = (asked: Expense, homeCurrency: string, quote: RateQuote) =>
+    commit((a) => {
+      const now = a.expenses.find((e) => e.id === asked.id);
+      if (!stillNeedsRate(now, asked, homeCurrency)) return null;
+      const expense = priced(now, homeCurrency, quote);
+      return {
+        run: (uid) => upsertExpense(uid, expense),
+        apply: (acct) => ({ ...acct, expenses: put(acct.expenses, expense) }),
+      };
+    }, { quiet: true });
 
   const removeExpense = (id: string) =>
     commit(() => ({
@@ -416,7 +430,7 @@ export function AppProvider({ children, initial }: { children: React.ReactNode; 
         expenses, settlements, spentOn, ledgerError, unreadableLedger,
         ledgerLoading: data.ledgerLoading || (initial?.ledgerLoading ?? false),
         reloadLedger: () => void data.reloadLedger(),
-        saveExpense, removeExpense, recordPayment, removePayment,
+        saveExpense, priceExpense, removeExpense, recordPayment, removePayment,
         moveStage, updateTrip, addTrip, togglePacked, toggleBookingStatus,
         dismissInsight, dismissInboxItem, assignInboxItem,
         setSearch, toggleCategoryFilter,

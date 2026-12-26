@@ -89,6 +89,16 @@ export function priced(expense: Expense, homeCurrency: string, quote: RateQuote 
   return { ...base, home_amount: homeAmountAt(expense.amount, quote.rate, homeCurrency), rate: quote.rate, rate_date: quote.date };
 }
 
+/**
+ * Whether a rate asked for on behalf of `asked` still fits the expense as it is
+ * now. The answer can take seconds, and by then the expense may be gone, priced,
+ * or in another currency or on another day.
+ */
+export function stillNeedsRate(now: Expense | undefined, asked: Expense, homeCurrency: string): now is Expense {
+  return now !== undefined && now.currency === asked.currency && now.spent_on === asked.spent_on
+    && homeUnits(now, homeCurrency) === null;
+}
+
 /** The travelers an expense is split between. */
 export function splitTravelers(expense: Expense): string[] {
   if (expense.split === null) return [];

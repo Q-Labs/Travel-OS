@@ -1,6 +1,5 @@
 import { useState } from 'react';
 import { fetchRateOn } from '../lib/clients/frankfurter';
-import { priced } from '../lib/ledger';
 import type { Expense } from '../lib/types';
 import { useApp } from './AppContext';
 import { rateDay } from './useDatedRate';
@@ -8,11 +7,11 @@ import { notSavedMessage } from './useSubmit';
 
 /**
  * Looks up the rate again for expenses that were saved without one, and saves
- * each with what it finds. `outcome` says why some are still without one, or is
+ * each with what it finds. An edit or a delete made meanwhile wins (`priceExpense`). `outcome` says why some are still without one, or is
  * empty.
  */
 export function useRateRetry(unconverted: readonly Expense[], homeCurrency: string) {
-  const { saveExpense, today } = useApp();
+  const { priceExpense, today } = useApp();
   const [pending, setPending] = useState(false);
   const [outcome, setOutcome] = useState('');
 
@@ -26,7 +25,7 @@ export function useRateRetry(unconverted: readonly Expense[], homeCurrency: stri
         said = 'Still no rate. Try again later, or enter one.';
         continue;
       }
-      const saved = await saveExpense(priced(expense, homeCurrency, quote));
+      const saved = await priceExpense(expense, homeCurrency, quote);
       if (!saved.ok) said = notSavedMessage(saved.error);
     }
     setOutcome(said);

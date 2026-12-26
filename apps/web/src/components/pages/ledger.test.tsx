@@ -181,7 +181,7 @@ describe('an expense with no exchange rate (#95)', () => {
   }
   const edit = async (label: string, value: string) => {
     fireEvent.click(row(/Fado night/));
-    fireEvent.change(screen.getByLabelText(label), { target: { value } });
+    fireEvent.change(await screen.findByLabelText(label), { target: { value } });
     await act(async () => press('Save expense'));
   };
 
