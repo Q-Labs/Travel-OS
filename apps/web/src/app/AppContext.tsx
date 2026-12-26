@@ -127,6 +127,8 @@ type AppActions = {
   removeExpense: (id: string) => Promise<Result<void>>;
   /** Records that one traveler paid another. No money moves. A failure is left to the screen to show. */
   recordPayment: (payment: Settlement) => Promise<Result<void>>;
+  /** The ids of payments that were sent and not confirmed, by trip and pair of travelers. Kept here so that leaving the Budget tab does not forget one that may have reached the server. */
+  unconfirmedPayments: Map<string, string>;
   /** Takes a recorded payment back. */
   removePayment: (id: string) => Promise<Result<void>>;
   /** Reads the expenses and payments again, after a failed read. */
@@ -382,6 +384,7 @@ export function AppProvider({ children, initial }: { children: React.ReactNode; 
       apply: (acct) => ({ ...acct, expenses: acct.expenses.filter((e) => e.id !== id) }),
     }), { quiet: true });
 
+  const [unconfirmedPayments] = useState(() => new Map<string, string>());
   const recordPayment = (payment: Settlement) =>
     commit(() => ({
       run: (uid) => upsertSettlement(uid, payment),
@@ -430,7 +433,7 @@ export function AppProvider({ children, initial }: { children: React.ReactNode; 
         expenses, settlements, spentOn, ledgerError, unreadableLedger,
         ledgerLoading: data.ledgerLoading || (initial?.ledgerLoading ?? false),
         reloadLedger: () => void data.reloadLedger(),
-        saveExpense, priceExpense, removeExpense, recordPayment, removePayment,
+        saveExpense, priceExpense, removeExpense, recordPayment, removePayment, unconfirmedPayments,
         moveStage, updateTrip, addTrip, togglePacked, toggleBookingStatus,
         dismissInsight, dismissInboxItem, assignInboxItem,
         setSearch, toggleCategoryFilter,

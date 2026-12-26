@@ -184,6 +184,19 @@ describe('settling up (#97)', () => {
     expect(recordPayment.mock.calls[1][0].id).toBe(recordPayment.mock.calls[0][0].id);
   });
 
+  it('uses a new id when the lost payment turns up on a reload, because that one is recorded', async () => {
+    actions = { recordPayment };
+    recordPayment.mockResolvedValueOnce(offline);
+    show();
+    await pressAsync(owes(), 'Mark as paid: Dev pays Quincy');
+    const lost = recordPayment.mock.calls[0][0];
+    actions = { recordPayment, settlements: [{ ...lost, amount: 10 }] };
+    press('Expenses');
+    press('Balances');
+    await pressAsync(owes(), 'Mark as paid: Dev pays Quincy');
+    expect(recordPayment.mock.calls[1][0].id).not.toBe(lost.id);
+  });
+
   it('uses a new id once the payment went through, so a later one does not replace it', async () => {
     actions = { recordPayment };
     recordPayment.mockResolvedValueOnce(offline);

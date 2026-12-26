@@ -16,30 +16,36 @@ const WORDS = {
 /**
  * Records a payment between travelers, or takes one back (#97). Nothing shows as
  * paid until the server confirms it. When it does not go through, `failed` says
- * why and runs the same thing again. A payment that failed keeps its id, also
- * when its own button is pressed again, so a lost reply never records it twice.
+ * why and runs the same thing again. A payment that failed may still have
+ * reached the server, so its id is kept until one between the same two people
+ * goes through: the next try replaces that row instead of adding a second.
  */
 export function useRecordPayments(trip: Pick<Trip, 'id' | 'budget_currency'>) {
-  const { recordPayment, removePayment, notify, today } = useApp();
+  const { recordPayment, removePayment, unconfirmedPayments, settlements, notify, today } = useApp();
   const [busy, setBusy] = useState(false);
   const [failure, setFailure] = useState<{ job: Job; message: string } | null>(null);
 
+  const pairOf = (p: Settlement) => [trip.id, ...[p.from_traveler, p.to_traveler].sort()].join('|');
+
   const start = async (job: Job) => {
     setBusy(true);
+    if (job.kind === 'record') unconfirmedPayments.set(pairOf(job.payment), job.payment.id);
     const result = job.kind === 'record' ? await recordPayment(job.payment) : await removePayment(job.payment.id);
     setBusy(false);
     setFailure(result.ok ? null : { job, message: `${WORDS[job.kind].failed} ${result.error.message}` });
+    if (result.ok && job.kind === 'record') unconfirmedPayments.delete(pairOf(job.payment));
     if (result.ok) notify(WORDS[job.kind].done);
   };
 
   const markPaid = ({ from, to, amount }: SuggestedPayment) => {
-    const next: Omit<Settlement, 'id'> = {
-      trip_id: trip.id, from_traveler: from, to_traveler: to,
+    const next: Settlement = {
+      id: crypto.randomUUID(), trip_id: trip.id, from_traveler: from, to_traveler: to,
       amount: fromMinor(amount, trip.budget_currency), currency: trip.budget_currency, paid_on: isoDate(today),
     };
-    const last = failure?.job.kind === 'record' ? failure.job.payment : null;
-    const same = last !== null && last.from_traveler === from && last.to_traveler === to && last.amount === next.amount;
-    void start({ kind: 'record', payment: same ? last : { ...next, id: crypto.randomUUID() } });
+    const sent = unconfirmedPayments.get(pairOf(next));
+    // One that a reload has since shown is recorded: this is another payment.
+    const reuse = sent !== undefined && !settlements.some((s) => s.id === sent);
+    void start({ kind: 'record', payment: reuse ? { ...next, id: sent } : next });
   };
 
   const undo = (payment: Settlement) => void start({ kind: 'undo', payment });

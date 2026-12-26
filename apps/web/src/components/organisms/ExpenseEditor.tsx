@@ -1,4 +1,4 @@
-import { useRef, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { Button, Input } from '@q-labs/cobalt';
 import { useApp } from '../../app/AppContext';
 import { rateDay, useDatedRate } from '../../app/useDatedRate';
@@ -7,6 +7,7 @@ import { CURRENCIES, fmtMoneyExact, fmtMoneyIn, fmtRate, minorDigits, parseAmoun
 import type { RateQuote } from '../../lib/clients/frankfurter';
 import { isoDate } from '../../lib/clock';
 import { homeAmountAt, priced, splitTravelers } from '../../lib/ledger';
+import { fail } from '../../lib/result';
 import { draftFrom, splitFrom } from '../../lib/splitDraft';
 import { travelerName } from '../../lib/travelers';
 import type { Booking, Expense, Traveler, Trip } from '../../lib/types';
@@ -99,6 +100,13 @@ export function ExpenseEditor({ trip, categories, travelers, expense, booking, o
   const [tried, setTried] = useState(false);
   const [deleting, setDeleting] = useState(false);
   const savedWithoutRate = useRef(false);
+  // Closing the form gives up a save that is still waiting for its rate: by the
+  // time the rate comes, the expense may have been changed or deleted.
+  const closed = useRef(false);
+  useEffect(() => {
+    closed.current = false;
+    return () => { closed.current = true; };
+  }, []);
 
   const { currency, spentOn } = fields;
   const rate = useDatedRate({
@@ -132,6 +140,7 @@ export function ExpenseEditor({ trip, categories, travelers, expense, booking, o
   const saving = useSubmit(
     async () => {
       const used = handQuote ?? await rate.settled();
+      if (closed.current) return fail('invalid', 'The form was closed.');
       const next = priced({
         id: expense?.id ?? newExpenseId,
         trip_id: trip.id,
@@ -242,7 +251,7 @@ export function ExpenseEditor({ trip, categories, travelers, expense, booking, o
               : <p className="ledger-note">Counts toward spent. Not in balances until someone is named as the payer.</p>}
             {expense && (
               <div>
-                <Button type="button" variant="ghost" onClick={() => setDeleting(true)}>Delete expense</Button>
+                <Button type="button" variant="ghost" disabled={saving.pending} onClick={() => setDeleting(true)}>Delete expense</Button>
               </div>
             )}
           </div>
