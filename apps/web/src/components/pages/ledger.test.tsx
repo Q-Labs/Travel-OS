@@ -74,9 +74,9 @@ describe('the expenses list (#95)', () => {
     expect(screen.getByText('6 expenses, in USD')).toBeInTheDocument();
   });
 
-  it('groups expenses by day, newest first, each day with its own total', () => {
+  it('groups expenses by day, newest first and the last one added on top, each day with its own total', () => {
     show();
-    expect(listed()).toEqual(['Surf lesson', 'Van to dinner', 'Groceries', 'Museum', 'BA 501', 'Spent before expenses were tracked']);
+    expect(listed()).toEqual(['Surf lesson', 'Groceries', 'Van to dinner', 'Museum', 'BA 501', 'Spent before expenses were tracked']);
     const days = [...list().querySelectorAll('.expense-day-head')].map((d) => d.textContent);
     expect(days.slice(0, 2)).toEqual(['Sun, Apr 12$90.00', 'Sat, Apr 11$113.78']);
   });

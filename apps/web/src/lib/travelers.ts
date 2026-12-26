@@ -80,3 +80,8 @@ export function removalBlock(name: string, usage: TravelerUsage): string | null 
   const list = parts.length === 1 ? last : `${parts.slice(0, -1).join(', ')} and ${last}`;
   return `${name} is on ${list}, so cannot be removed.`;
 }
+
+/** The name to show for a traveler id. An old record can name someone who is no longer on the account. */
+export function travelerName(travelers: readonly Traveler[], id: string): string {
+  return travelers.find((t) => t.id === id)?.name ?? 'Former traveler';
+}

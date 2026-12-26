@@ -13,7 +13,7 @@ import { PhoneTripBar } from '../molecules/PhoneTripBar';
 import { ProgressRow } from '../molecules/ProgressRow';
 import { TripStat } from '../molecules/TripStat';
 import { BookingsPanel } from './BookingsPanel';
-import { BudgetPanel } from './BudgetPanel';
+import { LedgerPanel } from './LedgerPanel';
 import { Button, ProgressMini } from '@q-labs/cobalt';
 
 type TripDetailTab = 'overview' | 'itinerary' | 'bookings' | 'budget' | 'packing' | 'documents' | 'notes';
@@ -294,7 +294,7 @@ export function TripDetailContent({
 
         {tab === 'bookings' && <BookingsPanel detail={detail} tripId={trip.id} currency={trip.budget_currency} onToggleStatus={toggleBookingStatus} />}
 
-        {tab === 'budget' && <BudgetPanel trip={trip} lines={detail.budget_breakdown} ledger={ledger} />}
+        {tab === 'budget' && <LedgerPanel trip={trip} lines={detail.budget_breakdown} bookings={detail.bookings} ledger={ledger} travelers={travelers} />}
 
         {tab === 'packing' && (
           <section className="trip-card">

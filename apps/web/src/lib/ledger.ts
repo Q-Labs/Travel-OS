@@ -4,6 +4,7 @@
  * units (cents, or whole yen) in the trip's own currency, so nothing drifts and
  * a split always adds back up to its total.
  */
+import type { RateQuote } from './clients/frankfurter';
 import { fromMinor, minorDigits, roundDecimal, toMinor } from './currency';
 import type { Expense, ExpenseSplit, Settlement, Trip } from './types';
 
@@ -73,6 +74,19 @@ export function homeAmountAt(amount: number, rate: number, homeCurrency: string)
   // 15 significant digits drops the noise of binary multiplication before rounding.
   const product = Number((amount * rate).toPrecision(15));
   return fromMinor(roundDecimal(product, minorDigits(homeCurrency)), homeCurrency);
+}
+
+/**
+ * An expense with what it comes to in `homeCurrency` recorded on it, together
+ * with the rate and the day the rate is from. With no rate it records none of
+ * the three. This is the only place a home amount is worked out; every total
+ * reads the recorded one (decision 0009).
+ */
+export function priced(expense: Expense, homeCurrency: string, quote: RateQuote | null): Expense {
+  const base = { ...expense, home_currency: homeCurrency, rate: null, rate_date: null };
+  if (expense.currency === homeCurrency) return { ...base, home_amount: expense.amount };
+  if (quote === null) return { ...base, home_amount: null };
+  return { ...base, home_amount: homeAmountAt(expense.amount, quote.rate, homeCurrency), rate: quote.rate, rate_date: quote.date };
 }
 
 /** The travelers an expense is split between. */
