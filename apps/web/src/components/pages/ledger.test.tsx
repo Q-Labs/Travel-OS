@@ -1,4 +1,4 @@
-import { act, screen, within } from '@testing-library/react';
+import { act, fireEvent, screen, within } from '@testing-library/react';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import type { InitialAppData } from '../../app/AppContext';
 import type * as AppContextModule from '../../app/AppContext';
@@ -170,6 +170,49 @@ describe('an expense with no exchange rate (#95)', () => {
     expect(screen.getByRole('button', { name: 'Try again' })).toBeInTheDocument();
   });
 
+  /** Presses Try again, changes something while the rate is on its way, then lets it arrive. */
+  async function whileLooking(change: () => Promise<void>) {
+    let answer: (q: { rate: number; date: string }) => void = () => {};
+    vi.mocked(fetchRateOn).mockReturnValueOnce(new Promise((resolve) => { answer = resolve; }));
+    show({ expenses: pair });
+    press('Try again');
+    await change();
+    await act(async () => answer({ rate: 1.1, date: '2026-04-10' }));
+  }
+  const edit = async (label: string, value: string) => {
+    fireEvent.click(row(/Fado night/));
+    fireEvent.change(screen.getByLabelText(label), { target: { value } });
+    await act(async () => press('Save expense'));
+  };
+
+  it('keeps an edit made while the rate was on its way, and prices the expense as it is now', async () => {
+    await whileLooking(() => edit('Amount', '100'));
+    expect(row(/Fado night/)).toHaveTextContent('€100.00');
+    expect(row(/Fado night/)).toHaveTextContent('$110.00 · €1 = $1.1000 on Apr 10');
+  });
+
+  it('does not bring back an expense deleted while the rate was on its way', async () => {
+    await whileLooking(async () => {
+      fireEvent.click(row(/Fado night/));
+      press('Delete expense');
+      await act(async () => press('Delete'));
+    });
+    expect(screen.queryByText('Fado night')).not.toBeInTheDocument();
+  });
+
+  it.each([['Currency', 'GBP', /£95.00/], ['Date', '2026-04-13', /Mon, Apr 13/]])(
+    'does not use the rate when the %s changed meanwhile, because it is for the old one', async (label, value, shown) => {
+      await whileLooking(() => edit(label, value));
+      expect(list()).toHaveTextContent(shown);
+      expect(row(/Fado night/)).toHaveTextContent('Rate unavailable');
+    },
+  );
+
+  it('does not replace a rate typed meanwhile', async () => {
+    await whileLooking(() => edit('What €1 was worth in USD', '1.5'));
+    expect(row(/Fado night/)).toHaveTextContent('€1 = $1.5000');
+  });
+
   it('asks the real service through the browser', async () => {
     const real = await vi.importActual<typeof import('../../lib/clients/frankfurter')>('../../lib/clients/frankfurter');
     vi.mocked(fetchRateOn).mockImplementation(real.fetchRateOn);
@@ -189,7 +232,7 @@ describe('an expense with no exchange rate (#95)', () => {
 
   it('says so when the rate came but was not saved', async () => {
     vi.mocked(fetchRateOn).mockResolvedValue({ rate: 1.1, date: '2026-04-10' });
-    actions = { saveExpense: vi.fn().mockResolvedValue(fail('offline', "There's no connection.")) };
+    actions = { priceExpense: vi.fn().mockResolvedValue(fail('offline', "There's no connection.")) };
     show({ expenses: pair });
     await act(async () => press('Try again'));
     expect(screen.getByRole('status', { name: 'Exchange rate' })).toHaveTextContent("Not saved. There's no connection.");
