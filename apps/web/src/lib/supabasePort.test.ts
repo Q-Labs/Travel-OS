@@ -1,6 +1,7 @@
 import { describe, it, expect, vi, beforeEach } from 'vitest';
 import type { SupabaseClient } from '@supabase/supabase-js';
 import type { Trip, TripDetail, Insight, InboxItem, Traveler } from './types';
+import { TRIPS, TRIP_DETAILS } from './data';
 import type { Result } from './result';
 import { createSupabasePort } from './supabasePort';
 
@@ -112,27 +113,6 @@ describe('fetchTripDetails', () => {
     expect(unreadable).toMatchObject([{ table: 'trip_details', id: 'tr-1', path: 'bookings[1].cost' }]);
   });
 
-  it('includes splits when present in DB row', async () => {
-    const splits = [{ travelerId: 't1', paid: 1000, share: 500 }];
-    const row = {
-      trip_id: 'tr-1', itinerary: [], bookings: [],
-      budget_breakdown: [], packing: [], documents: [], splits,
-    };
-    mockFrom.mockReturnValue(makeChain({ data: [row], error: null }));
-    const { value: details } = unwrap(await port.fetchTripDetails('u1'));
-    expect(details['tr-1'].splits).toEqual(splits);
-  });
-
-  it('returns undefined splits when DB row has null splits', async () => {
-    const row = {
-      trip_id: 'tr-1', itinerary: [], bookings: [],
-      budget_breakdown: [], packing: [], documents: [], splits: null,
-    };
-    mockFrom.mockReturnValue(makeChain({ data: [row], error: null }));
-    const { value: details } = unwrap(await port.fetchTripDetails('u1'));
-    expect(details['tr-1'].splits).toBeUndefined();
-  });
-
   it('returns empty object on error', async () => {
     mockFrom.mockReturnValue(makeChain({ data: null, error: new Error('db error') }));
     expect(await port.fetchTripDetails('u1')).toEqual({ ok: false, error: { code: 'read_failed', message: 'db error' } });
@@ -197,7 +177,7 @@ const tripFixture = {
   id: 'tr-1', destination: 'Rome', region: '', country: 'Italy',
   stage: 'dreaming' as const, categories: [] as import('./types').TripCategory[],
   start_date: null, end_date: null, date_approx: null,
-  budget_total: 0, budget_spent: 0, budget_currency: 'USD', travelers: [],
+  budget_total: 0, budget_currency: 'USD', travelers: [],
   cover: { hue: 42, label: 'terracotta' }, notes: '', nights: 0,
 };
 
@@ -208,7 +188,7 @@ describe('upsertTrip', () => {
     const trip = {
       id: 'tr-1', destination: 'Rome', region: '', country: 'Italy',
       stage: 'dreaming' as const, categories: [] as import('./types').TripCategory[], start_date: null,
-      end_date: null, date_approx: null, budget_total: 0, budget_spent: 0,
+      end_date: null, date_approx: null, budget_total: 0,
       budget_currency: 'USD', travelers: [], cover: { hue: 42, label: 'terracotta' },
       notes: '', nights: 0,
     };
@@ -289,16 +269,16 @@ describe('upsertTripDetail', () => {
     );
   });
 
-  it('includes splits in upsert payload when present', async () => {
+  it('never writes the old typed spent and splits, so what is stored stays as it was (#98)', async () => {
     const chain = makeChain({ data: null, error: null });
     mockFrom.mockReturnValue(chain);
-    const splits = [{ travelerId: 't1', paid: 500, share: 500 }];
-    const detail: TripDetail = { itinerary: [], bookings: [], budget_breakdown: [], packing: [], documents: [], splits };
-    await port.upsertTripDetail('u1', 'tr-1', detail);
-    expect(chain.upsert).toHaveBeenCalledWith(
-      expect.objectContaining({ splits }),
-      expect.any(Object),
-    );
+    const [trip] = TRIPS;
+    await port.upsertTrip('u1', trip);
+    await port.upsertTripDetail('u1', trip.id, TRIP_DETAILS['tr-lisbon']);
+    const [[tripRow], [detailRow]] = chain.upsert.mock.calls;
+    expect(tripRow).not.toHaveProperty('budget_spent');
+    expect(detailRow).not.toHaveProperty('splits');
+    expect(JSON.stringify(detailRow)).not.toContain('"spent"');
   });
 
   it('returns a write_failed result, and logs, when the server refuses', async () => {

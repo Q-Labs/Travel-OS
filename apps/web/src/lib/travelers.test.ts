@@ -16,7 +16,7 @@ const you: Traveler = { id: 't1', name: 'Quincy', relationship: 'self', initials
 
 const trip = (id: string, travelers: string[]): Trip => ({
   id, destination: 'Lisbon', region: '', country: 'Portugal', stage: 'planning', categories: ['couple'],
-  start_date: null, end_date: null, date_approx: null, budget_total: 0, budget_spent: 0,
+  start_date: null, end_date: null, date_approx: null, budget_total: 0,
   budget_currency: 'USD', travelers, cover: { hue: 1, label: 'x' }, notes: '', nights: 0,
 });
 const detail = (over: Partial<TripDetail> = {}): TripDetail => ({

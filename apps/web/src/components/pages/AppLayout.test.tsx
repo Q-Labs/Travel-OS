@@ -340,7 +340,6 @@ describe('route components', () => {
       end_date: null,
       date_approx: null,
       budget_total: 0,
-      budget_spent: 0,
       budget_currency: 'USD',
       travelers: ['t1'],
       cover: { hue: 10, label: 'test' },
@@ -370,7 +369,7 @@ describe('route components', () => {
           cost: undefined as never,
         },
       ],
-      budget_breakdown: [{ category: 'Misc', total: 0, spent: 5 }],
+      budget_breakdown: [{ category: 'Misc', total: 0 }],
       packing: [],
       documents: [],
     };
@@ -394,7 +393,7 @@ describe('route components', () => {
       expect(screen.getAllByText('—').length).toBeGreaterThan(0);
       fireEvent.click(screen.getByRole('tab', { name: /Budget/i }));
       expect(screen.getAllByText(/\$0/).length).toBeGreaterThan(0);
-      expect(screen.getByText(/\$5 \/ \$0/)).toBeInTheDocument();
+      expect(screen.getByText(/^\$0 \/ \$0$/)).toBeInTheDocument();
 
       renderAt('/app/trip/tr-test-one-day');
       expect(await screen.findByText('day to go')).toBeInTheDocument();
@@ -412,86 +411,5 @@ describe('route components', () => {
     fireEvent.click(screen.getByRole('button', { name: /sign out/i }));
     await screen.findByTestId('login-page');
     expect(vi.mocked(signOut)).toHaveBeenCalled();
-  });
-
-  it('budget tab shows split section for trips with splits data', async () => {
-    renderAt('/app/trip/tr-lisbon');
-    await screen.findAllByText('Lisbon');
-    fireEvent.click(screen.getByRole('tab', { name: /Budget/i }));
-    expect(screen.getByText(/who owes what/i)).toBeInTheDocument();
-    expect(screen.getByText(/gets back/i)).toBeInTheDocument();
-    expect(screen.getAllByText(/owes/i).length).toBeGreaterThan(0);
-    expect(screen.getByText(/settle up/i)).toBeInTheDocument();
-  });
-
-  it('budget split mark paid removes settle row', async () => {
-    renderAt('/app/trip/tr-lisbon');
-    await screen.findAllByText('Lisbon');
-    fireEvent.click(screen.getByRole('tab', { name: /Budget/i }));
-    const markPaidBtns = screen.getAllByRole('button', { name: /mark paid/i });
-    expect(markPaidBtns.length).toBeGreaterThan(0);
-    fireEvent.click(markPaidBtns[0]);
-    expect(screen.queryAllByRole('button', { name: /mark paid/i }).length).toBe(markPaidBtns.length - 1);
-  });
-
-  it('budget tab shows split cards for iceland (4 travelers)', async () => {
-    renderAt('/app/trip/tr-iceland');
-    await screen.findAllByText('Reykjavík');
-    fireEvent.click(screen.getByRole('tab', { name: /Budget/i }));
-    expect(screen.getByText(/who owes what/i)).toBeInTheDocument();
-    expect(screen.getAllByText(/gets back|owes/i).length).toBeGreaterThan(0);
-  });
-
-  it('budget tab shows empty split state when no splits configured', async () => {
-    // tr-catskills has 4 travelers but no splits
-    renderAt('/app/trip/tr-catskills');
-    await screen.findAllByText('Catskills');
-    fireEvent.click(screen.getByRole('tab', { name: /Budget/i }));
-    expect(screen.getByText(/no split set up yet/i)).toBeInTheDocument();
-    expect(screen.getByRole('button', { name: /set up split/i })).toBeInTheDocument();
-  });
-
-  it('budget split shows even balance and hides settle-up when all square', async () => {
-    const evenTrip = {
-      id: 'tr-test-even',
-      destination: 'EvenVille',
-      region: 'Test',
-      country: 'Test',
-      stage: 'booked' as const,
-      categories: ['couple' as const],
-      start_date: null,
-      end_date: null,
-      date_approx: null,
-      budget_total: 2000,
-      budget_spent: 2000,
-      budget_currency: 'USD',
-      travelers: ['t1', 't2'],
-      cover: { hue: 100, label: 'test' },
-      notes: '',
-      nights: 5,
-    };
-    TRIPS.push(evenTrip);
-    TRIP_DETAILS[evenTrip.id] = {
-      itinerary: [],
-      bookings: [],
-      budget_breakdown: [],
-      packing: [],
-      documents: [],
-      splits: [
-        { travelerId: 't1', paid: 1000, share: 1000 },
-        { travelerId: 't2', paid: 1000, share: 1000 },
-      ],
-    };
-    try {
-      renderAt(`/app/trip/${evenTrip.id}`);
-      await screen.findAllByText('EvenVille');
-      fireEvent.click(screen.getByRole('tab', { name: /Budget/i }));
-      expect(screen.getAllByText(/±/i).length).toBeGreaterThan(0);
-      expect(screen.getAllByText(/^even$/i).length).toBeGreaterThan(0);
-      expect(screen.queryByText(/settle up/i)).not.toBeInTheDocument();
-    } finally {
-      delete TRIP_DETAILS[evenTrip.id];
-      TRIPS.splice(TRIPS.findIndex((t) => t.id === evenTrip.id), 1);
-    }
   });
 });
