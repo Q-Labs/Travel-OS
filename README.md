@@ -404,7 +404,6 @@ supabase/
   migrations/    — schema, RLS policies, Realtime publication
 .github/         — ci.yml, pull_request_template.md, ISSUE_TEMPLATE/ (Feature, Bug and Task forms)
 .claude/skills/verify/ — how to run the app and prove a change works at runtime
-.claude/skills/modern-web-guidance/ — Google's web platform guides, vendored; search them before building UI
 .storybook/      — Storybook's config: how stories are found, and the providers each one runs inside
 ```
 
@@ -503,7 +502,7 @@ npx -y modern-web-guidance@latest search "modal dialog"
 npx -y modern-web-guidance@latest retrieve "dialog"
 ```
 
-Agents have the same guides as a skill in `.claude/skills/modern-web-guidance/`, pinned in `skills-lock.json`. Refresh it with `npx skills update`; do not edit it by hand.
+The guides are not copied into this repo. An agent uses the Modern Web Guidance plugin when its session has it, and the commands above when it does not.
 
 ## Development workflow
 
