@@ -31,7 +31,7 @@ jobs:
           LIMIT_FROM: '2026-12-27T14:09:13Z'
           # Paths a command produces: lockfiles, test snapshots and this
           # repo's own generated files.
-          GENERATED: '(^|/)(package-lock|npm-shrinkwrap)\.json$|\.snap$|-snapshots/|^apps/web/src/lib/airports\.data\.ts$'
+          GENERATED: '(^|/)(package-lock|npm-shrinkwrap)\.json$|(^|/)deno\.lock$|\.snap$|-snapshots/|^apps/web/src/lib/airports\.data\.ts$'
           EXCEPTION: ${{ contains(github.event.pull_request.labels.*.name, 'oversize') }}
           CREATED: ${{ github.event.pull_request.created_at }}
           PR: ${{ github.event.pull_request.number }}
