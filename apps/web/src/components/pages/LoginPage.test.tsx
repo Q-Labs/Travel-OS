@@ -111,6 +111,13 @@ describe('LoginPage', () => {
     expect(screen.queryByRole('button', { name: /apple/i })).toBeNull();
   });
 
+  // The app is invitation only (#160), and nothing behind this button was ever built.
+  it('offers no open sign-up', () => {
+    renderLogin();
+    expect(screen.queryByRole('button', { name: /start free/i })).toBeNull();
+    expect(screen.queryByText(/no account/i)).toBeNull();
+  });
+
   it('shows mode toggle chips and defaults to magic link mode', () => {
     renderLogin();
     expect(screen.getByRole('button', { name: 'Magic link' })).toBeInTheDocument();

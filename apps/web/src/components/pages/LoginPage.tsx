@@ -210,11 +210,6 @@ export function LoginPage() {
               )}
             </Button>
           </form>
-
-          <p className="login-signup">
-            No account?{' '}
-            <Button variant="ghost" className="login-signup-btn" >Start free →</Button>
-          </p>
         </>
       )}
     </AuthLayout>
