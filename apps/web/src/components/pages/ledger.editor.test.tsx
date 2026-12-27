@@ -400,6 +400,9 @@ describe('deleting an expense (#96)', () => {
     type('What was it for?', 'Taxi home');
     press('Delete expense');
     const ask = screen.getByRole('dialog', { name: 'Delete this expense?' });
+    expect(within(ask).getByRole('button', { name: 'Keep it' })).toHaveFocus();
+    // The form underneath is out of reach until this is answered.
+    expect(screen.getByRole('dialog', { name: 'Edit expense' }).parentElement).toHaveAttribute('inert');
     expect(ask).toHaveTextContent('Taxi ($18.00). Balances will be recalculated. This can’t be undone.');
     fireEvent.click(within(ask).getByRole('button', { name: 'Keep it' }));
     expect(screen.queryByRole('dialog', { name: 'Delete this expense?' })).not.toBeInTheDocument();
