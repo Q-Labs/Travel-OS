@@ -5,7 +5,7 @@ import { involves, splitTravelers, type Ledger, type LedgerRow } from '../../lib
 import { travelerName } from '../../lib/travelers';
 import type { Expense, Traveler } from '../../lib/types';
 import { fmtDate } from '../../lib/utils';
-import { ChoiceGroup } from '../molecules/ChoiceGroup';
+import { FilterChips } from '../molecules/FilterChips';
 import { EmptyState } from '../molecules/EmptyState';
 import { ExpenseRow } from '../molecules/ExpenseRow';
 
@@ -89,9 +89,8 @@ export function ExpensesPanel({ ledger, tripTravelers, travelers, onAdd, onFromB
         </div>
         <div className="ledger-actions">{add}</div>
       </div>
-      <ChoiceGroup
+      <FilterChips
         label="Filter by traveler"
-        look="chips"
         value={traveler}
         onChange={setTraveler}
         choices={[
@@ -102,9 +101,8 @@ export function ExpensesPanel({ ledger, tripTravelers, travelers, onAdd, onFromB
           }),
         ]}
       />
-      <ChoiceGroup
+      <FilterChips
         label="Filter by category"
-        look="chips"
         value={category}
         onChange={setCategory}
         choices={[{ value: ALL, label: 'All categories' }, ...categories.map((c) => ({ value: c, label: c }))]}

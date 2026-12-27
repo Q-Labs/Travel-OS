@@ -279,7 +279,8 @@ input, textarea, select {
 }
 .pipeline-head h3 em { font-style: normal; color: var(--ink-3); }
 
-.filter-chips { display: flex; gap: 6px; flex-wrap: wrap; }
+.filter-chips { display: flex; align-items: center; gap: 6px; flex-wrap: wrap; }
+/* The sign-in page still uses these (#75). */
 .chip {
   padding: 5px 10px;
   border-radius: 999px;
@@ -296,7 +297,7 @@ input, textarea, select {
   color: var(--text-accent);
   border-color: var(--accent-default);
 }
-.chip .sw { width: 8px; height: 8px; border-radius: 50%; }
+.chip-swatch { width: 8px; height: 8px; border-radius: 50%; }
 
 .pipeline {
   display: grid;
@@ -1140,7 +1141,6 @@ input, textarea, select {
 }
 
 .trip-category-chip,
-.filter-chip,
 .source-chip {
   display: inline-flex;
   align-items: center;
@@ -1160,11 +1160,9 @@ input, textarea, select {
   gap: 8px;
   flex-wrap: wrap;
 }
-.filter-chip.active {
-  background: var(--accent-soft);
-  border-color: color-mix(in oklab, var(--accent) 35%, var(--divider));
-  color: var(--accent-ink);
-}
+/* Taller than Cobalt draws them, for a thumb. */
+.chip-row > button { min-height: 36px; }
+.segments > button { min-height: 40px; }
 
 .day-list { gap: 16px; }
 
@@ -2176,13 +2174,7 @@ body { padding-inline: env(safe-area-inset-left) env(safe-area-inset-right); }
 }
 .empty-actions { margin-top: 16px; display: flex; flex-wrap: wrap; justify-content: center; gap: 8px; }
 
-.segments {
-  display: flex; gap: 2px; padding: 3px; max-width: 460px;
-  background: var(--bg-sunken); border: 1px solid var(--divider); border-radius: 10px;
-}
-.segment { flex: 1; min-height: 40px; padding: 0 12px; border-radius: 8px; font-size: 13px; color: var(--ink-2); }
-.segment[aria-pressed="true"] { background: var(--surface); color: var(--ink); font-weight: 600; box-shadow: 0 0 0 1px var(--divider-strong); }
-.choice-chip { display: inline-flex; align-items: center; gap: 8px; min-height: 36px; }
+.segments { max-width: 460px; }
 
 .ledger-stack { display: flex; flex-direction: column; gap: 16px; min-width: 0; }
 .ledger-top { display: flex; flex-wrap: wrap; align-items: flex-end; justify-content: space-between; gap: 16px; }
@@ -2219,7 +2211,7 @@ body { padding-inline: env(safe-area-inset-left) env(safe-area-inset-right); }
   display: grid; place-items: center; width: 28px; height: 28px; border-radius: 50%;
   border: 1px dashed var(--divider-strong); color: var(--ink-3);
 }
-.ledger-skeleton { height: 40px; margin: 14px 16px; border-radius: 8px; background: var(--bg-sunken); }
+.ledger-card > .ledger-loading { width: auto; height: 40px; margin: 14px 16px; }
 
 .ledger-card-head { margin: 0; padding: 14px 16px 10px; font-size: 15px; font-weight: 600; }
 .ledger-card-foot { margin: 0; padding: 10px 16px; font-size: 12px; color: var(--ink-3); border-top: 1px solid var(--divider); }
@@ -2268,20 +2260,19 @@ body { padding-inline: env(safe-area-inset-left) env(safe-area-inset-right); }
 }
 .split .segments { max-width: none; }
 .split-row { display: flex; align-items: center; gap: 12px; min-height: 52px; border-bottom: 1px solid var(--divider); }
-.split-who { flex: 1; min-width: 0; min-height: 44px; display: flex; align-items: center; gap: 10px; text-align: left; color: var(--ink); }
-.split-box {
-  flex: none; display: grid; place-items: center; width: 20px; height: 20px; border-radius: 6px;
-  border: 1px solid var(--divider-strong); background: var(--bg-raised);
+/* The stepper is too wide to share a phone's line with a name. */
+@media (max-width: 519.98px) {
+  .split-row.has-stepper { flex-wrap: wrap; justify-content: space-between; row-gap: 0; padding-bottom: 8px; }
+  .split-row.has-stepper .split-who { flex-basis: 100%; }
 }
-.split-who[aria-checked="true"] .split-box { background: var(--accent); border-color: var(--accent); color: #fff; }
-.split-who[aria-checked="false"] { color: var(--ink-3); }
+/* Positioned, because Cobalt lays the real checkbox over the row. */
+.split-who { position: relative; flex: 1; min-width: 0; }
+.split-name { display: flex; align-items: center; gap: 10px; }
 .split-part { min-width: 72px; text-align: right; font-family: var(--font-mono); font-size: 12px; color: var(--ink-2); font-variant-numeric: tabular-nums; }
 .split-exact {
   width: 112px; padding: 8px 10px; text-align: right; font-family: var(--font-mono);
   border: 1px solid var(--divider-strong); border-radius: 8px; background: var(--bg-raised);
 }
-.stepper { display: inline-flex; align-items: center; gap: 4px; }
-.stepper output { min-width: 24px; text-align: center; font-variant-numeric: tabular-nums; }
 .split-sum { margin: 0; padding: 10px 12px; border-radius: 10px; background: var(--bg-sunken); font-size: 13px; color: var(--ink-2); }
 .split-sum.is-bad { background: var(--danger-subtle); color: var(--danger-default); }
 /* A long form scrolls behind its buttons, so Save is always in reach. `clip`, unlike `hidden`, lets them stick. */
