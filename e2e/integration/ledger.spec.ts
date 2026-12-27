@@ -8,7 +8,7 @@ test.describe('Expense ledger', () => {
       route.fulfill({ json: { amount: 1, base: 'EUR', date: '2026-04-17', rates: { USD: 1.1 } } }));
     await page.goto('/app/trip/tr-mexico');
     await page.getByRole('tab', { name: 'Budget' }).click();
-    await page.getByRole('button', { name: 'Expenses', exact: true }).click();
+    await page.getByRole('radio', { name: 'Expenses' }).click();
   });
 
   test('an expense in another currency changes every spent figure and the balances', async ({ page }) => {
@@ -41,7 +41,7 @@ test.describe('Expense ledger', () => {
   });
 
   test('a payment is recorded and can be undone', async ({ page }) => {
-    await page.getByRole('button', { name: 'Balances', exact: true }).click();
+    await page.getByRole('radio', { name: 'Balances' }).click();
     await page.getByRole('button', { name: 'Mark as paid: Maren pays Quincy' }).click();
     await expect(page.getByText('Everyone is square')).toBeVisible();
     await page.getByRole('button', { name: 'Undo: Maren paid Quincy' }).last().click();
@@ -52,7 +52,7 @@ test.describe('Expense ledger', () => {
   test('nothing is wider than a phone', async ({ page }) => {
     await page.setViewportSize({ width: 360, height: 780 });
     for (const view of ['Budget', 'Expenses', 'Balances']) {
-      await page.getByRole('group', { name: 'Budget view' }).getByRole('button', { name: view }).click();
+      await page.getByRole('radiogroup', { name: 'Budget view' }).getByRole('radio', { name: view }).click();
       const [content, screen] = await page.evaluate(() => {
         const panel = document.querySelector('.trip-panel')!;
         return [panel.scrollWidth, panel.clientWidth];

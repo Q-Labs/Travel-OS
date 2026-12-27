@@ -1,10 +1,8 @@
-import { Avatar, Button, Input } from '@q-labs/cobalt';
+import { Avatar, Checkbox, Input, SegmentedControl, Stepper } from '@q-labs/cobalt';
 import { fmtMoneyExact, fromMinor } from '../../lib/currency';
 import { shareOut } from '../../lib/ledger';
 import { assignedExactly, sharesOf, splitFrom, type SplitDraft } from '../../lib/splitDraft';
 import type { Traveler } from '../../lib/types';
-import { Icon } from '../atoms/Icon';
-import { ChoiceGroup } from './ChoiceGroup';
 
 const TYPES: { value: SplitDraft['type']; label: string }[] = [
   { value: 'equal', label: 'Equally' },
@@ -68,24 +66,31 @@ export function SplitEditor({ people, draft, total, currency, tried, sumId, onCh
   return (
     <fieldset className="split">
       <legend>Split</legend>
-      <ChoiceGroup label="How to split" look="segments" choices={TYPES} value={type} onChange={(next) => onChange({ ...draft, type: next })} />
+      <SegmentedControl
+        aria-label="How to split" className="segments" options={TYPES} value={type}
+        onChange={(next) => onChange({ ...draft, type: next as SplitDraft['type'] })} // only ever one of TYPES
+      />
       <p className="ledger-note">{HINTS[type]}</p>
       {people.map(({ id, name }) => {
         const included = among.includes(id);
         const shares = sharesOf(draft, id);
         return (
-          <div key={id} className="split-row">
-            <button type="button" className="split-who" role="checkbox" aria-checked={included} aria-label={name} onClick={() => toggle(id)}>
-              <span className="split-box" aria-hidden="true">{included && <Icon.Check />}</span>
-              <Avatar name={name} size="sm" aria-hidden="true" />
-              <span>{name}</span>
-            </button>
+          <div key={id} className={`split-row${included && type === 'shares' ? ' has-stepper' : ''}`}>
+            <Checkbox
+              className="split-who"
+              checked={included}
+              onChange={() => toggle(id)}
+              label={<span className="split-name"><Avatar name={name} size="sm" aria-hidden="true" />{name}</span>}
+            />
             {included && type === 'shares' && (
-              <span className="stepper" role="group" aria-label={`Shares for ${name}`}>
-                <Button type="button" variant="ghost" size="sm" aria-label={`Fewer shares for ${name}`} disabled={shares === 1} onClick={() => setShares(id, shares - 1)}>−</Button>
-                <output>{shares}</output>
-                <Button type="button" variant="ghost" size="sm" aria-label={`More shares for ${name}`} onClick={() => setShares(id, shares + 1)}>+</Button>
-              </span>
+              <Stepper
+                label={`Shares for ${name}`}
+                decrementLabel={`Fewer shares for ${name}`}
+                incrementLabel={`More shares for ${name}`}
+                min={1}
+                value={shares}
+                onChange={(next) => setShares(id, next)}
+              />
             )}
             {included && type === 'exact' && (
               <Input

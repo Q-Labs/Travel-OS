@@ -1,3 +1,4 @@
+import { Button, Chip } from '@q-labs/cobalt';
 import { useNavigate } from 'react-router-dom';
 import { useApp } from '../../app/AppContext';
 import { CAT_MAP } from '../../lib/utils';
@@ -35,15 +36,13 @@ export function PipelinePage() {
           <div className="filter-chips">
             <span style={{ fontSize: 12, color: 'var(--ink-3)' }}>Filter:</span>
             {categoryFilter.map((k) => (
-              <button key={k} className="chip on" onClick={() => toggleCategoryFilter(k)}>
-                <span className="sw" style={{ background: CAT_MAP[k as TripCategory]?.color }} />
+              <Chip key={k} selected onClick={() => toggleCategoryFilter(k)}>
+                <span className="chip-swatch" style={{ background: CAT_MAP[k as TripCategory]?.color }} />
                 {CAT_MAP[k as TripCategory]?.label}
                 <Icon.Close style={{ width: 10, height: 10 }} />
-              </button>
+              </Chip>
             ))}
-            <button className="chip" onClick={() => categoryFilter.forEach((k) => toggleCategoryFilter(k))}>
-              Clear
-            </button>
+            <Button variant="ghost" size="sm" onClick={() => categoryFilter.forEach((k) => toggleCategoryFilter(k))}>Clear</Button>
           </div>
         )}
       </div>
