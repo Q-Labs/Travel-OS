@@ -29,7 +29,6 @@ function makeTrip(overrides: Partial<Trip> = {}): Trip {
     end_date: null,
     date_approx: null,
     budget_total: 5000,
-    budget_spent: 0,
     budget_currency: 'USD',
     travelers: ['t1'],
     cover: { hue: 30, label: 'test' },

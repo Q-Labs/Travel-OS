@@ -6,6 +6,7 @@ A personal trip-management app — pipeline, inbox, calendar, budget, packing, a
 
 - **Pipeline** — Kanban board moving trips through Dreaming → Planning → Booked → Upcoming → Archived
 - **Trip detail tabs** — Overview, Itinerary, Bookings, Budget, Packing, Documents, Notes per trip
+- **Expense ledger** — every expense as its own line on the trip's Budget tab: who paid, an equal, by-share or by-amount split, any currency at the rate for its day, who owes whom, and payments recorded as made (the app never moves money)
 - **Inbox** — forward a booking confirmation to your personal address and it is parsed, matched to a trip, and filed automatically
 - **Insights** — live weather, packing, passport-expiry and stale-trip nudges, regenerated daily
 - **Calendar** — month view showing all trip date ranges at a glance, plus a subscribable iCal feed for Google/Apple Calendar
@@ -112,7 +113,7 @@ Nothing to set up. All three are keyless:
 - [Open-Meteo](https://open-meteo.com) powers weather insights and destination geocoding.
   The free non-commercial tier is well above what the daily insights cron uses.
 - [Frankfurter](https://frankfurter.dev) supplies the ECB's daily reference rates for
-  converting non-USD budgets.
+  converting non-USD budgets, and the rate for the day of each expense paid in another currency.
 - The [Wikipedia REST API](https://en.wikipedia.org/api/rest_v1/) supplies destination
   summaries. Its content is **CC BY-SA**, which is why every blurb renders an attribution
   link back to the source article — that link is a licence condition, not decoration.
@@ -383,16 +384,18 @@ apps/web/
                    (enforced by components/layers.test.ts).
                    Anything Cobalt (@q-labs/cobalt) already provides is imported, not rebuilt.
                    atoms/       Icon, CatPip, SourceChip, StageDot, VendorMark
-                   molecules/   AirportField, Avatars, BudgetConversion, CategoryPips, DestinationBlurb,
+                   molecules/   AirportField, Avatars, BalanceRow, BudgetConversion, CategoryPips, ChoiceGroup (segments and
+                                filter chips), DestinationBlurb, ExpenseRow, SplitEditor,
                                 DocumentCard, EmptyState, ErrorState, ParsedCard, PhoneTripBar, ProgressRow,
                                 Sheet (the native modal dialog every new sheet uses), Toast, TripStat
                    organisms/   TripCard, KanbanBoard, YearRibbon, MetricsStrip, InsightsStrip, Sidebar,
-                                Topbar, InboxRow, BookingsPanel, SplitBudget, TripDetailContent,
-                                AddTripModal, IntegrationsModal, TweaksPanel
+                                Topbar, InboxRow, BookingsPanel, TripDetailContent, LedgerPanel (the Budget tab: BudgetPanel,
+                                ExpensesPanel, BalancesPanel and their sheets), ExpenseEditor, DeleteExpenseSheet,
+                                BookingPickerSheet, AddTripModal, IntegrationsModal, TweaksPanel
                    templates/   AuthLayout (signed-out frame); the signed-in frame is Cobalt's DashboardLayout
                    pages/       one per route: Pipeline, Inbox, Calendar, Archive, TripDetail,
                                 Login, plus AppLayout
-    storybook/   — helpers the stories share: fixture lookups and a fetch stub (not part of the app)
+    storybook/   — helpers the stories share: fixture lookups, a fetch stub, and the harness the Budget tab's tests share (not part of the app)
     lib/         — types.ts (inferred from the schemas), schemas.ts (zod schema for every stored row
                    and JSON document), db.ts (auth, plus the data functions as the Supabase port),
                    dataPort.ts (the DataPort type), supabasePort.ts and memoryPort.ts (its two
@@ -401,7 +404,9 @@ apps/web/
                    rows.ts (row → domain readers; a row that does not parse is reported, not thrown),
                    insights.ts (pure insight rules),
                    inboundEmail.ts (provider webhook adapters), ical.ts (RFC 5545 writer),
-                   currency.ts (conversion + formatting),
+                   currency.ts (conversion, formatting, reading a typed amount),
+                   ledger.ts (the expense ledger's maths: splits, balances, suggested payments, "spent"),
+                   splitDraft.ts (a split while it is being edited),
                    flags.ts (feature flags, off by default),
                    airports.ts + airports.data.ts (the bundled airport list and its lookups, loaded on demand),
                    time.ts (the one helper for every clock time: the airport's local time with its zone, the device's 12 or 24-hour setting, "+1" for a later day, "Time not known"),
@@ -470,6 +475,20 @@ trip and booking ids, so re-subscribing updates events rather than duplicating t
 ### Travelers
 
 `/app/travelers` lists everyone on the account and lets you add, rename and remove people. A new account has one traveler, you, marked "You" and named from your sign-in email until you rename yourself. A traveler who is on a booking or an expense cannot be removed (the sheet says how many of each); removing anyone else takes them off their trips and says their passports and entry authorisations are deleted too. The rules are in `lib/travelers.ts`; the rows are the `travelers` table.
+
+### Expenses and balances
+
+The Budget tab has three views: the plan against what was spent, the expenses, and the balances.
+
+| Rule | Where |
+| --- | --- |
+| One row per expense (`expenses`) and per recorded payment (`settlements`). Adding, changing or removing one touches no other | `supabase/migrations/20261226000000_expenses_and_settlements.sql` |
+| "Spent" is never typed. The trip card, trip page, metrics and archive all add up the expenses. When the expenses did not load they show a dash, not zero | `spentByTrip` in `lib/ledger.ts` |
+| The maths runs in whole cents (or whole yen), so a split always adds up to its total. Cents left over go to the largest remainders, ties by traveler id | `allocate` in `lib/ledger.ts` |
+| An expense in another currency keeps the rate and the rate's date it was saved with. Renaming it or changing its amount reuses that rate; changing its currency or date looks up another | `priced`, `useDatedRate` |
+| With no rate, the expense is saved, marked "Rate unavailable", and left out of totals and balances until a rate is found or typed | `ExpensesPanel`, `LedgerPanel` |
+| Marking a payment as paid is a record. Nothing here moves money | `useRecordPayments` |
+| Totals from before this release became "Carried over" entries. A typed "spent" with no split has no payer, so it counts toward spent and not toward balances | the same migration, checked by `scripts/ci/expenses-migration-test.sql` |
 
 ### Airports
 

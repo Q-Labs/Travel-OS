@@ -21,7 +21,7 @@ const RELATIONSHIP_LABEL: Record<Traveler['relationship'], string> = {
  * account lists just its holder.
  */
 export function TravelersPage() {
-  const { travelers, trips, tripDetails } = useApp();
+  const { travelers, trips, tripDetails, expenses, settlements } = useApp();
   const [sheet, setSheet] = useState<
     { kind: 'add' } | { kind: 'edit'; traveler: Traveler } | { kind: 'remove'; traveler: Traveler } | null
   >(null);
@@ -39,7 +39,7 @@ export function TravelersPage() {
       </div>
       <ul className="traveler-list" aria-label="Travelers">
         {travelers.map((t) => {
-          const { trips: tripCount } = travelerUsage(t.id, trips, tripDetails);
+          const { trips: tripCount } = travelerUsage(t.id, { trips, details: tripDetails, expenses, settlements });
           return (
             <li key={t.id} className="traveler-row">
               <Avatar name={t.name} size="sm" />

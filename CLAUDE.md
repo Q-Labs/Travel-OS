@@ -11,22 +11,27 @@ apps/web/
                    (enforced by components/layers.test.ts).
                    Anything Cobalt (@q-labs/cobalt) already provides is imported, not rebuilt.
                    atoms/       Icon, CatPip, SourceChip, StageDot, VendorMark
-                   molecules/   AirportField, Avatars, BudgetConversion, CategoryPips, DestinationBlurb,
+                   molecules/   AirportField, Avatars, BalanceRow, BudgetConversion, CategoryPips, ChoiceGroup (segments and
+                                filter chips), DestinationBlurb, ExpenseRow, SplitEditor,
                                 DocumentCard, EmptyState, ErrorState, ParsedCard, PhoneTripBar, ProgressRow,
                                 Sheet (the native modal dialog every new sheet uses), Toast, TripStat
                    organisms/   TripCard, KanbanBoard, YearRibbon, MetricsStrip, InsightsStrip, Sidebar,
-                                Topbar, InboxRow, BookingsPanel, SplitBudget, TripDetailContent,
-                                AddTripModal, IntegrationsModal, TweaksPanel
+                                Topbar, InboxRow, BookingsPanel, TripDetailContent, LedgerPanel (the Budget tab: BudgetPanel,
+                                ExpensesPanel, BalancesPanel and their sheets), ExpenseEditor, DeleteExpenseSheet,
+                                BookingPickerSheet, AddTripModal, IntegrationsModal, TweaksPanel
                    templates/   AuthLayout (signed-out frame); the signed-in frame is Cobalt's DashboardLayout
                    pages/       one per route: Pipeline, Inbox, Calendar, Archive, TripDetail,
                                 Login, plus AppLayout
-    storybook/   — helpers the stories share (fixture lookups, a fetch stub); not part of the app
+    storybook/   — helpers the stories share (fixture lookups, a fetch stub) and ledgerHarness.tsx, which the Budget tab's
+                   tests share; not part of the app
     lib/         — types.ts (inferred from schemas.ts), schemas.ts (zod: one schema per stored row and
                    JSON document), rows.ts (rows → domain, reporting what does not parse),
                    result.ts (the Result every data call returns), dataPort.ts (the DataPort type),
                    supabasePort.ts + memoryPort.ts (its two adapters), data.ts (fixtures),
                    integrations.ts (the Integrations dialog's rows),
                    db.ts (auth, plus the data functions as the Supabase port),
+                   ledger.ts (the expense ledger's maths, in whole minor units: the only place "spent", shares and
+                   balances are worked out), splitDraft.ts (a split while it is edited), currency.ts,
                    trips.ts (pure trip selectors), supabase.ts (client), utils.ts,
                    flags.ts (feature flags: VITE_FLAG_*, off unless "true"),
                    airports.ts + airports.data.ts (bundled airport list, lookups; loaded on demand),

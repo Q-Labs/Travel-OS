@@ -9,7 +9,7 @@ const removeTraveler = vi.fn<(id: string) => Promise<Result<void>>>();
 const notify = vi.fn();
 
 vi.mock('../../app/AppContext', () => ({
-  useApp: () => ({ saveTraveler, removeTraveler, notify, trips: [], tripDetails: {} }),
+  useApp: () => ({ saveTraveler, removeTraveler, notify, trips: [], tripDetails: {}, expenses: [], settlements: [], unreadableDetails: 0 }),
 }));
 
 import { RemoveTravelerSheet } from './RemoveTravelerSheet';

@@ -101,11 +101,12 @@ describe('forwarding address', () => {
     const usd = {
       id: 'a', destination: 'Lisbon', region: '', country: 'PT', stage: 'archived',
       categories: [], start_date: '2025-02-01', end_date: '2025-02-08', date_approx: null,
-      budget_total: 3000, budget_spent: 2000, budget_currency: 'USD', travelers: [],
+      budget_total: 3000, budget_currency: 'USD', travelers: [],
       cover: { hue: 30, label: '' }, notes: '', nights: 7,
     };
-    const jpy = { ...usd, id: 'b', destination: 'Sapporo', budget_currency: 'JPY', budget_spent: 900000 };
+    const jpy = { ...usd, id: 'b', destination: 'Sapporo', budget_currency: 'JPY' };
     state['trips'] = [usd, jpy];
+    state['spentOn'] = (id: string) => (id === 'a' ? 2000 : 900000);
     render(<ArchivePage />);
     // The yen trip is excluded from the dollar total rather than folded in.
     expect(screen.getByText(/1 in other currencies not counted/)).toBeInTheDocument();

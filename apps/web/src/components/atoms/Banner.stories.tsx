@@ -13,3 +13,10 @@ export const ErrorWithRetry: Story = {
 export const ErrorPlain: Story = { args: { tone: 'error', children: 'Not saved. The server said no.' } };
 /** A plain status line. */
 export const Notice: Story = { args: { tone: 'notice', children: 'Saved.' } };
+/** Two ways on. */
+export const TwoActions: Story = {
+  args: {
+    tone: 'notice', children: 'One exchange rate is unavailable.',
+    action: { label: 'Try again', onClick: () => {} }, otherAction: { label: 'Enter a rate', onClick: () => {} },
+  },
+};

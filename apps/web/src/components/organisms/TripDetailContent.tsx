@@ -1,19 +1,19 @@
 import { useEffect, useRef, useState } from 'react';
 import { Link } from 'react-router-dom';
-import { fmtMoneyIn } from '../../lib/currency';
+import { fmtMoneyIn, fromMinor } from '../../lib/currency';
+import type { Ledger } from '../../lib/ledger';
 import { CAT_MAP, coverStyle, daysBetween, fmtDate, fmtDateRange } from '../../lib/utils';
 import type { PackingCategory, Traveler, Trip, TripDetail } from '../../lib/types';
 import type { useApp } from '../../app/AppContext';
 import { CatPip } from '../atoms/CatPip';
 import { Icon } from '../atoms/Icon';
 import { DestinationBlurb } from '../molecules/DestinationBlurb';
-import { BudgetConversion } from '../molecules/BudgetConversion';
 import { DocumentCard } from '../molecules/DocumentCard';
 import { PhoneTripBar } from '../molecules/PhoneTripBar';
 import { ProgressRow } from '../molecules/ProgressRow';
 import { TripStat } from '../molecules/TripStat';
 import { BookingsPanel } from './BookingsPanel';
-import { SplitBudget } from './SplitBudget';
+import { LedgerPanel } from './LedgerPanel';
 import { Button, ProgressMini } from '@q-labs/cobalt';
 
 type TripDetailTab = 'overview' | 'itinerary' | 'bookings' | 'budget' | 'packing' | 'documents' | 'notes';
@@ -58,6 +58,7 @@ export function TripDetailContent({
   trip,
   tripId,
   detail,
+  ledger,
   today,
   travelers: everyone,
   updateTrip,
@@ -67,6 +68,8 @@ export function TripDetailContent({
   trip: Trip;
   tripId: string;
   detail: TripDetail;
+  /** What was spent on the trip and who owes whom, or null when the expenses did not load. */
+  ledger: Ledger | null;
   /** The day countdowns and document expiry are worked out from. */
   today: Date;
   /** The people on the account, to name the ones on this trip. */
@@ -94,7 +97,8 @@ export function TripDetailContent({
   const packedCount = detail.packing.filter((item) => item.packed).length;
   const packingPct = detail.packing.length ? Math.round((packedCount / detail.packing.length) * 100) : 0;
   const itineraryPlanned = detail.itinerary.filter((day) => day.activities.length > 0).length;
-  const budgetPct = trip.budget_total ? Math.min(100, Math.round((trip.budget_spent / trip.budget_total) * 100)) : 0;
+  const spent = ledger && fromMinor(ledger.total, ledger.currency);
+  const budgetPct = spent && trip.budget_total ? Math.min(100, Math.round((spent / trip.budget_total) * 100)) : 0;
 
   // The notes last sent. `trip.notes` is only what the server has confirmed, so
   // comparing with it alone would skip going back to the old text while a save
@@ -159,7 +163,7 @@ export function TripDetailContent({
             <TripStat label="Travelers" value={String(travelers.length)} subvalue={travelers.map((traveler) => traveler.name).join(', ')} />
             <TripStat
               label="Budget"
-              value={`${fmtMoneyIn(trip.budget_spent, trip.budget_currency)} / ${fmtMoneyIn(trip.budget_total, trip.budget_currency)}`}
+              value={`${spent === null ? '—' : fmtMoneyIn(spent, trip.budget_currency)} / ${fmtMoneyIn(trip.budget_total, trip.budget_currency)}`}
               progress={budgetPct}
             />
             <TripStat label="Bookings" value={`${bookingPct}% complete`} subvalue={`${bookingDone} of ${detail.bookings.length} done`} />
@@ -290,50 +294,7 @@ export function TripDetailContent({
 
         {tab === 'bookings' && <BookingsPanel detail={detail} tripId={trip.id} currency={trip.budget_currency} onToggleStatus={toggleBookingStatus} />}
 
-        {tab === 'budget' && (
-          <>
-            <section className="trip-budget-grid">
-              <div className="trip-card budget-summary-card">
-                <div className="section-heading">
-                  <h3>Budget</h3>
-                  <p>Total spend versus planned budget.</p>
-                </div>
-                <div className="budget-ring" style={{ ['--budget-pct' as string]: `${budgetPct}%` }}>
-                  <div>
-                    <strong>{budgetPct}%</strong>
-                    <span>spent</span>
-                  </div>
-                </div>
-                <div className="budget-summary">
-                  <strong>{fmtMoneyIn(trip.budget_spent, trip.budget_currency)}</strong>
-                  <span>of {fmtMoneyIn(trip.budget_total, trip.budget_currency)}</span>
-                </div>
-                <BudgetConversion trip={trip} />
-              </div>
-              <div className="trip-card">
-                <div className="section-heading">
-                  <h3>By category</h3>
-                  <p>How spend is distributed.</p>
-                </div>
-                <div className="budget-lines">
-                  {detail.budget_breakdown.map((row) => {
-                    const rowPct = row.total ? Math.min(100, Math.round((row.spent / row.total) * 100)) : 0;
-                    return (
-                      <div key={row.category} className="budget-line">
-                        <div className="budget-line-head">
-                          <span>{row.category}</span>
-                          <strong>{fmtMoneyIn(row.spent, trip.budget_currency)} / {fmtMoneyIn(row.total, trip.budget_currency)}</strong>
-                        </div>
-                        <ProgressMini value={rowPct} />
-                      </div>
-                    );
-                  })}
-                </div>
-              </div>
-            </section>
-            <SplitBudget splits={detail.splits} trip={trip} />
-          </>
-        )}
+        {tab === 'budget' && <LedgerPanel trip={trip} lines={detail.budget_breakdown} bookings={detail.bookings} ledger={ledger} travelers={everyone} />}
 
         {tab === 'packing' && (
           <section className="trip-card">

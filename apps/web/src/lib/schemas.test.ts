@@ -57,7 +57,7 @@ describe('documents saved before a field existed', () => {
     expect(tripDocumentSchema.safeParse({ type: 'visa', title: 'V' }).success).toBe(true);
   });
 
-  it('a trip detail without splits parses', () => {
+  it('a trip detail with nothing in it parses', () => {
     const detail = { itinerary: [], bookings: [], budget_breakdown: [], packing: [], documents: [] };
     expect(tripDetailSchema.parse(detail)).toEqual(detail);
   });
@@ -67,7 +67,7 @@ describe('row schemas', () => {
   const tripRow = {
     id: 'tr-1', destination: 'Rome', region: '', country: 'Italy', stage: 'dreaming',
     categories: [], start_date: null, end_date: null, date_approx: null,
-    budget_total: 0, budget_spent: 0, budget_currency: 'USD', travelers: [],
+    budget_total: 0, budget_currency: 'USD', travelers: [],
     cover_hue: 30, cover_label: 'terra', notes: '', nights: 0,
   };
 

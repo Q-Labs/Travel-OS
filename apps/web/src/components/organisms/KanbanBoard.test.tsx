@@ -9,7 +9,7 @@ function makeTrip(overrides: Partial<Trip> = {}): Trip {
     id: 'tr-lisbon', destination: 'Lisbon', region: 'Estremadura', country: 'Portugal',
     stage: 'booked', categories: ['couple'],
     start_date: '2026-06-01', end_date: '2026-06-08', date_approx: null,
-    budget_total: 1000, budget_spent: 0, budget_currency: 'USD',
+    budget_total: 1000, budget_currency: 'USD',
     travelers: ['t1'], cover: { hue: 30, label: 'x' }, notes: '', nights: 7,
     ...overrides,
   };

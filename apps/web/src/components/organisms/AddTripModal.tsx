@@ -1,5 +1,6 @@
 import { useRef, useState } from 'react';
 import { useApp } from '../../app/AppContext';
+import { CURRENCIES } from '../../lib/currency';
 import { notSavedMessage, useSubmit } from '../../app/useSubmit';
 import { newId } from '../../lib/ids';
 import type { Trip, TripCategory } from '../../lib/types';
@@ -25,7 +26,6 @@ type FormData = {
 
 const STEP_LABELS = ['the idea', 'who and what', 'first details'];
 /** A short list of common travel currencies; all are quoted by the ECB via Frankfurter. */
-const CURRENCIES = ['USD', 'EUR', 'GBP', 'JPY', 'CHF', 'CAD', 'AUD', 'MXN', 'SEK', 'NOK'];
 const COVER_HUES = [20, 180, 350, 260, 60, 110, 300];
 
 /**
@@ -124,7 +124,6 @@ export function AddTripModal() {
       end_date: data.end_date || null,
       date_approx: data.date_approx || null,
       budget_total: Number(data.budget_total) || 0,
-      budget_spent: 0,
       budget_currency: data.budget_currency,
       travelers: data.travelers,
       cover: { hue, label: 'new·' + data.country.toLowerCase().slice(0, 4) },

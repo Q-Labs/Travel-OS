@@ -1,7 +1,8 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { fireEvent, render, screen } from '@testing-library/react';
 import { MemoryRouter } from 'react-router-dom';
-import { TRIPS, TRIP_DETAILS } from '../../lib/data';
+import { EXPENSES, SETTLEMENTS, TRIPS, TRIP_DETAILS } from '../../lib/data';
+import { ledgerFor } from '../../lib/ledger';
 import type { Trip } from '../../lib/types';
 import { TripDetailContent } from './TripDetailContent';
 
@@ -31,6 +32,7 @@ function renderContent() {
         trip={trip}
         tripId={trip.id}
         detail={detail}
+        ledger={ledgerFor(trip, EXPENSES, SETTLEMENTS)}
         today={new Date(2026, 3, 20)}
         travelers={[]}
         updateTrip={updateTrip}

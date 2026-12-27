@@ -2,16 +2,17 @@ import type { z } from 'zod';
 import {
   bookingSchema,
   budgetLineSchema,
+  expenseSchema,
   inboxItemRowSchema,
   insightRowSchema,
   itineraryDaySchema,
   packingItemSchema,
+  settlementSchema,
   travelerRowSchema,
   tripDocumentSchema,
   tripRowSchema,
-  tripSplitSchema,
 } from './schemas.ts';
-import type { InboxItem, Insight, Traveler, Trip, TripDetail } from './types.ts';
+import type { Expense, InboxItem, Insight, Settlement, Traveler, Trip, TripDetail } from './types.ts';
 
 /**
  * Postgres rows → domain objects, checked against the schemas in `schemas.ts`.
@@ -96,6 +97,16 @@ export function readInboxItems(rows: readonly unknown[]): Read<InboxItem[]> {
   return readRows('inbox_items', inboxItemRowSchema, rows);
 }
 
+/** Reads an `expenses` result set. Bookkeeping columns such as `user_id` and `created_at` are dropped. */
+export function readExpenses(rows: readonly unknown[]): Read<Expense[]> {
+  return readRows('expenses', expenseSchema, rows);
+}
+
+/** Reads a `settlements` result set. */
+export function readSettlements(rows: readonly unknown[]): Read<Settlement[]> {
+  return readRows('settlements', settlementSchema, rows);
+}
+
 /**
  * Reads one JSON list column item by item, so one bad entry costs that entry
  * and not the whole list. A column that is not a list at all reads as empty and
@@ -134,7 +145,8 @@ function readDocument<S extends z.ZodType>(
 
 /**
  * Reads a `trip_details` result set into details keyed by trip id. Each JSON
- * column is read item by item. A null `splits` column means no splits.
+ * column is read item by item. The old `splits` column is not read: a migration
+ * turned it into opening expenses (#93).
  */
 export function readTripDetails(rows: readonly unknown[]): Read<Record<string, TripDetail>> {
   const value: Record<string, TripDetail> = {};
@@ -151,18 +163,16 @@ export function readTripDetails(rows: readonly unknown[]): Read<Record<string, T
     const budget = readDocument(tripId, 'budget_breakdown', budgetLineSchema, col['budget_breakdown']);
     const packing = readDocument(tripId, 'packing', packingItemSchema, col['packing']);
     const documents = readDocument(tripId, 'documents', tripDocumentSchema, col['documents']);
-    const splits = col['splits'] == null ? null : readDocument(tripId, 'splits', tripSplitSchema, col['splits']);
     value[tripId] = {
       itinerary: itinerary.value,
       bookings: bookings.value,
       budget_breakdown: budget.value,
       packing: packing.value,
       documents: documents.value,
-      splits: splits?.value,
     };
     unreadable.push(
       ...itinerary.unreadable, ...bookings.unreadable, ...budget.unreadable,
-      ...packing.unreadable, ...documents.unreadable, ...(splits?.unreadable ?? []),
+      ...packing.unreadable, ...documents.unreadable,
     );
   }
   return { value, unreadable };

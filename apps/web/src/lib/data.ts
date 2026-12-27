@@ -1,5 +1,5 @@
 import type {
-  Traveler, Trip, TripDetail, Insight, InboxItem,
+  Expense, ExpenseSplit, Settlement, Traveler, Trip, TripDetail, Insight, InboxItem,
 } from './types';
 
 /** The fixture travelers. */
@@ -18,7 +18,7 @@ export const TRIPS: Trip[] = [
     id: 'tr-kyoto', destination: 'Kyoto', region: 'Kansai', country: 'Japan',
     stage: 'dreaming', categories: ['family'],
     start_date: null, end_date: null, date_approx: 'Spring 2027',
-    budget_total: 14000, budget_spent: 0, budget_currency: 'USD',
+    budget_total: 14000, budget_currency: 'USD',
     travelers: ['t1', 't2', 't3', 't4'],
     cover: { hue: 18, label: 'cherry·indigo' },
     notes: 'Temples, food, shinkansen day trip to Nara. Maren wants Arashiyama bamboo grove at dawn.',
@@ -28,7 +28,7 @@ export const TRIPS: Trip[] = [
     id: 'tr-patagonia', destination: 'Patagonia', region: 'Torres del Paine', country: 'Chile',
     stage: 'dreaming', categories: ['couple'],
     start_date: null, end_date: null, date_approx: 'Nov 2026',
-    budget_total: 8500, budget_spent: 0, budget_currency: 'USD',
+    budget_total: 8500, budget_currency: 'USD',
     travelers: ['t1', 't2'],
     cover: { hue: 210, label: 'glacier·slate' },
     notes: 'W-trek, 5 days. Refugios not camping. Fly into Punta Arenas.',
@@ -39,7 +39,7 @@ export const TRIPS: Trip[] = [
     id: 'tr-lisbon', destination: 'Lisbon', region: 'Alfama + Sintra', country: 'Portugal',
     stage: 'planning', categories: ['couple'],
     start_date: '2026-09-12', end_date: '2026-09-21', date_approx: null,
-    budget_total: 6200, budget_spent: 1420, budget_currency: 'USD',
+    budget_total: 6200, budget_currency: 'USD',
     travelers: ['t1', 't2'],
     cover: { hue: 32, label: 'tile·bougainvillea' },
     notes: 'Tenth anniversary. Day trip to Sintra. Fado night. Maren wants the seafood at Cervejaria Ramiro.',
@@ -49,7 +49,7 @@ export const TRIPS: Trip[] = [
     id: 'tr-marrakech', destination: 'Marrakech', region: 'Medina + Atlas', country: 'Morocco',
     stage: 'planning', categories: ['friends'],
     start_date: '2026-10-22', end_date: '2026-10-29', date_approx: null,
-    budget_total: 4800, budget_spent: 0, budget_currency: 'USD',
+    budget_total: 4800, budget_currency: 'USD',
     travelers: ['t1', 't5'],
     cover: { hue: 12, label: 'saffron·rose' },
     notes: 'With Dev. Riad in medina, 2 nights in Atlas mountains.',
@@ -60,7 +60,7 @@ export const TRIPS: Trip[] = [
     id: 'tr-iceland', destination: 'Reykjavík', region: 'Ring Road south', country: 'Iceland',
     stage: 'booked', categories: ['family'],
     start_date: '2026-07-08', end_date: '2026-07-17', date_approx: null,
-    budget_total: 11200, budget_spent: 7840, budget_currency: 'USD',
+    budget_total: 11200, budget_currency: 'USD',
     travelers: ['t1', 't2', 't3', 't4'],
     cover: { hue: 195, label: 'basalt·moss' },
     notes: 'Rented 4×4. Kids old enough for the glacier hike now.',
@@ -70,7 +70,7 @@ export const TRIPS: Trip[] = [
     id: 'tr-hyrox', destination: 'HYROX Berlin', region: 'Messe Berlin', country: 'Germany',
     stage: 'booked', categories: ['race', 'solo'],
     start_date: '2026-06-06', end_date: '2026-06-10', date_approx: null,
-    budget_total: 2400, budget_spent: 1950, budget_currency: 'USD',
+    budget_total: 2400, budget_currency: 'USD',
     travelers: ['t1'],
     cover: { hue: 42, label: 'concrete·amber' },
     notes: 'World Championships qualifier. Arrive Thu, race Sat morning, fly back Sun.',
@@ -81,7 +81,7 @@ export const TRIPS: Trip[] = [
     id: 'tr-mexico', destination: 'Oaxaca', region: 'Centro Histórico', country: 'Mexico',
     stage: 'upcoming', categories: ['couple'],
     start_date: '2026-05-02', end_date: '2026-05-09', date_approx: null,
-    budget_total: 4200, budget_spent: 3680, budget_currency: 'USD',
+    budget_total: 4200, budget_currency: 'USD',
     travelers: ['t1', 't2'],
     cover: { hue: 350, label: 'cochineal·clay' },
     notes: 'Mezcal tour booked. Day of the Dead museum.',
@@ -91,7 +91,7 @@ export const TRIPS: Trip[] = [
     id: 'tr-catskills', destination: 'Catskills', region: 'Phoenicia, NY', country: 'USA',
     stage: 'upcoming', categories: ['family'],
     start_date: '2026-04-24', end_date: '2026-04-27', date_approx: null,
-    budget_total: 950, budget_spent: 820, budget_currency: 'USD',
+    budget_total: 950, budget_currency: 'USD',
     travelers: ['t1', 't2', 't3', 't4'],
     cover: { hue: 120, label: 'pine·granite' },
     notes: 'Cabin on Esopus Creek. Drive up Fri afternoon.',
@@ -102,7 +102,7 @@ export const TRIPS: Trip[] = [
     id: 'tr-rome', destination: 'Rome', region: 'Trastevere', country: 'Italy',
     stage: 'archived', categories: ['family'],
     start_date: '2025-10-11', end_date: '2025-10-20', date_approx: null,
-    budget_total: 9800, budget_spent: 10240, budget_currency: 'USD',
+    budget_total: 9800, budget_currency: 'USD',
     travelers: ['t1', 't2', 't3', 't4'],
     cover: { hue: 25, label: 'terracotta·ochre' },
     notes: 'Came in $440 over. Gelato budget was a lie.', nights: 9,
@@ -111,7 +111,7 @@ export const TRIPS: Trip[] = [
     id: 'tr-boston', destination: 'Boston Marathon', region: 'Hopkinton → Boylston', country: 'USA',
     stage: 'archived', categories: ['race', 'solo'],
     start_date: '2025-04-18', end_date: '2025-04-22', date_approx: null,
-    budget_total: 1800, budget_spent: 1720, budget_currency: 'USD',
+    budget_total: 1800, budget_currency: 'USD',
     travelers: ['t1'],
     cover: { hue: 0, label: 'unicorn·asphalt' },
     notes: '3:12:44. PR by 4 minutes.', nights: 4,
@@ -120,7 +120,7 @@ export const TRIPS: Trip[] = [
     id: 'tr-banff', destination: 'Banff', region: 'Lake Louise', country: 'Canada',
     stage: 'archived', categories: ['couple'],
     start_date: '2025-07-03', end_date: '2025-07-10', date_approx: null,
-    budget_total: 5400, budget_spent: 5180, budget_currency: 'USD',
+    budget_total: 5400, budget_currency: 'USD',
     travelers: ['t1', 't2'],
     cover: { hue: 180, label: 'moraine·spruce' },
     notes: 'Moraine Lake sunrise. Smoke from BC fires cut day 5.', nights: 7,
@@ -177,11 +177,11 @@ export const TRIP_DETAILS: Record<string, TripDetail> = {
       { category: 'transport', title: 'Airport transfer', status: 'todo', cost: 0 },
     ],
     budget_breakdown: [
-      { category: 'Flights', total: 1420, spent: 1420 },
-      { category: 'Lodging', total: 2800, spent: 0 },
-      { category: 'Food', total: 1200, spent: 0 },
-      { category: 'Activities', total: 500, spent: 0 },
-      { category: 'Transport', total: 280, spent: 0 },
+      { category: 'Flights', total: 1420 },
+      { category: 'Lodging', total: 2800 },
+      { category: 'Food', total: 1200 },
+      { category: 'Activities', total: 500 },
+      { category: 'Transport', total: 280 },
     ],
     packing: [
       { category: 'clothing', item: 'Linen shirts', qty: 3, packed: false },
@@ -198,10 +198,6 @@ export const TRIP_DETAILS: Record<string, TripDetail> = {
       { type: 'passport', title: 'Quincy passport', expiry: '2029-03-14' },
       { type: 'passport', title: 'Maren passport', expiry: '2027-08-02' },
       { type: 'confirmation', title: 'TAP e-ticket.pdf' },
-    ],
-    splits: [
-      { travelerId: 't1', paid: 1200, share: 710 },
-      { travelerId: 't2', paid: 220, share: 710 },
     ],
   },
 
@@ -239,11 +235,11 @@ export const TRIP_DETAILS: Record<string, TripDetail> = {
       { category: 'activity', title: 'Blue Lagoon entry', vendor: 'Direct', status: 'todo', cost: 0 },
     ],
     budget_breakdown: [
-      { category: 'Flights', total: 3400, spent: 3120 },
-      { category: 'Lodging', total: 4200, spent: 3130 },
-      { category: 'Transport', total: 1800, spent: 1680 },
-      { category: 'Activities', total: 900, spent: 520 },
-      { category: 'Food', total: 900, spent: 0 },
+      { category: 'Flights', total: 3400 },
+      { category: 'Lodging', total: 4200 },
+      { category: 'Transport', total: 1800 },
+      { category: 'Activities', total: 900 },
+      { category: 'Food', total: 900 },
     ],
     packing: [
       { category: 'clothing', item: 'Waterproof shells (×4)', qty: 4, packed: true },
@@ -260,12 +256,6 @@ export const TRIP_DETAILS: Record<string, TripDetail> = {
       { type: 'passport', title: 'Family passports (×4)', expiry: '2027-08-02' },
       { type: 'confirmation', title: 'Icelandair e-tickets.pdf' },
       { type: 'confirmation', title: 'Blue Car Rental contract.pdf' },
-    ],
-    splits: [
-      { travelerId: 't1', paid: 4800, share: 1960 },
-      { travelerId: 't2', paid: 2100, share: 1960 },
-      { travelerId: 't3', paid: 640, share: 1960 },
-      { travelerId: 't4', paid: 300, share: 1960 },
     ],
   },
 
@@ -301,11 +291,11 @@ export const TRIP_DETAILS: Record<string, TripDetail> = {
       { category: 'dining', title: 'Criollo · opening night', vendor: 'Direct', status: 'done', cost: 0 },
     ],
     budget_breakdown: [
-      { category: 'Flights', total: 1000, spent: 980 },
-      { category: 'Lodging', total: 1820, spent: 1820 },
-      { category: 'Activities', total: 700, spent: 580 },
-      { category: 'Food', total: 500, spent: 180 },
-      { category: 'Transport', total: 180, spent: 120 },
+      { category: 'Flights', total: 1000 },
+      { category: 'Lodging', total: 1820 },
+      { category: 'Activities', total: 700 },
+      { category: 'Food', total: 500 },
+      { category: 'Transport', total: 180 },
     ],
     packing: [
       { category: 'clothing', item: 'Linen shirts', qty: 3, packed: true },
@@ -324,12 +314,66 @@ export const TRIP_DETAILS: Record<string, TripDetail> = {
       { type: 'confirmation', title: 'Aeromexico e-ticket.pdf' },
       { type: 'confirmation', title: 'Casa Antonieta reservation.pdf' },
     ],
-    splits: [
-      { travelerId: 't1', paid: 2800, share: 1840 },
-      { travelerId: 't2', paid: 880, share: 1840 },
-    ],
   },
 };
+
+/** A fixture row's id: ledger ids are UUIDs. */
+const ledgerId = (n: number) => `00000000-0000-4000-8000-${String(n).padStart(12, '0')}`;
+const bothOfUs: ExpenseSplit = { type: 'equal', among: ['t1', 't2'] };
+
+/** A fixture expense paid in dollars, on a trip budgeted in dollars. */
+function dollars(
+  n: number, trip_id: string, spent_on: string, category: string, description: string, amount: number,
+  payer_id: string, split: ExpenseSplit = bothOfUs,
+): Expense {
+  return {
+    id: ledgerId(n), trip_id, kind: 'expense', description, amount, currency: 'USD', spent_on, category, payer_id, split,
+    home_amount: amount, home_currency: 'USD', rate: null, rate_date: null, from_booking: false,
+  };
+}
+
+/** A fixture total typed before expenses were tracked: it has no payer and no split. */
+function carriedOver(n: number, trip_id: string, spent_on: string, amount: number): Expense {
+  return {
+    ...dollars(n, trip_id, spent_on, 'Other', 'Spent before expenses were tracked', amount, 't1'),
+    kind: 'opening', payer_id: null, split: null,
+  };
+}
+
+/** The fixture expenses. What each trip has "spent" is worked out from these. */
+export const EXPENSES: Expense[] = [
+  { ...dollars(1, 'tr-lisbon', '2026-03-02', 'Flights', 'EWR → LIS', 1200, 't1'), from_booking: true },
+  {
+    ...dollars(2, 'tr-lisbon', '2026-03-06', 'Flights', 'Seats and bags', 200, 't2'),
+    currency: 'EUR', home_amount: 220, rate: 1.1, rate_date: '2026-03-06',
+  },
+  { ...dollars(3, 'tr-iceland', '2026-02-11', 'Flights', 'EWR → KEF (×4)', 3120, 't1'), from_booking: true },
+  { ...dollars(4, 'tr-iceland', '2026-02-14', 'Lodging', '101 Hotel · 3 nights', 1890, 't2'), from_booking: true },
+  { ...dollars(5, 'tr-iceland', '2026-02-14', 'Lodging', 'Hotel Vík · 3 nights', 1240, 't1'), from_booking: true },
+  dollars(6, 'tr-iceland', '2026-03-01', 'Transport', 'Dacia Duster 4×4, deposit', 1070, 't2'),
+  { ...dollars(7, 'tr-iceland', '2026-03-20', 'Activities', 'Glacier hike · family of 4', 520, 't1'), from_booking: true },
+  { ...dollars(8, 'tr-mexico', '2026-02-20', 'Flights', 'EWR → OAX', 980, 't1'), from_booking: true },
+  { ...dollars(9, 'tr-mexico', '2026-02-22', 'Lodging', 'Casa Antonieta · 7 nights', 1820, 't1'), from_booking: true },
+  dollars(10, 'tr-mexico', '2026-03-15', 'Activities', 'Mezcal tour, driver and cooking class', 580, 't2', { type: 'exact', parts: { t1: 290, t2: 290 } }),
+  {
+    ...dollars(11, 'tr-mexico', '2026-04-08', 'Food', 'Criollo, opening night', 3600, 't2', { type: 'shares', parts: { t1: 1, t2: 1 } }),
+    currency: 'MXN', home_amount: 180, rate: 0.05, rate_date: '2026-04-08',
+  },
+  {
+    ...dollars(12, 'tr-mexico', '2026-04-08', 'Transport', 'Airport transfers', 2400, 't2'),
+    currency: 'MXN', home_amount: 120, rate: 0.05, rate_date: '2026-04-08',
+  },
+  carriedOver(13, 'tr-hyrox', '2026-01-18', 1950),
+  carriedOver(14, 'tr-catskills', '2026-03-30', 820),
+  carriedOver(15, 'tr-rome', '2025-10-20', 10240),
+  carriedOver(16, 'tr-boston', '2025-04-22', 1720),
+  carriedOver(17, 'tr-banff', '2025-07-10', 5180),
+];
+
+/** The fixture payments between travelers. */
+export const SETTLEMENTS: Settlement[] = [
+  { id: ledgerId(101), trip_id: 'tr-mexico', from_traveler: 't2', to_traveler: 't1', amount: 500, currency: 'USD', paid_on: '2026-04-10' },
+];
 
 /** The fixture insights, shown when no database is connected. */
 export const INSIGHTS: Insight[] = [
