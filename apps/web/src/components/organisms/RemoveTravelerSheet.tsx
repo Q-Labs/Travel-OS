@@ -1,9 +1,8 @@
-import { Banner, Button } from '@q-labs/cobalt';
+import { Banner, Button, Modal } from '@q-labs/cobalt';
 import { useApp } from '../../app/AppContext';
 import { notSavedMessage, useSubmit } from '../../app/useSubmit';
 import { removalBlock, travelerUsage, unreadableBlock } from '../../lib/travelers';
 import type { Traveler } from '../../lib/types';
-import { Sheet } from '../molecules/Sheet';
 
 /**
  * The sheet that removes a traveler. A traveler on a booking, an expense
@@ -25,8 +24,23 @@ export function RemoveTravelerSheet({ traveler, onClose }: { traveler: Traveler;
   );
 
   return (
-    <Sheet title={block ? `Cannot remove ${traveler.name}` : `Remove ${traveler.name}?`} onClose={onClose}>
-      <div className="modal-body">
+    <Modal
+      open
+      variant="responsive"
+      title={block ? `Cannot remove ${traveler.name}` : `Remove ${traveler.name}?`}
+      onClose={onClose}
+      footer={
+        <>
+          <Button variant="ghost" autoFocus onClick={onClose}>{block ? 'Done' : 'Cancel'}</Button>
+          {!block && (
+            <Button variant="primary" disabled={removing.pending} onClick={() => void removing.submit()}>
+              {removing.pending ? 'Removing…' : 'Remove'}
+            </Button>
+          )}
+        </>
+      }
+    >
+      <div className="sheet-form">
         {block ? (
           <p>{unreadable ?? `${block} Take them off those first.`}</p>
         ) : (
@@ -35,20 +49,8 @@ export function RemoveTravelerSheet({ traveler, onClose }: { traveler: Traveler;
             deleted too. This cannot be undone.
           </p>
         )}
+        {removing.error && <Banner tone="danger" title={notSavedMessage(removing.error)} />}
       </div>
-      {removing.error && (
-        <div className="sheet-error">
-          <Banner tone="danger" title={notSavedMessage(removing.error)} />
-        </div>
-      )}
-      <div className="modal-foot">
-        <Button variant="ghost" data-autofocus onClick={onClose}>{block ? 'Done' : 'Cancel'}</Button>
-        {!block && (
-          <Button variant="primary" disabled={removing.pending} onClick={() => void removing.submit()}>
-            {removing.pending ? 'Removing…' : 'Remove'}
-          </Button>
-        )}
-      </div>
-    </Sheet>
+    </Modal>
   );
 }

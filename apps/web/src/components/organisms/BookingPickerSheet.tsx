@@ -1,9 +1,8 @@
-import { Badge } from '@q-labs/cobalt';
+import { Badge, Modal } from '@q-labs/cobalt';
 import { fmtMoneyExact } from '../../lib/currency';
 import type { Booking, Expense } from '../../lib/types';
 import { fmtDate } from '../../lib/utils';
 import { BOOKING_ICONS } from '../atoms/Icon';
-import { Sheet } from '../molecules/Sheet';
 
 /** Chooses the booking to start an expense from. One that has the title of an expense started from a booking says it is already added, and can still be chosen: a second payment on the same booking is real. */
 export function BookingPickerSheet({ bookings, expenses, currency, onPick, onClose }: {
@@ -15,7 +14,7 @@ export function BookingPickerSheet({ bookings, expenses, currency, onPick, onClo
 }) {
   const added = new Set(expenses.filter((e) => e.from_booking).map((e) => e.description));
   return (
-    <Sheet title="Start from a booking" onClose={onClose}>
+    <Modal open variant="responsive" title="Start from a booking" onClose={onClose}>
       <ul className="ledger-list picker-list">
         {bookings.map((booking, i) => {
           const BookingIcon = BOOKING_ICONS[booking.category];
@@ -34,6 +33,6 @@ export function BookingPickerSheet({ bookings, expenses, currency, onPick, onClo
           );
         })}
       </ul>
-    </Sheet>
+    </Modal>
   );
 }
