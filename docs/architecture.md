@@ -89,6 +89,8 @@ flowchart TB
 | The people on trips are the account's own (`travelers` table, `useApp().travelers`): a new account lists one traveler, the holder, marked "You" and named from their sign-in email until they rename themselves (`lib/travelers.ts`); a traveler on a booking or an expense cannot be removed, and removing one takes them off their trips (rule O-26, #135). Nothing outside sample-data code imports `TRAVELERS` | `lib/travelers.test.ts`, `TravelersPage.test.tsx`, `TravelerSheets.save.test.tsx` |
 | The airport list is a static file (`lib/airports.data.ts`, generated, MIT source) loaded on demand by `loadAirports()` from `AirportField` focus or a readiness or rights check, so it is a chunk of its own and not in the first download; an unknown code is accepted and resolves to "Unknown" with a reason (decision 0007, #74) | `lib/airports.test.ts`, `AirportField.test.tsx` |
 | Every clock time shown goes through `lib/time.ts`: the airport's wall time with its zone label (never converted to the traveler's zone), the device's 12 or 24-hour setting, a `+1` mark with "next day" for a screen reader, and "Time not known" for an empty time. `toInstant` is the one wall-time-to-moment conversion, exact across a daylight-saving change (decision 0008, #71) | `lib/time.test.ts` |
+| "Spent", shares and balances come only from the expenses, through `lib/ledger.ts`, in whole minor units (decision 0009, #94, #98). Every total uses the home amount recorded on the expense, never a rate looked up now. An expense with no rate is in no total and is counted in words. If the expenses did not load, a figure is a dash, never zero | `lib/ledger.test.ts`, `components/pages/spent.test.tsx` |
+| The Budget tab is `LedgerPanel` (#95, #96, #97): it holds the view switch, the loading and error states, the warnings and the sheets, and hands the ledger down as props. A rate is fetched once per currency and day from the browser (`useDatedRate`), a save waits for it at most 8 seconds, and a rate that was recorded is reused until the currency or date changes | `components/pages/ledger.test.tsx`, `ledger.editor.test.tsx`, `ledger.balances.test.tsx`, `app/useDatedRate.test.tsx`, `e2e/integration/ledger.spec.ts` |
 | Pure logic takes its clock and its `fetch` as arguments | Convention; every `lib/clients/*` and `supabase/functions/_shared/*` handler does |
 | The server functions import pure modules from `apps/web/src/lib/` by relative path; a module an Edge Function reaches imports its neighbours with the `.ts` extension | `npm run functions:check` (Deno resolves every import) |
 | Every component has a story file beside it, one story per variant and state, and Storybook builds in CI (D26) | `components/stories.test.ts`, and the `build-storybook` step in CI (#128) |
@@ -128,7 +130,8 @@ sequenceDiagram
 | Saves run one at a time, each working from the account the last one left | the mutation's `scope` | Two quick taps on different items both reach the server; neither is built from stale data |
 | A read that fails is `read_failed`, not an empty list | `lib/supabasePort.ts`; `useAccountData` | The whole load fails, `AppLayout` shows "Could not load your trips" with Try again. The account is empty, never a mix of old and new |
 | With nobody signed in, a change applies at once and nothing is sent | `useAccountData.commit` | This is how the app runs on sample data until demo mode (#119) replaces it |
-| A trip's details are one row of JSON documents, written whole | `upsertTripDetail` sends itinerary, bookings, budget, packing, documents and splits together | Two devices on the same account can overwrite each other's changes to different tabs. A detail that lost an item when read is locked and cannot be edited |
+| A trip's details are one row of JSON documents, written whole | `upsertTripDetail` sends itinerary, bookings, planned budget, packing and documents together. Expenses and payments are not in it: each is a row of its own | Two devices on the same account can overwrite each other's changes to different tabs. A detail that lost an item when read is locked and cannot be edited |
+| The ledger loads with the account but fails on its own | `loadLedger` in `useAccountData` | The trips still show. The Budget tab says the expenses did not load, with Try again |
 
 The account is held in React state, seeded by the query, rather than read straight from the query cache. That keeps the no-sign-in mode synchronous. #119 can move it into the cache when that mode goes. `AppContext.tsx` is still excluded from the coverage requirement; what moved out of it is covered.
 
@@ -161,10 +164,12 @@ Every place data enters or leaves the app's own code is guarded by a schema in `
 | Boundary | Direction | Guarded by | When it does not parse |
 | --- | --- | --- | --- |
 | `trips` row | read, `readTrips` | `tripRowSchema` (folds `cover_hue` and `cover_label` into `cover`) | The row is left out and named in `unreadable`; the other trips load |
-| `trip_details` row | read, `readTripDetails` | `itineraryDaySchema`, `bookingSchema`, `budgetLineSchema`, `packingItemSchema`, `tripDocumentSchema`, `tripSplitSchema`, applied item by item | The item is left out and named by its position, such as `bookings[1].cost`; the trip and its other items load. A column that is not a list reads as empty and is named |
+| `trip_details` row | read, `readTripDetails` | `itineraryDaySchema`, `bookingSchema`, `budgetLineSchema`, `packingItemSchema`, `tripDocumentSchema`, applied item by item | The item is left out and named by its position, such as `bookings[1].cost`; the trip and its other items load. A column that is not a list reads as empty and is named |
 | `insights` row | read, `readInsights` | `insightRowSchema` | The row is left out and named |
 | `inbox_items` row | read, `readInboxItems`, and the Realtime payload | `inboxItemRowSchema` (renames `from_address`; a null vendor reads as empty) and `parsedInboxSchema` for the `parsed` document | The item is left out and named. A Realtime change that does not read is skipped and logged |
 | `travelers` row | read, `readTravelers` | `travelerRowSchema` | The row is left out and named |
+| `expenses` and `settlements` rows | read, `readExpenses` and `readSettlements` | `expenseSchema`, `settlementSchema` | The row is left out and counted, and the Budget tab says its figures may be too low |
+| Expense, recorded payment | write, `upsertExpense` and `upsertSettlement` | the same schemas. An expense's exact amounts must add up to it, and a home amount comes with its rate and date or not at all | Refused before any network call |
 | Trip | write, `upsertTrip` | `tripSchema` | Refused before any network call: `{ ok: false, error: { code: 'invalid' } }` |
 | Trip detail | write, `upsertTripDetail` | `tripDetailSchema` | Refused the same way |
 | Inbox item | write, `insertInboxItem` | `inboxItemSchema` | Refused the same way |
@@ -186,10 +191,14 @@ erDiagram
     AUTH_USERS ||--o{ INBOX_ITEMS : owns
     AUTH_USERS ||--o{ INSIGHTS : owns
     TRIPS ||--o| TRIP_DETAILS : has
+    TRIPS ||--o{ EXPENSES : has
+    TRIPS ||--o{ SETTLEMENTS : has
 
     TRAVELERS { text id PK "with user_id" text name text relationship text initials }
-    TRIPS { text id PK "with user_id" text destination text stage date start_date date end_date numeric budget_total numeric budget_spent text_array travelers timestamptz stage_changed_at }
-    TRIP_DETAILS { text trip_id PK "with user_id" jsonb itinerary jsonb bookings jsonb budget_breakdown jsonb packing jsonb documents jsonb splits }
+    TRIPS { text id PK "with user_id" text destination text stage date start_date date end_date numeric budget_total numeric budget_spent "no longer read or written" text_array travelers timestamptz stage_changed_at }
+    TRIP_DETAILS { text trip_id PK "with user_id" jsonb itinerary jsonb bookings jsonb budget_breakdown jsonb packing jsonb documents jsonb splits "no longer read or written" }
+    EXPENSES { uuid id PK "with user_id" text trip_id FK text kind "expense or opening" text description numeric amount text currency date spent_on text category text payer_id "empty only for an opening entry" jsonb split numeric home_amount text home_currency numeric rate date rate_date boolean from_booking }
+    SETTLEMENTS { uuid id PK "with user_id" text trip_id FK text from_traveler text to_traveler numeric amount text currency date paid_on }
     INSIGHTS { text id PK "with user_id" text trip_id text type "check: 5 values" text severity boolean generated timestamptz dismissed_at }
     INBOX_ITEMS { text id PK "with user_id" text status jsonb parsed text suggested_trip numeric suggested_confidence }
     USER_INBOX_TOKENS { text token PK uuid user_id UK }
@@ -197,8 +206,8 @@ erDiagram
 
 | Fact | Detail |
 | --- | --- |
-| Keys | Every table is keyed on `(id, user_id)`. Ids are text, because the first rows come from shared fixtures |
-| Row-level security | On for all six tables. One policy each: the owner may do everything, `to authenticated`, keyed on `auth.uid()` |
+| Keys | Every table is keyed on `(id, user_id)`. Ids are text, because the first rows come from shared fixtures. Expenses and settlements use UUIDs made in the browser |
+| Row-level security | On for all eight tables. One policy each: the owner may do everything, `to authenticated`, keyed on `auth.uid()` |
 | Realtime | `inbox_items` is in the Realtime publication, so a parsed email appears without a reload |
 | JSON documents | `trip_details` holds six. A booking, a packing item and a document have **no id**: the app addresses them by position in the array |
 | `trips.travelers` | An array of traveler ids with no foreign key |
@@ -288,7 +297,7 @@ Several of these write another service's error text or a whole row, which the ha
 | Netlify | Static hosting of the prebuilt app, and a preview per pull request. GitHub Actions uploads the build with the Netlify CLI; Netlify builds nothing | CI, with a token held as a repository secret | Plan not recorded in the repository | Not known from the repository: check the plan's limits before launch |
 | Anthropic | Parsing one forwarded email per call | `inbox-ingest` | Server only | Per email parsed: Claude Haiku 4.5 is $1 in / $5 out per million tokens ([Anthropic, read 2 Dec 2026](https://www.anthropic.com/news/claude-haiku-4-5)), about $0.001 for an email of 800 tokens and a 100-token reply by that arithmetic. Not measured on real mail yet (#44's `npm run eval:parser` does it, with a key) | Volume. Note that Haiku 4.5 is now a legacy model; the model is one setting (`INGEST_MODEL`, default in `ingestConfig.ts`) |
 | Open-Meteo | Weather insights, destination geocoding | Browser and `insights-refresh` | None | Free | **Its free tier is for non-commercial use.** A product that charges, or carries ads, needs their paid plan. Check the terms before launch |
-| Frankfurter | Exchange rates (European Central Bank reference rates) | Browser | None | Free | Nothing known |
+| Frankfurter | Exchange rates (European Central Bank reference rates): the latest for a budget, and the one for its day for an expense | Browser | None | Free | An expense is saved without a rate and says so |
 | Wikipedia | Destination summaries | Browser | None | Free | Nothing. The text is CC BY-SA: the attribution link on each blurb is a licence condition |
 | Google Fonts | Cobalt's three typefaces (Space Grotesk, DM Sans, JetBrains Mono), imported by Cobalt's stylesheet | Browser | None | Free | Nothing. Each page view tells Google the visitor's address; self-hosting the fonts would stop that, and is not done |
 | GitHub Actions and Pages | CI; the Playwright report | — | — | Free for a public repository | The repository going private |

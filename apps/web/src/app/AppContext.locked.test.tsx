@@ -11,6 +11,12 @@ vi.mock('../lib/db', () => ({
   fetchInsights: vi.fn(),
   fetchInboxItems: vi.fn(),
   fetchTravelers: vi.fn(),
+  fetchExpenses: vi.fn(),
+  fetchSettlements: vi.fn(),
+  upsertExpense: vi.fn(),
+  deleteExpense: vi.fn(),
+  upsertSettlement: vi.fn(),
+  deleteSettlement: vi.fn(),
   upsertTraveler: vi.fn(),
   deleteTraveler: vi.fn(),
   fetchInboxToken: vi.fn().mockResolvedValue(null),
@@ -53,7 +59,7 @@ function RemoveTv9() {
   return <button onClick={() => void removeTraveler('tv-9').then((r) => setMessage(r.ok ? 'removed' : r.error.message))}>{message}</button>;
 }
 
-async function signIn(unreadable: Unreadable[], opts: { tripsFail?: boolean; travelers?: Traveler[] } = {}) {
+async function signIn(unreadable: Unreadable[], opts: { tripsFail?: boolean; travelers?: Traveler[]; ledgerFails?: boolean; unreadableExpenses?: Unreadable[] } = {}) {
   // The provider only listens for sign-in when a Supabase project is configured.
   vi.stubEnv('VITE_SUPABASE_URL', 'https://example.supabase.co');
   vi.mocked(db.fetchTrips).mockResolvedValue(
@@ -65,6 +71,10 @@ async function signIn(unreadable: Unreadable[], opts: { tripsFail?: boolean; tra
   vi.mocked(db.fetchInsights).mockResolvedValue(read([]));
   vi.mocked(db.fetchInboxItems).mockResolvedValue(read([]));
   vi.mocked(db.fetchTravelers).mockResolvedValue(read(opts.travelers ?? []));
+  vi.mocked(db.fetchExpenses).mockResolvedValue(
+    opts.ledgerFails ? { ok: false, error: { code: 'read_failed', message: 'down' } } : read([], opts.unreadableExpenses),
+  );
+  vi.mocked(db.fetchSettlements).mockResolvedValue(read([]));
   vi.mocked(db.fetchInboxToken).mockResolvedValue({ ok: true, data: null });
   vi.mocked(db.upsertTripDetail).mockResolvedValue({ ok: true, data: undefined });
   let onAuth: (s: { user: { id: string } } | null) => Promise<void> = async () => {};
@@ -140,6 +150,18 @@ describe('removing a traveler when a trip detail had something left out (#135)',
   it('is refused, because an unreadable booking or expense may still use them', async () => {
     vi.spyOn(console, 'warn').mockImplementation(() => {});
     await signIn([{ table: 'trip_details', id: 'tr-a', path: 'bookings[1].cost', message: 'bad' }], { travelers: [tv9] });
+    await userEvent.click(screen.getByText('not tried'));
+    expect(await screen.findByText(/could not be read/)).toBeInTheDocument();
+    expect(db.deleteTraveler).not.toHaveBeenCalled();
+  });
+
+  it.each([
+    ['the expenses did not load', { ledgerFails: true }],
+    ['one expense could not be read', { unreadableExpenses: [{ table: 'expenses', id: 'e', path: 'amount', message: 'bad' }] }],
+  ])('is refused when %s', async (_why, opts) => {
+    vi.spyOn(console, 'warn').mockImplementation(() => {});
+    vi.mocked(db.deleteTraveler).mockClear();
+    await signIn([], { travelers: [tv9], ...opts });
     await userEvent.click(screen.getByText('not tried'));
     expect(await screen.findByText(/could not be read/)).toBeInTheDocument();
     expect(db.deleteTraveler).not.toHaveBeenCalled();

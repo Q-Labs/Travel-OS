@@ -1,27 +1,35 @@
 import { createContext, useContext, useEffect, useMemo, useState } from 'react';
-import { INBOX, INSIGHTS, TRAVELERS, TRIP_DETAILS, TRIPS } from '../lib/data';
+import { EXPENSES, INBOX, INSIGHTS, SETTLEMENTS, TRAVELERS, TRIP_DETAILS, TRIPS } from '../lib/data';
 import {
+  deleteExpense,
   deleteInboxItem,
   deleteInsight,
+  deleteSettlement,
   deleteTraveler,
+  fetchExpenses,
   fetchInboxItems,
   fetchInboxToken,
   fetchInsights,
+  fetchSettlements,
   fetchTravelers,
   fetchTripDetails,
   fetchTrips,
   subscribeAuthChange,
   subscribeInbox,
+  upsertExpense,
+  upsertSettlement,
   upsertTraveler,
   upsertTrip,
   upsertTripDetail,
 } from '../lib/db';
 import { DEMO_TODAY, startOfDay } from '../lib/clock';
 import { DEMO } from '../lib/demo';
+import type { RateQuote } from '../lib/clients/frankfurter';
+import { priced, spentByTrip, stillNeedsRate } from '../lib/ledger';
 import { fail, type DataError, type Result } from '../lib/result';
 import type { AccentKey } from '../lib/accents';
 import { holderFromEmail, initialsOf, removalBlock, travelerUsage, unreadableBlock, withHolder } from '../lib/travelers';
-import type { InboxItem, Insight, Traveler, Trip, TripDetail, TripStage } from '../lib/types';
+import type { Expense, InboxItem, Insight, Settlement, Traveler, Trip, TripDetail, TripStage } from '../lib/types';
 import { useAccountData, type Account, type AccountPort, type Op } from './useAccountData';
 
 /**
@@ -36,6 +44,8 @@ const dbPort: AccountPort = {
   fetchInboxItems: (u) => fetchInboxItems(u),
   fetchTravelers: (u) => fetchTravelers(u),
   fetchInboxToken: (u) => fetchInboxToken(u),
+  fetchExpenses: (u) => fetchExpenses(u),
+  fetchSettlements: (u) => fetchSettlements(u),
   subscribeInbox: (u, onChange) => subscribeInbox(u, onChange),
 };
 
@@ -48,7 +58,19 @@ type AppState = {
   inbox: InboxItem[];
   /** The account's people, the account holder first (marked self). Every screen that names a traveler reads this, never a fixed list. */
   travelers: Traveler[];
-  /** How many trips have stored details that could not be read in full. Usage of a traveler is unknown while any do. */
+  /** Every trip's expenses, in the order they were added. */
+  expenses: Expense[];
+  /** The payments recorded between travelers. */
+  settlements: Settlement[];
+  /** What has been spent on a trip, in its own currency, from its expenses: the one "spent" figure every screen shows (#98). Null when the expenses did not load, so nothing passes for zero. */
+  spentOn: (tripId: string) => number | null;
+  /** Why the expenses and payments could not be read, or null when they could. */
+  ledgerError: DataError | null;
+  /** True while the expenses and payments are being read again. */
+  ledgerLoading: boolean;
+  /** How many expenses and payments could not be read, so are in no figure. */
+  unreadableLedger: number;
+  /** How many stored details, expenses and payments could not be read. Usage of a traveler is unknown while any are. */
   unreadableDetails: number;
   search: string;
   categoryFilter: string[];
@@ -97,7 +119,21 @@ type AppActions = {
   dismissSaveError: () => void;
   /** Adds a traveler, or changes one with the same id. The result says whether the server confirmed it; a failure is left to the form to show. */
   saveTraveler: (traveler: Traveler) => Promise<Result<void>>;
-  /** Removes a traveler who is on no booking and no expense, and takes them off any trip. Refused with a reason otherwise. */
+  /** Adds an expense, or changes the one with the same id. The result says whether the server confirmed it; a failure is left to the form to show. */
+  saveExpense: (expense: Expense) => Promise<Result<void>>;
+  /** Records a rate on an expense that had none, on the expense as it stands when the save runs. Does nothing when `asked`, the expense the rate was looked up for, has been removed, priced, or moved to another currency or day since. */
+  priceExpense: (asked: Expense, homeCurrency: string, quote: RateQuote) => Promise<Result<void>>;
+  /** Removes an expense. A failure is left to the sheet to show. */
+  removeExpense: (id: string) => Promise<Result<void>>;
+  /** Records that one traveler paid another. No money moves. A failure is left to the screen to show. */
+  recordPayment: (payment: Settlement) => Promise<Result<void>>;
+  /** The ids of payments that were sent and not confirmed, by trip and pair of travelers. Kept here so that leaving the Budget tab does not forget one that may have reached the server. */
+  unconfirmedPayments: Map<string, string>;
+  /** Takes a recorded payment back. */
+  removePayment: (id: string) => Promise<Result<void>>;
+  /** Reads the expenses and payments again, after a failed read. */
+  reloadLedger: () => void;
+  /** Removes a traveler who is on no booking, expense or payment, and takes them off any trip. Refused with a reason otherwise. */
   removeTraveler: (id: string) => Promise<Result<void>>;
   /** Runs the save that last failed again ("Try again"). */
   retrySave: () => void;
@@ -110,7 +146,7 @@ type AppActions = {
 const Ctx = createContext<(AppState & AppActions) | null>(null);
 
 /** The data `AppProvider` starts on, for the parts a caller wants to replace. */
-export type InitialAppData = Partial<Pick<AppState, 'trips' | 'tripDetails' | 'insights' | 'inbox' | 'inboxToken' | 'travelers'>> & {
+export type InitialAppData = Partial<Pick<AppState, 'trips' | 'tripDetails' | 'insights' | 'inbox' | 'inboxToken' | 'travelers' | 'expenses' | 'settlements' | 'ledgerError' | 'ledgerLoading' | 'unreadableLedger'>> & {
   /** Pins "today" to this day, so a story or test can show a countdown on a chosen date. */
   today?: Date;
   /** Starts the app showing this read error, so a story or test can show that state. */
@@ -151,6 +187,10 @@ export function AppProvider({ children, initial }: { children: React.ReactNode; 
       inboxToken: initial?.inboxToken ?? null,
       travelers: initial?.travelers ?? (sample ? TRAVELERS : []),
       lockedDetails: [],
+      expenses: initial?.expenses ?? (sample ? EXPENSES : []),
+      settlements: initial?.settlements ?? (sample ? SETTLEMENTS : []),
+      ledgerError: initial?.ledgerError ?? null,
+      unreadableLedger: initial?.unreadableLedger ?? 0,
     };
   });
   // One clock, read once. On the sample data it is the sample's own day, so the
@@ -171,8 +211,10 @@ export function AppProvider({ children, initial }: { children: React.ReactNode; 
     const timer = setTimeout(() => setNotice(null), 4000);
     return () => clearTimeout(timer);
   }, [notice]);
-  const { trips, tripDetails, insights, inbox, inboxToken } = account;
-  const unreadableDetails = account.lockedDetails.length;
+  const { trips, tripDetails, insights, inbox, inboxToken, expenses, settlements, ledgerError, unreadableLedger } = account;
+  const unreadableDetails = account.lockedDetails.length + unreadableLedger + (ledgerError ? 1 : 0);
+  const spent = useMemo(() => spentByTrip(trips, expenses), [trips, expenses]);
+  const spentOn = (tripId: string) => (ledgerError ? null : spent[tripId] ?? 0);
   const [userEmail, setUserEmail] = useState<string | null>(null);
   const travelers = useMemo(
     () => withHolder(account.travelers, holderFromEmail(userEmail)),
@@ -290,7 +332,7 @@ export function AppProvider({ children, initial }: { children: React.ReactNode; 
     const gone = travelers.find((t) => t.id === id);
     if (!gone) return Promise.resolve(fail('invalid', 'That traveler is no longer on the account.'));
     if (gone.relationship === 'self') return Promise.resolve(fail('invalid', 'The account holder cannot be removed.'));
-    const block = unreadableBlock(gone.name, unreadableDetails) ?? removalBlock(gone.name, travelerUsage(id, trips, tripDetails));
+    const block = unreadableBlock(gone.name, unreadableDetails) ?? removalBlock(gone.name, travelerUsage(id, { trips, details: tripDetails, expenses, settlements }));
     if (block) return Promise.resolve(fail('invalid', block));
     return commit((a) => {
       const onTrips = a.trips.filter((t) => t.travelers.includes(id));
@@ -312,6 +354,48 @@ export function AppProvider({ children, initial }: { children: React.ReactNode; 
       };
     }, { quiet: true });
   };
+
+  /** A list with `row` in place of the one that has its id, or at the end when none does. */
+  const put = <T extends { id: string }>(rows: T[], row: T): T[] =>
+    rows.some((r) => r.id === row.id) ? rows.map((r) => (r.id === row.id ? row : r)) : [...rows, row];
+
+  // The ledger's actions are each one write to one row (decision 0004). The
+  // screen that takes the action shows its own error, so the page does not.
+  const saveExpense = (expense: Expense) =>
+    commit(() => ({
+      run: (uid) => upsertExpense(uid, expense),
+      apply: (acct) => ({ ...acct, expenses: put(acct.expenses, expense) }),
+    }), { quiet: true });
+
+  const priceExpense = (asked: Expense, homeCurrency: string, quote: RateQuote) =>
+    commit((a) => {
+      const now = a.expenses.find((e) => e.id === asked.id);
+      if (!stillNeedsRate(now, asked, homeCurrency)) return null;
+      const expense = priced(now, homeCurrency, quote);
+      return {
+        run: (uid) => upsertExpense(uid, expense),
+        apply: (acct) => ({ ...acct, expenses: put(acct.expenses, expense) }),
+      };
+    }, { quiet: true });
+
+  const removeExpense = (id: string) =>
+    commit(() => ({
+      run: (uid) => deleteExpense(uid, id),
+      apply: (acct) => ({ ...acct, expenses: acct.expenses.filter((e) => e.id !== id) }),
+    }), { quiet: true });
+
+  const [unconfirmedPayments] = useState(() => new Map<string, string>());
+  const recordPayment = (payment: Settlement) =>
+    commit(() => ({
+      run: (uid) => upsertSettlement(uid, payment),
+      apply: (acct) => ({ ...acct, settlements: put(acct.settlements, payment) }),
+    }), { quiet: true });
+
+  const removePayment = (id: string) =>
+    commit(() => ({
+      run: (uid) => deleteSettlement(uid, id),
+      apply: (acct) => ({ ...acct, settlements: acct.settlements.filter((s) => s.id !== id) }),
+    }), { quiet: true });
 
   const dismissInsight = (id: string) =>
     void commit(() => ({
@@ -346,6 +430,10 @@ export function AppProvider({ children, initial }: { children: React.ReactNode; 
         notice, notify: setNotice,
         searchedTrips,
         saveTraveler, removeTraveler,
+        expenses, settlements, spentOn, ledgerError, unreadableLedger,
+        ledgerLoading: data.ledgerLoading || (initial?.ledgerLoading ?? false),
+        reloadLedger: () => void data.reloadLedger(),
+        saveExpense, priceExpense, removeExpense, recordPayment, removePayment, unconfirmedPayments,
         moveStage, updateTrip, addTrip, togglePacked, toggleBookingStatus,
         dismissInsight, dismissInboxItem, assignInboxItem,
         setSearch, toggleCategoryFilter,

@@ -3,7 +3,8 @@ import userEvent from '@testing-library/user-event';
 import { MemoryRouter } from 'react-router-dom';
 import { describe, expect, it, vi } from 'vitest';
 import { AppProvider, type InitialAppData } from '../../app/AppContext';
-import { TRAVELERS, TRIPS, TRIP_DETAILS } from '../../lib/data';
+import { EXPENSES, TRAVELERS, TRIPS } from '../../lib/data';
+import { involves } from '../../lib/ledger';
 import type { TripDetail } from '../../lib/types';
 import { Toast } from '../molecules/Toast';
 import { TravelersPage } from './TravelersPage';
@@ -108,10 +109,10 @@ describe('TravelersPage', () => {
 
   it('refuses to remove a traveler on an expense, says how many, and offers no Remove button', async () => {
     show();
-    const onExpenses = Object.values(TRIP_DETAILS).reduce((n, d) => n + (d.splits ?? []).filter((s) => s.travelerId === 't2').length, 0);
+    const onExpenses = EXPENSES.filter((e) => involves(e, 't2')).length;
     expect(onExpenses).toBeGreaterThan(0);
     await userEvent.click(within(row('Maren')).getByRole('button', { name: 'Remove' }));
-    expect(dialog()).toHaveTextContent(`Maren is on ${onExpenses} expense${onExpenses === 1 ? '' : 's'}, so cannot be removed.`);
+    expect(dialog()).toHaveTextContent(`Maren is on ${onExpenses} expenses and 1 recorded payment, so cannot be removed.`);
     expect(within(dialog()).queryByRole('button', { name: 'Remove' })).not.toBeInTheDocument();
     await userEvent.click(within(dialog()).getByRole('button', { name: 'Done' }));
     expect(names()).toContain('Maren');

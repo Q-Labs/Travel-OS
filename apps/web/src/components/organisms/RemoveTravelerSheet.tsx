@@ -7,16 +7,16 @@ import { Banner } from '../atoms/Banner';
 import { Sheet } from '../molecules/Sheet';
 
 /**
- * The sheet that removes a traveler. A traveler on a booking or an expense
- * cannot be removed: the sheet says how many of each and offers no Remove
+ * The sheet that removes a traveler. A traveler on a booking, an expense
+ * or a recorded payment cannot be removed: the sheet says how many of each and offers no Remove
  * button (rule O-26). Otherwise it asks first, and says their passports and
  * entry authorisations are deleted too. A failed removal keeps the sheet open
  * with the reason and the same button to try again.
  */
 export function RemoveTravelerSheet({ traveler, onClose }: { traveler: Traveler; onClose: () => void }) {
-  const { trips, tripDetails, unreadableDetails, removeTraveler, notify } = useApp();
+  const { trips, tripDetails, expenses, settlements, unreadableDetails, removeTraveler, notify } = useApp();
   const unreadable = unreadableBlock(traveler.name, unreadableDetails);
-  const block = unreadable ?? removalBlock(traveler.name, travelerUsage(traveler.id, trips, tripDetails));
+  const block = unreadable ?? removalBlock(traveler.name, travelerUsage(traveler.id, { trips, details: tripDetails, expenses, settlements }));
   const removing = useSubmit(
     () => removeTraveler(traveler.id),
     () => {

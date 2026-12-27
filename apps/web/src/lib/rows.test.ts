@@ -53,16 +53,20 @@ describe('readTrips', () => {
 });
 
 describe('readTripDetails', () => {
-  it('keys the details by trip id and normalises a null splits column', () => {
+  it('keys the details by trip id', () => {
     const { value, unreadable } = readTripDetails([{ trip_id: 'tr-1', ...emptyDocs }]);
     expect(unreadable).toEqual([]);
     expect(value['tr-1'].bookings).toEqual([]);
-    expect(value['tr-1'].splits).toBeUndefined();
   });
 
-  it('keeps splits when present', () => {
-    const splits = [{ travelerId: 't1', paid: 10, share: 5 }];
-    expect(readTripDetails([{ trip_id: 'tr-1', ...emptyDocs, splits }]).value['tr-1'].splits).toEqual(splits);
+  it('leaves out the old typed splits and spent figures, which the ledger replaced (#98)', () => {
+    const { value, unreadable } = readTripDetails([{
+      trip_id: 'tr-1', ...emptyDocs, budget_breakdown: [{ category: 'Food', total: 50, spent: 9 }],
+      splits: [{ travelerId: 't1', paid: 'x', share: 5 }],
+    }]);
+    expect(value['tr-1']).not.toHaveProperty('splits');
+    expect(value['tr-1'].budget_breakdown).toEqual([{ category: 'Food', total: 50 }]);
+    expect(unreadable).toEqual([]);
   });
 
   it('keeps a trip whose bookings document has one bad booking, and reports that booking', () => {
@@ -73,14 +77,6 @@ describe('readTripDetails', () => {
     expect(unreadable).toEqual([
       { table: 'trip_details', id: 'tr-1', path: 'bookings[1].cost', message: expect.any(String) },
     ]);
-  });
-
-  it('reports a bad split by its position too', () => {
-    const { value, unreadable } = readTripDetails([
-      { trip_id: 'tr-1', ...emptyDocs, splits: [{ travelerId: 't1', paid: 'x', share: 1 }] },
-    ]);
-    expect(value['tr-1'].splits).toEqual([]);
-    expect(unreadable[0].path).toBe('splits[0].paid');
   });
 
   it('treats a column that is not a list as unreadable, and loads it empty', () => {

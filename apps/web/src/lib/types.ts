@@ -57,7 +57,7 @@ export type ItineraryDay = z.infer<typeof S.itineraryDaySchema>;
 /** Something booked for a trip, such as a flight, a stay or a table. `confirmation` is the vendor's reference and `source` says how the booking got here. */
 export type Booking = z.infer<typeof S.bookingSchema>;
 
-/** One category in a trip's budget: what is planned (`total`) against what has been spent. */
+/** One category in a trip's budget and what is planned for it. What was spent comes from the trip's expenses. */
 export type BudgetLine = z.infer<typeof S.budgetLineSchema>;
 
 /** One line on a trip's packing list: what it is, how many to take and whether it is packed yet. */
@@ -66,11 +66,17 @@ export type PackingItem = z.infer<typeof S.packingItemSchema>;
 /** A travel document held against a trip. `expiry` is what the passport warning reads. */
 export type TripDocument = z.infer<typeof S.tripDocumentSchema>;
 
-/** How one traveler stands in a trip's shared costs: what they paid against their share. The settle-up figures are worked out from the difference. */
-export type TripSplit = z.infer<typeof S.tripSplitSchema>;
-
-/** Everything about a trip beyond its card: itinerary, bookings, budget lines, packing, documents and, optionally, how costs split. It is loaded and saved apart from `Trip`. */
+/** Everything about a trip beyond its card: itinerary, bookings, budget lines, packing and documents. It is loaded and saved apart from `Trip`. */
 export type TripDetail = z.infer<typeof S.tripDetailSchema>;
+
+/** How one expense is shared between travelers: equally, by share, or by exact amounts. */
+export type ExpenseSplit = z.infer<typeof S.expenseSplitSchema>;
+
+/** One expense on a trip: who paid, how it is split, the amount in the currency paid and, when there was a rate, in the trip's own. */
+export type Expense = z.infer<typeof S.expenseSchema>;
+
+/** A payment recorded between two travelers to settle up. The app never moves money. */
+export type Settlement = z.infer<typeof S.settlementSchema>;
 
 /** A nudge about a trip, such as a passport about to expire. The insights job generates them and the user can dismiss one. */
 export type Insight = z.infer<typeof S.insightSchema>;

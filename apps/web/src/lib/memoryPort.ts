@@ -1,8 +1,8 @@
 import type { DataPort, InboxChange } from './dataPort';
 import { fail, ok, type DataError, type Result } from './result';
 import { describeError } from './rows';
-import { inboxItemSchema, tripDetailSchema, tripSchema, travelerSchema } from './schemas';
-import type { InboxItem, Insight, Traveler, Trip, TripDetail } from './types';
+import { expenseSchema, inboxItemSchema, settlementSchema, tripDetailSchema, tripSchema, travelerSchema } from './schemas';
+import type { Expense, InboxItem, Insight, Settlement, Traveler, Trip, TripDetail } from './types';
 
 /** What the in-memory port starts with. Anything left out starts empty. `failWith` makes every call fail, so a test or story can show the error state. */
 export type MemorySeed = {
@@ -11,6 +11,8 @@ export type MemorySeed = {
   insights?: Insight[];
   inbox?: InboxItem[];
   travelers?: Traveler[];
+  expenses?: Expense[];
+  settlements?: Settlement[];
   inboxToken?: string | null;
   failWith?: DataError;
 };
@@ -18,6 +20,11 @@ export type MemorySeed = {
 /** A copy a caller can change without changing what the port holds. */
 function copy<T>(value: T): T {
   return structuredClone(value);
+}
+
+/** The list with `row` in place of the one that has its id, or at the end when none does. */
+function put<T extends { id: string }>(rows: readonly T[], row: T): T[] {
+  return rows.some((r) => r.id === row.id) ? rows.map((r) => (r.id === row.id ? copy(row) : r)) : [...rows, copy(row)];
 }
 
 /**
@@ -32,6 +39,8 @@ export function createMemoryPort(seed: MemorySeed = {}): DataPort {
   const insights: Insight[] = copy(seed.insights ?? []);
   let inbox: InboxItem[] = copy(seed.inbox ?? []);
   let travelers: Traveler[] = copy(seed.travelers ?? []);
+  let expenses: Expense[] = copy(seed.expenses ?? []);
+  let settlements: Settlement[] = copy(seed.settlements ?? []);
   const inboxToken = seed.inboxToken ?? null;
   const listeners = new Set<(change: InboxChange) => void>();
   const dismissed = new Set<string>();
@@ -71,9 +80,7 @@ export function createMemoryPort(seed: MemorySeed = {}): DataPort {
       if (blocked) return blocked;
       const checked = tripSchema.safeParse(trip);
       if (!checked.success) return fail('invalid', describeError(checked.error));
-      trips = trips.some((t) => t.id === trip.id)
-        ? trips.map((t) => (t.id === trip.id ? copy(trip) : t))
-        : [...trips, copy(trip)];
+      trips = put(trips, trip);
       return ok(undefined);
     },
 
@@ -91,9 +98,7 @@ export function createMemoryPort(seed: MemorySeed = {}): DataPort {
       if (blocked) return blocked;
       const checked = travelerSchema.safeParse(traveler);
       if (!checked.success) return fail('invalid', describeError(checked.error));
-      travelers = travelers.some((t) => t.id === traveler.id)
-        ? travelers.map((t) => (t.id === traveler.id ? copy(traveler) : t))
-        : [...travelers, copy(traveler)];
+      travelers = put(travelers, traveler);
       return ok(undefined);
     },
 
@@ -101,6 +106,46 @@ export function createMemoryPort(seed: MemorySeed = {}): DataPort {
       const blocked = failure();
       if (blocked) return blocked;
       travelers = travelers.filter((t) => t.id !== id);
+      return ok(undefined);
+    },
+
+    async fetchExpenses() {
+      return failure() ?? read(expenses);
+    },
+
+    async upsertExpense(_userId, expense) {
+      const blocked = failure();
+      if (blocked) return blocked;
+      const checked = expenseSchema.safeParse(expense);
+      if (!checked.success) return fail('invalid', describeError(checked.error));
+      expenses = put(expenses, checked.data);
+      return ok(undefined);
+    },
+
+    async deleteExpense(_userId, id) {
+      const blocked = failure();
+      if (blocked) return blocked;
+      expenses = expenses.filter((e) => e.id !== id);
+      return ok(undefined);
+    },
+
+    async fetchSettlements() {
+      return failure() ?? read(settlements);
+    },
+
+    async upsertSettlement(_userId, settlement) {
+      const blocked = failure();
+      if (blocked) return blocked;
+      const checked = settlementSchema.safeParse(settlement);
+      if (!checked.success) return fail('invalid', describeError(checked.error));
+      settlements = put(settlements, checked.data);
+      return ok(undefined);
+    },
+
+    async deleteSettlement(_userId, id) {
+      const blocked = failure();
+      if (blocked) return blocked;
+      settlements = settlements.filter((s) => s.id !== id);
       return ok(undefined);
     },
 

@@ -1,6 +1,6 @@
 import type { Session } from '@supabase/supabase-js';
 import { supabase } from './supabase';
-import { INBOX, INSIGHTS, TRAVELERS, TRIPS, TRIP_DETAILS } from './data';
+import { EXPENSES, INBOX, INSIGHTS, SETTLEMENTS, TRAVELERS, TRIPS, TRIP_DETAILS } from './data';
 import { DEMO } from './demo';
 import { createMemoryPort } from './memoryPort';
 import { createSupabasePort } from './supabasePort';
@@ -89,6 +89,7 @@ export function subscribeAuthChange(
 const port = DEMO
   ? createMemoryPort({
       trips: TRIPS, tripDetails: TRIP_DETAILS, insights: INSIGHTS, inbox: INBOX, travelers: TRAVELERS,
+      expenses: EXPENSES, settlements: SETTLEMENTS,
       inboxToken: 'demo-token',
     })
   : createSupabasePort(supabase);
@@ -113,6 +114,18 @@ export const fetchInboxToken = port.fetchInboxToken;
 export const upsertTrip = port.upsertTrip;
 /** Saves a trip's detail as one row. Refused before any network call if it does not pass its schema. */
 export const upsertTripDetail = port.upsertTripDetail;
+/** Loads every expense on the user's trips as a result. */
+export const fetchExpenses = port.fetchExpenses;
+/** Saves an expense and its split as one row. Refused before any network call if it does not add up. */
+export const upsertExpense = port.upsertExpense;
+/** Removes an expense. */
+export const deleteExpense = port.deleteExpense;
+/** Loads every payment recorded between travelers as a result. */
+export const fetchSettlements = port.fetchSettlements;
+/** Records a payment between two travelers. No money moves. */
+export const upsertSettlement = port.upsertSettlement;
+/** Takes a recorded payment back. */
+export const deleteSettlement = port.deleteSettlement;
 /** Records a dismissal instead of deleting the insight, so the nightly cron cannot bring it back. */
 export const deleteInsight = port.deleteInsight;
 /** Removes a forwarded email from the inbox. */

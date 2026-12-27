@@ -2,7 +2,8 @@
  * Pure rules for the people on an account's trips (#135): who the account
  * holder is, what a name must be, and when a traveler can be removed.
  */
-import type { Traveler, Trip, TripDetail } from './types';
+import { involves } from './ledger';
+import type { Expense, Settlement, Traveler, Trip, TripDetail } from './types';
 
 /** The id of the account holder when no traveler row has been saved for them. */
 export const HOLDER_ID = 'self';
@@ -30,40 +31,41 @@ export function withHolder(stored: readonly Traveler[], holder: Traveler): Trave
   return stored.some((t) => t.relationship === 'self') ? [...stored] : [holder, ...stored];
 }
 
-/** Where a traveler appears: the trips they are on, and the bookings and expense splits that name them. */
-export type TravelerUsage = { trips: number; bookings: number; expenses: number };
+/** Where a traveler appears: the trips they are on, the bookings and expenses that name them, and the payments they made or received. */
+export type TravelerUsage = { trips: number; bookings: number; expenses: number; payments: number };
 
-/** Counts where one traveler is used, across the account's trips and their details. */
-export function travelerUsage(
-  id: string,
-  trips: readonly Trip[],
-  details: Readonly<Record<string, TripDetail>>,
-): TravelerUsage {
-  const usage: TravelerUsage = { trips: trips.filter((t) => t.travelers.includes(id)).length, bookings: 0, expenses: 0 };
-  for (const detail of Object.values(details)) {
-    usage.bookings += detail.bookings.filter((b) => b.travelers?.includes(id)).length;
-    usage.expenses += (detail.splits ?? []).filter((s) => s.travelerId === id).length;
-  }
-  return usage;
+/** Counts where one traveler is used, across the account's trips, their details and their ledgers. */
+export function travelerUsage(id: string, { trips, details, expenses, settlements }: {
+  trips: readonly Trip[];
+  details: Readonly<Record<string, TripDetail>>;
+  expenses: readonly Expense[];
+  settlements: readonly Settlement[];
+}): TravelerUsage {
+  return {
+    trips: trips.filter((t) => t.travelers.includes(id)).length,
+    bookings: Object.values(details).flatMap((d) => d.bookings).filter((b) => b.travelers?.includes(id)).length,
+    expenses: expenses.filter((e) => involves(e, id)).length,
+    payments: settlements.filter((s) => s.from_traveler === id || s.to_traveler === id).length,
+  };
 }
 
 const plural = (n: number, one: string, many: string) => `${n} ${n === 1 ? one : many}`;
 
 /**
- * Why a removal is refused when some trip details could not be read in full, or
+ * Why a removal is refused when some trip details or expenses could not be read in full, or
  * null when every one was. An unreadable booking or expense may still name the
  * traveler, so without the whole picture removal could leave a record pointing
  * at nobody.
  */
 export function unreadableBlock(name: string, unreadable: number): string | null {
   return unreadable > 0
-    ? `Some trip details could not be read, so we can't tell whether ${name} is on a booking or an expense. Reload and try again.`
+    ? `Some trip details or expenses could not be read, so we can't tell whether ${name} is on a booking or an expense. Reload and try again.`
     : null;
 }
 
 /**
  * Why a traveler cannot be removed, or null when they can. A traveler on a
- * booking or an expense stays, because removing them would change what those
+ * booking, an expense or a recorded payment stays, because removing them would change what those
  * records say (rule O-26). Being on a trip alone does not block: removal takes
  * them off the trip.
  */
@@ -71,6 +73,15 @@ export function removalBlock(name: string, usage: TravelerUsage): string | null 
   const parts = [
     usage.bookings > 0 ? plural(usage.bookings, 'booking', 'bookings') : null,
     usage.expenses > 0 ? plural(usage.expenses, 'expense', 'expenses') : null,
+    usage.payments > 0 ? plural(usage.payments, 'recorded payment', 'recorded payments') : null,
   ].filter((part): part is string => part !== null);
-  return parts.length === 0 ? null : `${name} is on ${parts.join(' and ')}, so cannot be removed.`;
+  if (parts.length === 0) return null;
+  const last = parts[parts.length - 1];
+  const list = parts.length === 1 ? last : `${parts.slice(0, -1).join(', ')} and ${last}`;
+  return `${name} is on ${list}, so cannot be removed.`;
+}
+
+/** The name to show for a traveler id. An old record can name someone who is no longer on the account. */
+export function travelerName(travelers: readonly Traveler[], id: string): string {
+  return travelers.find((t) => t.id === id)?.name ?? 'Former traveler';
 }

@@ -1,6 +1,6 @@
 import type { Read } from './rows';
 import type { Result } from './result';
-import type { InboxItem, Insight, Traveler, Trip, TripDetail } from './types';
+import type { Expense, InboxItem, Insight, Settlement, Traveler, Trip, TripDetail } from './types';
 
 /** A change to the user's inbox, as the Realtime feed reports it: an item added or changed, or the id of one removed. */
 export type InboxChange =
@@ -34,6 +34,18 @@ export type DataPort = {
   upsertTrip: (userId: string, trip: Trip) => Promise<Result<void>>;
   /** Saves a trip's detail as one row. */
   upsertTripDetail: (userId: string, tripId: string, detail: TripDetail) => Promise<Result<void>>;
+  /** Every expense on the user's trips, in the order they were added. */
+  fetchExpenses: (userId: string) => Promise<Result<Read<Expense[]>>>;
+  /** Saves an expense with its split as one row, adding it or changing the one with its id. */
+  upsertExpense: (userId: string, expense: Expense) => Promise<Result<void>>;
+  /** Removes an expense. */
+  deleteExpense: (userId: string, id: string) => Promise<Result<void>>;
+  /** Every payment recorded between travelers, in the order they were recorded. */
+  fetchSettlements: (userId: string) => Promise<Result<Read<Settlement[]>>>;
+  /** Records a payment. Saving the same id again changes nothing, so a retry cannot record it twice. */
+  upsertSettlement: (userId: string, settlement: Settlement) => Promise<Result<void>>;
+  /** Takes a recorded payment back. */
+  deleteSettlement: (userId: string, id: string) => Promise<Result<void>>;
   /** Records a dismissal rather than deleting the insight. */
   deleteInsight: (userId: string, id: string) => Promise<Result<void>>;
   /** Removes a forwarded email from the inbox. */

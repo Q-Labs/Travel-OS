@@ -20,6 +20,7 @@ import { AppProvider, useApp, type InitialAppData } from '../../app/AppContext';
 import { INBOX, INSIGHTS, TRAVELERS, TRIPS } from '../../lib/data';
 import { INTEGRATIONS } from '../../lib/integrations';
 import type { Trip } from '../../lib/types';
+import { makeExpense } from '../../storybook/fixtures';
 import { Avatars } from '../molecules/Avatars';
 import { CategoryPips } from '../molecules/CategoryPips';
 import { BOOKING_ICONS, Icon } from '../atoms/Icon';
@@ -147,7 +148,6 @@ describe('small components', () => {
       id: 'tr-bare',
       date_approx: null,
       budget_total: 0,
-      budget_spent: 10,
     };
 
     const { rerender } = renderWithApp(<TripCard trip={TRIPS.find((trip) => trip.id === 'tr-catskills')!} onClick={onClick} onDragStart={dragStart} onDragEnd={dragEnd} isDragging />);
@@ -215,7 +215,6 @@ describe('dashboard components', () => {
       start_date: '2026-01-01',
       end_date: '2026-01-05',
       nights: undefined,
-      budget_spent: 0,
     });
     Object.assign(TRIPS.find((trip) => trip.id === 'tr-catskills')!, {
       stage: 'archived',
@@ -223,7 +222,6 @@ describe('dashboard components', () => {
       start_date: '2025-04-24',
       end_date: '2025-04-27',
       nights: 3,
-      budget_spent: 900,
     });
     Object.assign(TRIPS.find((trip) => trip.id === 'tr-hyrox')!, {
       stage: 'archived',
@@ -231,7 +229,6 @@ describe('dashboard components', () => {
       start_date: '2025-06-06',
       end_date: '2025-06-10',
       nights: 4,
-      budget_spent: 1200,
     });
     Object.assign(TRIPS.find((trip) => trip.id === 'tr-mexico')!, {
       stage: 'archived',
@@ -239,7 +236,6 @@ describe('dashboard components', () => {
       start_date: '2025-05-02',
       end_date: '2025-05-09',
       nights: 7,
-      budget_spent: 1800,
     });
     Object.assign(TRIPS.find((trip) => trip.id === 'tr-banff')!, {
       stage: 'archived',
@@ -247,7 +243,6 @@ describe('dashboard components', () => {
       start_date: null,
       end_date: null,
       nights: undefined,
-      budget_spent: 50,
     });
     Object.assign(TRIPS.find((trip) => trip.id === 'tr-patagonia')!, {
       stage: 'archived',
@@ -255,10 +250,12 @@ describe('dashboard components', () => {
       start_date: null,
       end_date: null,
       nights: undefined,
-      budget_spent: 75,
     });
 
-    renderWithApp(<ArchivePage />);
+    const spent = { 'tr-catskills': 900, 'tr-hyrox': 1200, 'tr-mexico': 1800, 'tr-banff': 50, 'tr-patagonia': 75 };
+    renderWithApp(<ArchivePage />, {
+      expenses: Object.entries(spent).map(([trip_id, amount]) => makeExpense({ trip_id, amount })),
+    });
     expect(screen.getByText('Italy, Germany, Mexico…')).toBeInTheDocument();
     expect(screen.getByText((_, element) => element?.textContent === '1 trip0 days$0')).toBeInTheDocument();
     expect(screen.getByText('2026')).toBeInTheDocument();
@@ -638,7 +635,6 @@ describe('modals and tweaks panel', () => {
       stage: 'booked' as const,
       budget_currency: 'JPY',
       budget_total: 900000,
-      budget_spent: 100000,
     };
     renderWithApp(<TripCard trip={jpyTrip} />);
     const progress = document.querySelector('.tcard-progress') as HTMLElement;

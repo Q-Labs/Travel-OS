@@ -3,13 +3,15 @@ import type { DataPort, InboxChange } from './dataPort';
 import { fail, ok, type Result } from './result';
 import {
   describeError,
+  readExpenses,
   readInboxItems,
   readInsights,
+  readSettlements,
   readTravelers,
   readTripDetails,
   readTrips,
 } from './rows';
-import { inboxItemSchema, tripDetailSchema, tripSchema, travelerSchema } from './schemas';
+import { expenseSchema, inboxItemSchema, settlementSchema, tripDetailSchema, tripSchema, travelerSchema } from './schemas';
 import type { InboxItem, Traveler, Trip, TripDetail } from './types';
 
 /**
@@ -48,27 +50,30 @@ function inboxRow(userId: string, item: InboxItem) {
   };
 }
 
-/** The `trips` columns for a trip, with the cover flattened into two columns. */
+/** The most rows Supabase's API returns to one request. A longer read asks again for the next ones. */
+const PAGE = 1000;
+
+/** The `trips` columns for a trip, with the cover flattened into two columns. `budget_spent` is no longer written: spent comes from the expenses (#98). */
 function tripRow(userId: string, trip: Trip) {
   return {
     id: trip.id, user_id: userId,
     destination: trip.destination, region: trip.region, country: trip.country,
     stage: trip.stage, categories: trip.categories,
     start_date: trip.start_date, end_date: trip.end_date, date_approx: trip.date_approx,
-    budget_total: trip.budget_total, budget_spent: trip.budget_spent,
+    budget_total: trip.budget_total,
     budget_currency: trip.budget_currency, travelers: trip.travelers,
     cover_hue: trip.cover.hue, cover_label: trip.cover.label,
     notes: trip.notes, nights: trip.nights,
   };
 }
 
-/** The `trip_details` columns for a trip's detail. */
+/** The `trip_details` columns for a trip's detail. The old `splits` column is left as it is. */
 function detailRow(userId: string, tripId: string, detail: TripDetail) {
   return {
     trip_id: tripId, user_id: userId,
     itinerary: detail.itinerary, bookings: detail.bookings,
     budget_breakdown: detail.budget_breakdown, packing: detail.packing,
-    documents: detail.documents, splits: detail.splits,
+    documents: detail.documents,
   };
 }
 
@@ -86,6 +91,20 @@ export function createSupabasePort(client: SupabaseClient): DataPort {
     const { data, error } = await run();
     if (error || !data) return fail('read_failed', error?.message ?? 'No data came back');
     return ok(read(data));
+  }
+
+  /** Reads every row of a ledger table, a page at a time: a list cut short at 1,000 would make the balances wrong without saying so. */
+  function readLedger<T>(table: 'expenses' | 'settlements', userId: string, read: (rows: readonly unknown[]) => T) {
+    return readList(async () => {
+      const rows: unknown[] = [];
+      for (;;) {
+        const { data, error } = await client.from(table).select('*').eq('user_id', userId)
+          .order('created_at').order('id').range(rows.length, rows.length + PAGE - 1);
+        if (error || !data) return { data: null, error };
+        rows.push(...data);
+        if (data.length < PAGE) return { data: rows, error: null };
+      }
+    }, read);
   }
 
   return {
@@ -171,6 +190,38 @@ export function createSupabasePort(client: SupabaseClient): DataPort {
     async deleteTraveler(userId, id) {
       const { error } = await client.from('travelers').delete().eq('id', id).eq('user_id', userId);
       return writeResult('deleteTraveler', error);
+    },
+
+    fetchExpenses: (userId) => readLedger('expenses', userId, readExpenses),
+
+    fetchSettlements: (userId) => readLedger('settlements', userId, readSettlements),
+
+    async upsertExpense(userId, expense) {
+      const checked = expenseSchema.safeParse(expense);
+      if (!checked.success) return fail('invalid', describeError(checked.error));
+      const { error } = await client
+        .from('expenses')
+        .upsert({ ...checked.data, user_id: userId }, { onConflict: 'id,user_id' });
+      return writeResult('upsertExpense', error);
+    },
+
+    async deleteExpense(userId, id) {
+      const { error } = await client.from('expenses').delete().eq('id', id).eq('user_id', userId);
+      return writeResult('deleteExpense', error);
+    },
+
+    async upsertSettlement(userId, settlement) {
+      const checked = settlementSchema.safeParse(settlement);
+      if (!checked.success) return fail('invalid', describeError(checked.error));
+      const { error } = await client
+        .from('settlements')
+        .upsert({ ...checked.data, user_id: userId }, { onConflict: 'id,user_id' });
+      return writeResult('upsertSettlement', error);
+    },
+
+    async deleteSettlement(userId, id) {
+      const { error } = await client.from('settlements').delete().eq('id', id).eq('user_id', userId);
+      return writeResult('deleteSettlement', error);
     },
 
     async deleteInboxItem(userId, id) {
