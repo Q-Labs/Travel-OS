@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from 'react';
-import { Button, Input } from '@q-labs/cobalt';
+import { Banner, Button, Input } from '@q-labs/cobalt';
 import { useApp } from '../../app/AppContext';
 import { rateDay, useDatedRate } from '../../app/useDatedRate';
 import { notSavedMessage, useSubmit } from '../../app/useSubmit';
@@ -12,7 +12,6 @@ import { draftFrom, splitFrom } from '../../lib/splitDraft';
 import { travelerName } from '../../lib/travelers';
 import type { Booking, Expense, Traveler, Trip } from '../../lib/types';
 import { fmtDate } from '../../lib/utils';
-import { Banner } from '../atoms/Banner';
 import { Sheet } from '../molecules/Sheet';
 import { SplitEditor, splitIsGood } from '../molecules/SplitEditor';
 import { DeleteExpenseSheet } from './DeleteExpenseSheet';
@@ -178,8 +177,8 @@ export function ExpenseEditor({ trip, categories, travelers, expense, booking, o
         <form noValidate onSubmit={save}>
           <div className="modal-body">
             {booking && (
-              <Banner tone="notice">
-                Started from a booking: {booking.title}. The booking keeps its cost; this adds who paid and how it is split.
+              <Banner title={`Started from a booking: ${booking.title}.`}>
+                The booking keeps its cost; this adds who paid and how it is split.
               </Banner>
             )}
             <Field id="expense-description" label="What was it for?" error={errorOf('expense-description')}>
@@ -257,7 +256,7 @@ export function ExpenseEditor({ trip, categories, travelers, expense, booking, o
           </div>
           {saving.error && (
             <div className="sheet-error">
-              <Banner tone="error">{notSavedMessage(saving.error)}</Banner>
+              <Banner tone="danger" title={notSavedMessage(saving.error)} />
             </div>
           )}
           <div className="modal-foot">

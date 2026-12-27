@@ -1,9 +1,8 @@
-import { Button } from '@q-labs/cobalt';
+import { Banner, Button } from '@q-labs/cobalt';
 import { useApp } from '../../app/AppContext';
 import { useSubmit } from '../../app/useSubmit';
 import { fmtMoneyExact } from '../../lib/currency';
 import type { Expense } from '../../lib/types';
-import { Banner } from '../atoms/Banner';
 import { Sheet } from '../molecules/Sheet';
 
 /** Asks before an expense is deleted, starting on the button that keeps it. When the delete does not go through it stays open, says why, and the same button tries again. */
@@ -25,7 +24,7 @@ export function DeleteExpenseSheet({ expense, onKeep, onDeleted }: { expense: Ex
       </div>
       {deleting.error && (
         <div className="sheet-error">
-          <Banner tone="error">Not deleted. {deleting.error.message}</Banner>
+          <Banner tone="danger" title={`Not deleted. ${deleting.error.message}`} />
         </div>
       )}
       <div className="modal-foot">
