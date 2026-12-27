@@ -3,13 +3,12 @@ import { useApp } from '../../app/AppContext';
 import { FLAG_TWEAKS } from '../../lib/flags';
 import { daysBetween } from '../../lib/utils';
 import type { Trip } from '../../lib/types';
-import { DashboardLayout } from '@q-labs/cobalt';
+import { Banner, Button, DashboardLayout } from '@q-labs/cobalt';
 import { AddTripModal } from '../organisms/AddTripModal';
 import { IntegrationsModal } from '../organisms/IntegrationsModal';
 import { notSavedMessage } from '../../app/useSubmit';
-import { Banner } from '../atoms/Banner';
 import { ErrorState } from '../molecules/ErrorState';
-import { Toast } from '../molecules/Toast';
+import { NoticeRegion } from '../molecules/NoticeRegion';
 import { OfflineBar } from '../organisms/OfflineBar';
 import { Sidebar } from '../organisms/Sidebar';
 import { Topbar } from '../organisms/Topbar';
@@ -67,9 +66,11 @@ export function AppLayout() {
         topbar={topbar ? <Topbar title={topbar.title} subtitle={topbar.subtitle} /> : null}
       >
         {saveError && (
-          <Banner tone="error" action={{ label: 'Try again', onClick: retrySave }}>
-            {notSavedMessage(saveError)}
-          </Banner>
+          <Banner
+            tone="danger"
+            title={notSavedMessage(saveError)}
+            action={<Button variant="ghost" size="sm" onClick={retrySave}>Try again</Button>}
+          />
         )}
         {loadError ? (
           <ErrorState
@@ -81,7 +82,7 @@ export function AppLayout() {
           <Outlet context={{ trips } satisfies OutletCtx} />
         )}
       </DashboardLayout>
-      <Toast message={notice} />
+      <NoticeRegion message={notice} />
       {showModal && <AddTripModal />}
       {showIntegrations && <IntegrationsModal />}
       {FLAG_TWEAKS && tweaksOpen && <TweaksPanel />}

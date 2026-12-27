@@ -1,11 +1,11 @@
 import { useState } from 'react';
+import { Banner, Button } from '@q-labs/cobalt';
 import { useApp } from '../../app/AppContext';
 import { useRecordPayments } from '../../app/useRecordPayments';
 import { useRateRetry } from '../../app/useRateRetry';
 import { fmtMoneyExact } from '../../lib/currency';
 import type { Ledger } from '../../lib/ledger';
 import type { Booking, BudgetLine, Expense, Traveler, Trip } from '../../lib/types';
-import { Banner } from '../atoms/Banner';
 import { ChoiceGroup } from '../molecules/ChoiceGroup';
 import { ErrorState } from '../molecules/ErrorState';
 import { BalancesPanel } from './BalancesPanel';
@@ -67,24 +67,33 @@ export function LedgerPanel({ trip, lines, bookings, ledger, travelers }: {
     return (
       <>
         {unreadableLedger > 0 && (
-          <Banner tone="notice">
-            {unreadableLedger} {unreadableLedger === 1 ? 'expense or payment' : 'expenses or payments'} could not be read, so these figures may be too low.
-          </Banner>
+          <Banner
+            tone="warning"
+            title={`${unreadableLedger} ${unreadableLedger === 1 ? 'expense or payment' : 'expenses or payments'} could not be read, so these figures may be too low.`}
+          />
         )}
         {first && (
           <Banner
-            tone="notice"
-            action={{ label: retry.pending ? 'Looking…' : 'Try again', onClick: retry.run }}
-            otherAction={{ label: 'Enter a rate', onClick: () => setSheet({ form: { expense: first } }) }}
+            tone="warning"
+            title={missing === 1 ? 'One exchange rate is unavailable.' : `${missing} exchange rates are unavailable.`}
+            action={(
+              <>
+                <Button variant="ghost" size="sm" onClick={retry.run}>{retry.pending ? 'Looking…' : 'Try again'}</Button>
+                <Button variant="ghost" size="sm" onClick={() => setSheet({ form: { expense: first } })}>Enter a rate</Button>
+              </>
+            )}
           >
-            {missing === 1 ? 'One exchange rate is unavailable. ' : `${missing} exchange rates are unavailable. `}
             {first.description} ({fmtMoneyExact(first.amount, first.currency)}){missing > 1 && ` and ${missing - 1} more`}
             {missing === 1 ? ' is' : ' are'} left out of totals and balances until a rate is set.
           </Banner>
         )}
         <p className="ledger-note" role="status" aria-label="Exchange rate">{retry.outcome}</p>
         {recording.failed && (
-          <Banner tone="error" action={{ label: 'Try again', onClick: recording.failed.again }}>{recording.failed.message}</Banner>
+          <Banner
+            tone="danger"
+            title={recording.failed.message}
+            action={<Button variant="ghost" size="sm" onClick={recording.failed.again}>Try again</Button>}
+          />
         )}
         {view === 'balances' ? <BalancesPanel {...balances} /> : (
           <div className={ledger.rows.length > 0 ? 'expenses-grid' : undefined}>

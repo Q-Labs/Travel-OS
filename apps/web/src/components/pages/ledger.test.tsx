@@ -141,7 +141,8 @@ describe('an expense with no exchange rate (#95)', () => {
     expect(row(/Fado night/)).toHaveTextContent('Not in totals or balances yet');
     expect(screen.getByText('$915.78')).toBeInTheDocument();
     expect(screen.getByText('6 expenses, in USD · 1 not converted')).toBeInTheDocument();
-    expect(screen.getByText(/One exchange rate is unavailable/)).toHaveTextContent('Fado night (€95.00) is left out of totals and balances until a rate is set.');
+    expect(screen.getByText(/One exchange rate is unavailable/)).toBeInTheDocument();
+    expect(screen.getByText(/^Fado night \(/)).toHaveTextContent('Fado night (€95.00) is left out of totals and balances until a rate is set.');
   });
 
   it('counts them when there are several', () => {

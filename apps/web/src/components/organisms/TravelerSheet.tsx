@@ -1,11 +1,10 @@
 import { useState } from 'react';
-import { Button, Input } from '@q-labs/cobalt';
+import { Banner, Button, Input } from '@q-labs/cobalt';
 import { useApp } from '../../app/AppContext';
 import { notSavedMessage, useSubmit } from '../../app/useSubmit';
 import { newId } from '../../lib/ids';
 import { validateTravelerName } from '../../lib/travelers';
 import type { Traveler } from '../../lib/types';
-import { Banner } from '../atoms/Banner';
 import { Sheet } from '../molecules/Sheet';
 
 const RELATIONSHIPS: { value: Traveler['relationship']; label: string }[] = [
@@ -88,7 +87,7 @@ export function TravelerSheet({ traveler, onClose }: { traveler?: Traveler; onCl
         </div>
         {saving.error && (
           <div className="sheet-error">
-            <Banner tone="error">{notSavedMessage(saving.error)}</Banner>
+            <Banner tone="danger" title={notSavedMessage(saving.error)} />
           </div>
         )}
         <div className="modal-foot">

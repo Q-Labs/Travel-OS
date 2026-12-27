@@ -455,7 +455,8 @@ describe('starting from a booking (#96)', () => {
     watchSaves();
     start([booking({ travelers: ['t1', 't5'], travel_date: '2026-04-02' })]);
     press(/BA 501/);
-    expect(screen.getByText(/Started from a booking/)).toHaveTextContent('BA 501, Lisbon to London. The booking keeps its cost; this adds who paid and how it is split.');
+    expect(screen.getByText(/Started from a booking/)).toHaveTextContent('BA 501, Lisbon to London.');
+    expect(screen.getByText('The booking keeps its cost; this adds who paid and how it is split.')).toBeInTheDocument();
     await save();
     expect(sent()).toMatchObject({
       description: 'BA 501, Lisbon to London', amount: 890, currency: 'USD', category: 'Flights', spent_on: '2026-04-02',

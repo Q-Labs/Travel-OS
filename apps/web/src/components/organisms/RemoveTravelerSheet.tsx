@@ -1,9 +1,8 @@
-import { Button } from '@q-labs/cobalt';
+import { Banner, Button } from '@q-labs/cobalt';
 import { useApp } from '../../app/AppContext';
 import { notSavedMessage, useSubmit } from '../../app/useSubmit';
 import { removalBlock, travelerUsage, unreadableBlock } from '../../lib/travelers';
 import type { Traveler } from '../../lib/types';
-import { Banner } from '../atoms/Banner';
 import { Sheet } from '../molecules/Sheet';
 
 /**
@@ -39,7 +38,7 @@ export function RemoveTravelerSheet({ traveler, onClose }: { traveler: Traveler;
       </div>
       {removing.error && (
         <div className="sheet-error">
-          <Banner tone="error">{notSavedMessage(removing.error)}</Banner>
+          <Banner tone="danger" title={notSavedMessage(removing.error)} />
         </div>
       )}
       <div className="modal-foot">

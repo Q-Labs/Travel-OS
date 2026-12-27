@@ -1,7 +1,7 @@
 import { fireEvent, render, screen, within } from '@testing-library/react';
 import { MemoryRouter, Route, Routes } from 'react-router-dom';
 import { AppProvider, useApp, type InitialAppData } from '../app/AppContext';
-import { Toast } from '../components/molecules/Toast';
+import { NoticeRegion } from '../components/molecules/NoticeRegion';
 import { TripDetailPage } from '../components/pages/TripDetailPage';
 import { fixtureTrip } from './fixtures';
 
@@ -14,7 +14,7 @@ import { fixtureTrip } from './fixtures';
 export const trip = { ...fixtureTrip('tr-lisbon'), travelers: ['t1', 't2', 't3', 't5'] };
 
 function Notice() {
-  return <Toast message={useApp().notice} />;
+  return <NoticeRegion message={useApp().notice} />;
 }
 
 /** Renders the trip page on some data and opens the Budget tab on a view. */
