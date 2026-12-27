@@ -7,9 +7,8 @@ import type { Trip, TripCategory } from '../../lib/types';
 import { CATEGORIES } from '../../lib/utils';
 import { geocode } from '../../lib/clients/openMeteo';
 import { HOME_CURRENCY } from '../../lib/currency';
-import { Banner } from '../atoms/Banner';
 import { Icon } from '../atoms/Icon';
-import { Button, Input } from '@q-labs/cobalt';
+import { Banner, Button, Input } from '@q-labs/cobalt';
 
 type FormData = {
   destination: string;
@@ -277,7 +276,7 @@ export function AddTripModal() {
 
         {saving.error && (
           <div className="sheet-error">
-            <Banner tone="error">{notSavedMessage(saving.error)}</Banner>
+            <Banner tone="danger" title={notSavedMessage(saving.error)} />
           </div>
         )}
 

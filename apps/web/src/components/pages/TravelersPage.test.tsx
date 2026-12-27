@@ -6,7 +6,7 @@ import { AppProvider, type InitialAppData } from '../../app/AppContext';
 import { EXPENSES, TRAVELERS, TRIPS } from '../../lib/data';
 import { involves } from '../../lib/ledger';
 import type { TripDetail } from '../../lib/types';
-import { Toast } from '../molecules/Toast';
+import { NoticeRegion } from '../molecules/NoticeRegion';
 import { TravelersPage } from './TravelersPage';
 
 vi.mock('../../lib/clients/openMeteo', () => ({ geocode: vi.fn().mockResolvedValue(null) }));
@@ -26,7 +26,7 @@ import { useApp } from '../../app/AppContext';
 /** Shows the "Saved." notice the frame would show, so a test can see it. */
 function Confirmation() {
   const { notice } = useApp();
-  return notice ? <Toast message={notice} /> : null;
+  return notice ? <NoticeRegion message={notice} /> : null;
 }
 
 const names = () => within(screen.getByRole('list', { name: 'Travelers' })).getAllByRole('listitem').map((li) => li.querySelector('strong')!.textContent);

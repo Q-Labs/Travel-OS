@@ -1,7 +1,7 @@
 import type { Meta, StoryObj } from '@storybook/react-vite';
-import { Toast } from './Toast';
+import { NoticeRegion } from './NoticeRegion';
 
-const meta = { component: Toast } satisfies Meta<typeof Toast>;
+const meta = { component: NoticeRegion } satisfies Meta<typeof NoticeRegion>;
 export default meta;
 type Story = StoryObj<typeof meta>;
 
