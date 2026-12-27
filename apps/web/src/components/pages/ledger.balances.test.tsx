@@ -4,7 +4,7 @@ import type * as AppContextModule from '../../app/AppContext';
 import { fail, ok, type Result } from '../../lib/result';
 import type { Settlement } from '../../lib/types';
 import { makeExpense, makePayment } from '../../storybook/fixtures';
-import { press, showLedger, trip } from '../../storybook/ledgerHarness';
+import { choose, press, showLedger, trip } from '../../storybook/ledgerHarness';
 
 vi.mock('../../lib/clients/wikipedia', () => ({ fetchDestinationSummary: vi.fn().mockResolvedValue(null) }));
 vi.mock('../../lib/clients/frankfurter', () => ({ fetchRates: vi.fn().mockResolvedValue(null), fetchRateOn: vi.fn().mockResolvedValue(null) }));
@@ -179,7 +179,7 @@ describe('settling up (#97)', () => {
     await pressAsync(owes(), 'Mark as paid: Dev pays Quincy');
     fireEvent.click(screen.getByRole('tab', { name: /^Overview/ }));
     fireEvent.click(screen.getByRole('tab', { name: /^Budget/ }));
-    press('Balances');
+    choose('Balances');
     await pressAsync(owes(), 'Mark as paid: Dev pays Quincy');
     expect(recordPayment.mock.calls[1][0].id).toBe(recordPayment.mock.calls[0][0].id);
   });
@@ -191,8 +191,8 @@ describe('settling up (#97)', () => {
     await pressAsync(owes(), 'Mark as paid: Dev pays Quincy');
     const lost = recordPayment.mock.calls[0][0];
     actions = { recordPayment, settlements: [{ ...lost, amount: 10 }] };
-    press('Expenses');
-    press('Balances');
+    choose('Expenses');
+    choose('Balances');
     await pressAsync(owes(), 'Mark as paid: Dev pays Quincy');
     expect(recordPayment.mock.calls[1][0].id).not.toBe(lost.id);
   });

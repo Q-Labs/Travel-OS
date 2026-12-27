@@ -3,6 +3,7 @@ import { fmtMoneyIn } from '../../lib/currency';
 import { fmtDate } from '../../lib/utils';
 import type { Booking, BookingSource, BookingStatus, TripDetail } from '../../lib/types';
 import { BOOKING_ICONS, Icon } from '../atoms/Icon';
+import { FilterChips } from '../molecules/FilterChips';
 
 const SOURCE_LABELS: Record<BookingSource | 'unknown', string> = {
   gmail: 'Gmail',
@@ -56,30 +57,18 @@ export function BookingsPanel({
         <p>Toggle booking progress and filter by category or source.</p>
       </div>
       <div className="filter-row">
-        <div className="chip-row">
-          <button className={`filter-chip${categoryFilter === 'all' ? ' active' : ''}`} onClick={() => setCategoryFilter('all')}>All categories</button>
-          {categories.map((category) => (
-            <button
-              key={category}
-              className={`filter-chip${categoryFilter === category ? ' active' : ''}`}
-              onClick={() => setCategoryFilter(category)}
-            >
-              {category}
-            </button>
-          ))}
-        </div>
-        <div className="chip-row">
-          <button className={`filter-chip${sourceFilter === 'all' ? ' active' : ''}`} onClick={() => setSourceFilter('all')}>All sources</button>
-          {sources.map((source) => (
-            <button
-              key={source}
-              className={`filter-chip${sourceFilter === source ? ' active' : ''}`}
-              onClick={() => setSourceFilter(source)}
-            >
-              {SOURCE_LABELS[source]}
-            </button>
-          ))}
-        </div>
+        <FilterChips
+          label="Filter by category"
+          value={categoryFilter}
+          onChange={setCategoryFilter}
+          choices={[{ value: 'all', label: 'All categories' }, ...categories.map((c) => ({ value: c, label: c }))]}
+        />
+        <FilterChips
+          label="Filter by source"
+          value={sourceFilter}
+          onChange={setSourceFilter}
+          choices={[{ value: 'all', label: 'All sources' }, ...sources.map((s) => ({ value: s, label: SOURCE_LABELS[s] }))]}
+        />
       </div>
       <div className="booking-table">
         <div className="booking-table-head">

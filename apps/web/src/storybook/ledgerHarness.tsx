@@ -28,12 +28,17 @@ export function showLedger(initial: InitialAppData, view = 'Expenses') {
     </MemoryRouter>,
   );
   fireEvent.click(screen.getByRole('tab', { name: /Budget/ }));
-  pressIn('Budget view', view);
+  choose(view);
 }
 
 /** Presses the button with this name. */
 export function press(name: string | RegExp) {
   fireEvent.click(screen.getByRole('button', { name }));
+}
+
+/** Picks one option of a switch, such as a view of the Budget tab or a way to split. */
+export function choose(name: string) {
+  fireEvent.click(screen.getByRole('radio', { name }));
 }
 
 /** Presses a button inside a named group, for a name that is on the page more than once. */

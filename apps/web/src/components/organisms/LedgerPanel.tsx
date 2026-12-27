@@ -1,12 +1,11 @@
 import { useState } from 'react';
-import { Banner, Button } from '@q-labs/cobalt';
+import { Banner, Button, SegmentedControl, Skeleton } from '@q-labs/cobalt';
 import { useApp } from '../../app/AppContext';
 import { useRecordPayments } from '../../app/useRecordPayments';
 import { useRateRetry } from '../../app/useRateRetry';
 import { fmtMoneyExact } from '../../lib/currency';
 import type { Ledger } from '../../lib/ledger';
 import type { Booking, BudgetLine, Expense, Traveler, Trip } from '../../lib/types';
-import { ChoiceGroup } from '../molecules/ChoiceGroup';
 import { ErrorState } from '../molecules/ErrorState';
 import { BalancesPanel } from './BalancesPanel';
 import { BookingPickerSheet } from './BookingPickerSheet';
@@ -116,7 +115,10 @@ export function LedgerPanel({ trip, lines, bookings, ledger, travelers }: {
 
   return (
     <div className="ledger-stack">
-      <ChoiceGroup label="Budget view" look="segments" choices={VIEWS} value={view} onChange={setView} />
+      <SegmentedControl
+        aria-label="Budget view" className="segments" options={VIEWS} value={view}
+        onChange={(next) => setView(next as LedgerView)} // only ever one of VIEWS
+      />
       {body()}
       {sheet === 'bookings' && ledger && (
         <BookingPickerSheet
@@ -140,7 +142,7 @@ function LedgerSkeleton() {
     <div className="ledger-stack">
       <p className="ledger-note" role="status">Loading expenses</p>
       <div className="ledger-card" aria-hidden="true">
-        {[1, 2, 3, 4].map((n) => <div key={n} className="ledger-skeleton" />)}
+        {[1, 2, 3, 4].map((n) => <Skeleton key={n} variant="block" className="ledger-loading" />)}
       </div>
     </div>
   );

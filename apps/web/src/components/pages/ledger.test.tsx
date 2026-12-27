@@ -6,7 +6,7 @@ import { fetchRateOn } from '../../lib/clients/frankfurter';
 import { fail } from '../../lib/result';
 import type { Expense } from '../../lib/types';
 import { makeExpense } from '../../storybook/fixtures';
-import { press, pressIn, row, showLedger } from '../../storybook/ledgerHarness';
+import { choose, press, pressIn, row, showLedger } from '../../storybook/ledgerHarness';
 
 vi.mock('../../lib/clients/wikipedia', () => ({ fetchDestinationSummary: vi.fn().mockResolvedValue(null) }));
 vi.mock('../../lib/clients/frankfurter', () => ({ fetchRates: vi.fn().mockResolvedValue(null), fetchRateOn: vi.fn() }));
@@ -42,12 +42,12 @@ beforeEach(() => {
 describe('the Budget tab’s three views (#95)', () => {
   it('starts on the budget and switches, marking the one that is on', () => {
     show({}, 'Budget');
-    const view = screen.getByRole('group', { name: 'Budget view' });
-    expect(within(view).getByRole('button', { name: 'Budget' })).toHaveAttribute('aria-pressed', 'true');
+    const view = screen.getByRole('radiogroup', { name: 'Budget view' });
+    expect(within(view).getByRole('radio', { name: 'Budget' })).toBeChecked();
     expect(screen.getByRole('heading', { name: 'By category' })).toBeInTheDocument();
-    press('Expenses');
-    expect(within(view).getByRole('button', { name: 'Expenses' })).toHaveAttribute('aria-pressed', 'true');
-    expect(within(view).getByRole('button', { name: 'Budget' })).toHaveAttribute('aria-pressed', 'false');
+    choose('Expenses');
+    expect(within(view).getByRole('radio', { name: 'Expenses' })).toBeChecked();
+    expect(within(view).getByRole('radio', { name: 'Budget' })).not.toBeChecked();
     expect(screen.queryByRole('heading', { name: 'By category' })).not.toBeInTheDocument();
   });
 });
