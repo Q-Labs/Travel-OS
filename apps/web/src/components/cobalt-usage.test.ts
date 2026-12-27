@@ -35,6 +35,11 @@ describe('Cobalt design system usage', () => {
     ['LogoMark', /className="brand-mark"/],
     ['MetricCard', /className="metric[ "]/],
     ['Banner', /className=[^>]*\bbanner\b/],
+    ['Chip', /className=[^>]*["'`{ ](?:filter-chip|chip)["'` $]/],
+    ['SegmentedControl', /className=[^>]*["'`]segment["'` ]/],
+    ['Skeleton', /className="[^"]*skeleton/],
+    ['Checkbox', /role="checkbox"/],
+    ['Stepper', /className="stepper"/],
     ['Toast', /className=[^>]*\btoast\b/],
   ])('hand-rolls no replacement for Cobalt %s', (_component, pattern) => {
     expect(hits(pattern)).toEqual([]);

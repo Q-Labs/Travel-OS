@@ -5,7 +5,7 @@ import { fetchRateOn, type RateQuote } from '../../lib/clients/frankfurter';
 import { fail, ok, type Result } from '../../lib/result';
 import type { Booking, Expense } from '../../lib/types';
 import { makeExpense } from '../../storybook/fixtures';
-import { press, pressIn, row, showLedger, trip } from '../../storybook/ledgerHarness';
+import { choose, press, row, showLedger, trip } from '../../storybook/ledgerHarness';
 
 vi.mock('../../lib/clients/wikipedia', () => ({ fetchDestinationSummary: vi.fn().mockResolvedValue(null) }));
 vi.mock('../../lib/clients/frankfurter', () => ({ fetchRates: vi.fn().mockResolvedValue(null), fetchRateOn: vi.fn() }));
@@ -89,7 +89,7 @@ describe('adding an expense (#96)', () => {
     openNew();
     fill('68');
     tick('Ezra');
-    pressIn('How to split', 'By share');
+    choose('By share');
     const more = within(sheet()).getByRole('button', { name: 'More shares for Quincy' });
     fireEvent.click(more);
     fireEvent.click(more);
@@ -109,7 +109,7 @@ describe('adding an expense (#96)', () => {
     openNew();
     fill('68');
     tick('Ezra');
-    pressIn('How to split', 'By amount');
+    choose('By amount');
     type('Amount', '');
     type('Amount for Quincy', '30');
     expect(within(sheet()).getByText('$30.00 too much')).toBeInTheDocument();
