@@ -1,6 +1,6 @@
 import { expect, test } from '@playwright/test';
 
-// What the browser's own modal dialog gives a sheet, and jsdom cannot show (#135).
+// What Cobalt's Modal gives a sheet, and jsdom cannot show (#75, #135).
 test.describe('Traveler sheets from a keyboard', () => {
   test.beforeEach(async ({ page }) => {
     await page.goto('/app/travelers');
@@ -12,8 +12,7 @@ test.describe('Traveler sheets from a keyboard', () => {
   test('Tab never reaches the page behind the sheet', async ({ page }) => {
     for (let i = 0; i < 12; i++) {
       await page.keyboard.press('Tab');
-      // Between the last control and the first, focus passes through the browser itself (body).
-      expect(await page.evaluate(() => document.activeElement === document.body || !!document.activeElement?.closest('dialog'))).toBe(true);
+      expect(await page.evaluate(() => !!document.activeElement?.closest('[role="dialog"]'))).toBe(true);
     }
   });
 

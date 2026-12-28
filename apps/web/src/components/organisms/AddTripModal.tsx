@@ -7,8 +7,7 @@ import type { Trip, TripCategory } from '../../lib/types';
 import { CATEGORIES } from '../../lib/utils';
 import { geocode } from '../../lib/clients/openMeteo';
 import { HOME_CURRENCY } from '../../lib/currency';
-import { Icon } from '../atoms/Icon';
-import { Banner, Button, Input } from '@q-labs/cobalt';
+import { Banner, Button, Input, Modal } from '@q-labs/cobalt';
 
 type FormData = {
   destination: string;
@@ -142,146 +141,14 @@ export function AddTripModal() {
   );
 
   return (
-    <div className="modal-backdrop" onClick={close}>
-      <div className="modal" onClick={(e) => e.stopPropagation()}>
-        <div className="modal-head">
-          <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'flex-start' }}>
-            <h2>New trip <em>· {STEP_LABELS[step]}</em></h2>
-            <button className="icon-btn" aria-label="Close" onClick={close}><Icon.Close /></button>
-          </div>
-          <div className="modal-steps">
-            {[0, 1, 2].map((i) => (
-              <div key={i} className={`s${i <= step ? ' on' : ''}`} />
-            ))}
-          </div>
-        </div>
-
-        <div className="modal-body">
-          {step === 0 && (
-            <>
-              <div className="field">
-                <label htmlFor="atm-destination">Destination</label>
-                <Input
-                  id="atm-destination"
-                  autoFocus
-                  value={data.destination}
-                  onChange={(e) => setData((d) => ({ ...d, destination: e.target.value }))}
-                  onBlur={() => void autofillFromDestination()}
-                  placeholder="Kyoto, Patagonia, Lisbon…"
-                />
-              </div>
-              <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 14 }}>
-                <div className="field">
-                  <label htmlFor="atm-region">
-                    Region / venue{lookingUp && <em className="atm-hint"> · looking up…</em>}
-                  </label>
-                  <Input
-                    id="atm-region"
-                    value={data.region}
-                    onChange={(e) => setData((d) => ({ ...d, region: e.target.value }))}
-                    placeholder="Optional"
-                  />
-                </div>
-                <div className="field">
-                  <label htmlFor="atm-country">Country</label>
-                  <Input
-                    id="atm-country"
-                    value={data.country}
-                    onChange={(e) => setData((d) => ({ ...d, country: e.target.value }))}
-                    placeholder="Japan"
-                  />
-                </div>
-              </div>
-              <div className="field">
-                <label htmlFor="atm-date">When?</label>
-                <Input
-                  id="atm-date"
-                  value={data.date_approx}
-                  onChange={(e) => setData((d) => ({ ...d, date_approx: e.target.value }))}
-                  placeholder="Spring 2027, or leave blank"
-                />
-              </div>
-            </>
-          )}
-
-          {step === 1 && (
-            <>
-              <div className="field">
-                <label>Categories</label>
-                <div className="cat-pick">
-                  {CATEGORIES.map((c) => (
-                    <button
-                      key={c.key}
-                      className={`c${data.categories.includes(c.key) ? ' on' : ''}`}
-                      onClick={() => toggleCat(c.key)}
-                    >
-                      <span className="cat-pip" style={{ background: c.color }} />
-                      {c.label}
-                    </button>
-                  ))}
-                </div>
-              </div>
-              <div className="field">
-                <label>Travelers</label>
-                <div className="cat-pick">
-                  {travelers.map((t) => (
-                    <button
-                      key={t.id}
-                      className={`c${data.travelers.includes(t.id) ? ' on' : ''}`}
-                      onClick={() => toggleTrav(t.id)}
-                    >
-                      {t.name}
-                    </button>
-                  ))}
-                </div>
-              </div>
-            </>
-          )}
-
-          {step === 2 && (
-            <>
-              <div style={{ display: 'grid', gridTemplateColumns: '2fr 1fr', gap: 14 }}>
-                <div className="field">
-                  <label htmlFor="atm-budget">Rough budget</label>
-                  <Input
-                    id="atm-budget"
-                    type="number"
-                    value={data.budget_total}
-                    onChange={(e) => setData((d) => ({ ...d, budget_total: e.target.value }))}
-                    placeholder="8000"
-                  />
-                </div>
-                <div className="field">
-                  <label htmlFor="atm-currency">Currency</label>
-                  <select
-                    id="atm-currency"
-                    value={data.budget_currency}
-                    onChange={(e) => setData((d) => ({ ...d, budget_currency: e.target.value }))}
-                  >
-                    {CURRENCIES.map((code) => (
-                      <option key={code} value={code}>{code}</option>
-                    ))}
-                  </select>
-                </div>
-              </div>
-              <div style={{ background: 'var(--bg-sunken)', padding: 16, borderRadius: 10, fontSize: 13, color: 'var(--ink-2)', lineHeight: 1.6 }}>
-                <div style={{ fontFamily: 'var(--font-display)', fontSize: 18, marginBottom: 4 }}>
-                  Great — we'll drop <em style={{ fontStyle: 'normal' }}>{/* v8 ignore next */ data.destination || 'this trip'}</em> into Dreaming.
-                </div>
-                Add flights, lodging, itinerary later as things firm up. No rush.
-              </div>
-            </>
-          )}
-        </div>
-
-        {saving.error && (
-          <div className="sheet-error">
-            <Banner tone="danger" title={notSavedMessage(saving.error)} />
-          </div>
-        )}
-
-        <div className="modal-foot">
-          <Button variant="ghost"  onClick={step === 0 ? close : () => setStep((s) => s - 1)}>
+    <Modal
+      open
+      variant="responsive"
+      title={`New trip · ${STEP_LABELS[step]}`}
+      onClose={close}
+      footer={
+        <>
+          <Button variant="ghost" onClick={step === 0 ? close : () => setStep((s) => s - 1)}>
             {step === 0 ? 'Cancel' : '← Back'}
           </Button>
           <Button variant="primary"
@@ -290,8 +157,133 @@ export function AddTripModal() {
           >
             {step < 2 ? 'Next →' : saving.pending ? 'Saving…' : 'Add trip'}
           </Button>
+        </>
+      }
+    >
+      <div className="sheet-form">
+        <div className="modal-steps">
+          {[0, 1, 2].map((i) => (
+            <div key={i} className={`s${i <= step ? ' on' : ''}`} />
+          ))}
         </div>
+
+        {step === 0 && (
+          <>
+            <div className="field">
+              <label htmlFor="atm-destination">Destination</label>
+              <Input
+                id="atm-destination"
+                autoFocus
+                value={data.destination}
+                onChange={(e) => setData((d) => ({ ...d, destination: e.target.value }))}
+                onBlur={() => void autofillFromDestination()}
+                placeholder="Kyoto, Patagonia, Lisbon…"
+              />
+            </div>
+            <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 14 }}>
+              <div className="field">
+                <label htmlFor="atm-region">
+                  Region / venue{lookingUp && <em className="atm-hint"> · looking up…</em>}
+                </label>
+                <Input
+                  id="atm-region"
+                  value={data.region}
+                  onChange={(e) => setData((d) => ({ ...d, region: e.target.value }))}
+                  placeholder="Optional"
+                />
+              </div>
+              <div className="field">
+                <label htmlFor="atm-country">Country</label>
+                <Input
+                  id="atm-country"
+                  value={data.country}
+                  onChange={(e) => setData((d) => ({ ...d, country: e.target.value }))}
+                  placeholder="Japan"
+                />
+              </div>
+            </div>
+            <div className="field">
+              <label htmlFor="atm-date">When?</label>
+              <Input
+                id="atm-date"
+                value={data.date_approx}
+                onChange={(e) => setData((d) => ({ ...d, date_approx: e.target.value }))}
+                placeholder="Spring 2027, or leave blank"
+              />
+            </div>
+          </>
+        )}
+
+        {step === 1 && (
+          <>
+            <div className="field">
+              <label>Categories</label>
+              <div className="cat-pick">
+                {CATEGORIES.map((c) => (
+                  <button
+                    key={c.key}
+                    className={`c${data.categories.includes(c.key) ? ' on' : ''}`}
+                    onClick={() => toggleCat(c.key)}
+                  >
+                    <span className="cat-pip" style={{ background: c.color }} />
+                    {c.label}
+                  </button>
+                ))}
+              </div>
+            </div>
+            <div className="field">
+              <label>Travelers</label>
+              <div className="cat-pick">
+                {travelers.map((t) => (
+                  <button
+                    key={t.id}
+                    className={`c${data.travelers.includes(t.id) ? ' on' : ''}`}
+                    onClick={() => toggleTrav(t.id)}
+                  >
+                    {t.name}
+                  </button>
+                ))}
+              </div>
+            </div>
+          </>
+        )}
+
+        {step === 2 && (
+          <>
+            <div style={{ display: 'grid', gridTemplateColumns: '2fr 1fr', gap: 14 }}>
+              <div className="field">
+                <label htmlFor="atm-budget">Rough budget</label>
+                <Input
+                  id="atm-budget"
+                  type="number"
+                  value={data.budget_total}
+                  onChange={(e) => setData((d) => ({ ...d, budget_total: e.target.value }))}
+                  placeholder="8000"
+                />
+              </div>
+              <div className="field">
+                <label htmlFor="atm-currency">Currency</label>
+                <select
+                  id="atm-currency"
+                  value={data.budget_currency}
+                  onChange={(e) => setData((d) => ({ ...d, budget_currency: e.target.value }))}
+                >
+                  {CURRENCIES.map((code) => (
+                    <option key={code} value={code}>{code}</option>
+                  ))}
+                </select>
+              </div>
+            </div>
+            <div style={{ background: 'var(--bg-sunken)', padding: 16, borderRadius: 10, fontSize: 13, color: 'var(--ink-2)', lineHeight: 1.6 }}>
+              <div style={{ fontFamily: 'var(--font-display)', fontSize: 18, marginBottom: 4 }}>
+                Great — we'll drop <em style={{ fontStyle: 'normal' }}>{/* v8 ignore next */ data.destination || 'this trip'}</em> into Dreaming.
+              </div>
+              Add flights, lodging, itinerary later as things firm up. No rush.
+            </div>
+          </>
+        )}
+        {saving.error && <Banner tone="danger" title={notSavedMessage(saving.error)} />}
       </div>
-    </div>
+    </Modal>
   );
 }

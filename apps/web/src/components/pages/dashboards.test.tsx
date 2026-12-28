@@ -481,6 +481,9 @@ describe('dashboard components', () => {
 });
 
 describe('modals and tweaks panel', () => {
+  /** Presses the dimmed page around the open dialog. */
+  const pressOutside = () => fireEvent.mouseDown(screen.getByRole('dialog').previousElementSibling as HTMLElement);
+
   function AddTripDriver() {
     const { showModal, setShowModal } = useApp();
     return (
@@ -536,7 +539,7 @@ describe('modals and tweaks panel', () => {
     fireEvent.change(screen.getByPlaceholderText(/Spring 2027/i), { target: { value: 'Summer 2027' } });
 
     // Clicking inside modal does not close it
-    fireEvent.click(document.querySelector('.modal') as HTMLElement);
+    fireEvent.mouseDown(screen.getByRole('dialog', { name: /New trip/ }));
     expect(screen.getByLabelText(/Destination/i)).toBeInTheDocument();
   });
 
@@ -545,7 +548,7 @@ describe('modals and tweaks panel', () => {
     fireEvent.click(screen.getByRole('button', { name: /Open modal/i }));
 
     // Backdrop closes
-    fireEvent.click(document.querySelector('.modal-backdrop') as HTMLElement);
+    pressOutside();
     expect(screen.queryByLabelText(/Destination/i)).not.toBeInTheDocument();
 
     // Reopen → Cancel closes
