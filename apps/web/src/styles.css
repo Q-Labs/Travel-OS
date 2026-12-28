@@ -1475,7 +1475,7 @@ input, textarea, select {
 }
 .modal-head h2 em { font-style: normal; color: var(--ink-3); }
 .modal-steps {
-  display: flex; gap: 6px; margin-top: 12px;
+  display: flex; gap: 6px;
 }
 .modal-steps .s {
   flex: 1; height: 3px; border-radius: 2px;
@@ -2069,7 +2069,6 @@ input, textarea, select {
   padding: calc(8px + env(safe-area-inset-top)) 16px 8px; text-align: center; font-size: 13px;
   background: var(--bg-sunken); color: var(--ink); border-bottom: 1px solid var(--divider-strong);
 }
-.sheet-error { margin: 12px 28px; }
 
 /* Travelers page (#135). */
 .traveler-list { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 8px; }
