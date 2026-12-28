@@ -7,6 +7,8 @@ test.describe('Traveler sheets from a keyboard', () => {
     await page.getByRole('button', { name: 'Add a traveler' }).focus();
     await page.keyboard.press('Enter');
     await expect(page.getByLabel('Name')).toBeFocused();
+    // Cobalt's Modal takes focus a few milliseconds before it answers Esc and Tab. It makes the page inert in the same step.
+    await expect(page.locator('#root')).toHaveAttribute('inert');
   });
 
   test('Tab never reaches the page behind the sheet', async ({ page }) => {
