@@ -2,8 +2,13 @@ import { useState } from 'react';
 import { useApp } from '../../app/AppContext';
 import { INTEGRATIONS } from '../../lib/integrations';
 import { INBOX_DOMAIN, INBOX_MAILBOX } from '../../lib/inboxAddress';
-import { Icon } from '../atoms/Icon';
-import { Button } from '@q-labs/cobalt';
+import { Badge, Button, Modal, type BadgeVariant } from '@q-labs/cobalt';
+
+const STATUS_BADGE: Record<'active' | 'email-only' | 'available', { variant: BadgeVariant; label: string }> = {
+  active: { variant: 'active', label: '● Connected' },
+  'email-only': { variant: 'info', label: '◐ Via forwarding' },
+  available: { variant: 'default', label: '○ Available' },
+};
 
 /**
  * The Integrations dialog, which lists how bookings get into the app. The
@@ -45,78 +50,70 @@ export function IntegrationsModal() {
   };
 
   return (
-    <div className="modal-backdrop" onClick={close}>
-      <div className="modal" style={{ maxWidth: 680 }} onClick={(e) => e.stopPropagation()}>
-        <div className="modal-head">
-          <div style={{ display: 'flex', justifyContent: 'space-between' }}>
-            <h2>Integrations <em>· how bookings get here</em></h2>
-            <button className="icon-btn" aria-label="Close" onClick={close}><Icon.Close /></button>
-          </div>
-        </div>
-        <div className="modal-body" style={{ maxHeight: '60vh', overflowY: 'auto' }}>
-          {INTEGRATIONS.map((it) => {
-            const isCalendar = it.key === 'calendar';
-            // Both the feed and the forwarding address are derived from the
-            // user's token, so neither is connected until that token exists.
-            const tokenGated = isCalendar || it.key === 'forward';
-            const status = tokenGated && inboxToken ? 'active' : it.status;
-            // The calendar feed is the only implemented action, and only once a
-            // token exists. Every other row's button would be inert, so it is
-            // disabled rather than left looking clickable.
-            const canAct = isCalendar && Boolean(feedUrl);
-            return (
-              <div key={it.key}>
-                <div className="integ-row">
-                  <div style={{ flex: 1 }}>
-                    <div style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
-                      <strong style={{ fontSize: 14 }}>{it.name}</strong>
-                      <span className={`integ-status ${status}`}>
-                        {status === 'active' && '● Connected'}
-                        {status === 'email-only' && '◐ Via forwarding'}
-                        {status === 'available' && '○ Available'}
-                      </span>
-                    </div>
-                    <div style={{ fontSize: 12.5, color: 'var(--ink-3)', marginTop: 2, lineHeight: 1.5 }}>{it.desc}</div>
-                    {it.key === 'forward' && forwardAddress && (
-                      <div style={{ fontSize: 11.5, color: 'var(--ink-2)', marginTop: 4, fontFamily: 'var(--font-mono)' }}>
-                        {forwardAddress}
-                      </div>
-                    )}
-                    {it.meta && (
-                      <div style={{ fontSize: 11.5, color: 'var(--ink-2)', marginTop: 4, fontFamily: 'var(--font-mono)' }}>
-                        {it.meta}
-                      </div>
-                    )}
+    <Modal
+      open
+      variant="responsive"
+      className="long-sheet"
+      title="Integrations"
+      description="How bookings get here. Everything here is read-only or email-based. Your inbox stays yours."
+      onClose={close}
+      footer={<Button variant="primary" onClick={close}>Done</Button>}
+    >
+      <div className="sheet-form">
+        {INTEGRATIONS.map((it) => {
+          const isCalendar = it.key === 'calendar';
+          // Both the feed and the forwarding address are derived from the
+          // user's token, so neither is connected until that token exists.
+          const tokenGated = isCalendar || it.key === 'forward';
+          const status = tokenGated && inboxToken ? 'active' : it.status;
+          // The calendar feed is the only implemented action, and only once a
+          // token exists. Every other row's button would be inert, so it is
+          // disabled rather than left looking clickable.
+          const canAct = isCalendar && Boolean(feedUrl);
+          return (
+            <div key={it.key}>
+              <div className="integ-row">
+                <div style={{ flex: 1 }}>
+                  <div style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
+                    <strong style={{ fontSize: 14 }}>{it.name}</strong>
+                    <Badge variant={STATUS_BADGE[status].variant}>{STATUS_BADGE[status].label}</Badge>
                   </div>
-                  <Button variant="ghost" size="sm"
-                    disabled={!canAct}
-                    onClick={canAct ? () => setShowFeed((v) => !v) : undefined}
-                  >
-                    {status === 'active' ? 'Manage' : 'Connect'}
-                  </Button>
+                  <div style={{ fontSize: 12.5, color: 'var(--ink-3)', marginTop: 2, lineHeight: 1.5 }}>{it.desc}</div>
+                  {it.key === 'forward' && forwardAddress && (
+                    <div style={{ fontSize: 11.5, color: 'var(--ink-2)', marginTop: 4, fontFamily: 'var(--font-mono)' }}>
+                      {forwardAddress}
+                    </div>
+                  )}
+                  {it.meta && (
+                    <div style={{ fontSize: 11.5, color: 'var(--ink-2)', marginTop: 4, fontFamily: 'var(--font-mono)' }}>
+                      {it.meta}
+                    </div>
+                  )}
                 </div>
-                {isCalendar && showFeed && feedUrl && (
-                  <div className="integ-feed">
-                    <div className="integ-feed-label">
-                      Subscribe in Google or Apple Calendar. Anyone with this link can read your trips.
-                    </div>
-                    <div className="integ-feed-row">
-                      <code>{feedUrl}</code>
-                      <Button variant="ghost"  onClick={() => void copyFeed(feedUrl)}>
-                        {copied ? 'Copied' : copyFailed ? 'Copy failed' : 'Copy'}
-                      </Button>
-                    </div>
-                  </div>
-                )}
+                <Button variant="ghost" size="sm"
+                  disabled={!canAct}
+                  onClick={canAct ? () => setShowFeed((v) => !v) : undefined}
+                >
+                  {status === 'active' ? 'Manage' : 'Connect'}
+                </Button>
               </div>
-            );
-          })}
-        </div>
-        <div className="modal-foot">
-          <span style={{ fontSize: 12, color: 'var(--ink-3)' }}>Everything here is read-only or email-based. Your inbox stays yours.</span>
-          <Button variant="primary"  onClick={close}>Done</Button>
-        </div>
+              {isCalendar && showFeed && feedUrl && (
+                <div className="integ-feed">
+                  <div className="integ-feed-label">
+                    Subscribe in Google or Apple Calendar. Anyone with this link can read your trips.
+                  </div>
+                  <div className="integ-feed-row">
+                    <code>{feedUrl}</code>
+                    <Button variant="ghost"  onClick={() => void copyFeed(feedUrl)}>
+                      {copied ? 'Copied' : copyFailed ? 'Copy failed' : 'Copy'}
+                    </Button>
+                  </div>
+                </div>
+              )}
+            </div>
+          );
+        })}
       </div>
-    </div>
+    </Modal>
   );
 }
