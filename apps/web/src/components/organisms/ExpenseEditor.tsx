@@ -1,5 +1,5 @@
-import { useEffect, useRef, useState } from 'react';
-import { Banner, Button, Input } from '@q-labs/cobalt';
+import { useEffect, useId, useRef, useState } from 'react';
+import { Banner, Button, Input, Modal } from '@q-labs/cobalt';
 import { useApp } from '../../app/AppContext';
 import { rateDay, useDatedRate } from '../../app/useDatedRate';
 import { notSavedMessage, useSubmit } from '../../app/useSubmit';
@@ -12,7 +12,6 @@ import { draftFrom, splitFrom } from '../../lib/splitDraft';
 import { travelerName } from '../../lib/travelers';
 import type { Booking, Expense, Traveler, Trip } from '../../lib/types';
 import { fmtDate } from '../../lib/utils';
-import { Sheet } from '../molecules/Sheet';
 import { SplitEditor, splitIsGood } from '../molecules/SplitEditor';
 import { DeleteExpenseSheet } from './DeleteExpenseSheet';
 
@@ -73,6 +72,7 @@ export function ExpenseEditor({ trip, categories, travelers, expense, booking, o
   const home = trip.budget_currency;
   // Made once, when the sheet opens, so a second press after a lost reply saves the same row.
   const [newExpenseId] = useState(() => crypto.randomUUID());
+  const formId = useId();
   const people = peopleFor(trip, travelers, expense);
   const [fields, setFields] = useState<Fields>(() => {
     if (expense) {
@@ -173,98 +173,100 @@ export function ExpenseEditor({ trip, categories, travelers, expense, booking, o
 
   return (
     <>
-      <Sheet title={expense ? 'Edit expense' : 'Add an expense'} onClose={onClose}>
-        <form noValidate onSubmit={save}>
-          <div className="modal-body">
-            {booking && (
-              <Banner title={`Started from a booking: ${booking.title}.`}>
-                The booking keeps its cost; this adds who paid and how it is split.
-              </Banner>
-            )}
-            <Field id="expense-description" label="What was it for?" error={errorOf('expense-description')}>
+      <Modal
+        open
+        variant="responsive"
+        className="long-sheet"
+        title={expense ? 'Edit expense' : 'Add an expense'}
+        onClose={onClose}
+        footer={
+          <>
+            <Button type="button" variant="ghost" onClick={onClose}>Cancel</Button>
+            <Button type="submit" form={formId} disabled={saving.pending}>{saving.pending ? 'Saving…' : 'Save expense'}</Button>
+          </>
+        }
+      >
+        <form id={formId} className="sheet-form" noValidate onSubmit={save}>
+          {booking && (
+            <Banner title={`Started from a booking: ${booking.title}.`}>
+              The booking keeps its cost; this adds who paid and how it is split.
+            </Banner>
+          )}
+          <Field id="expense-description" label="What was it for?" error={errorOf('expense-description')}>
+            <Input
+              id="expense-description" autoFocus autoComplete="off" placeholder="Dinner, taxi, tickets"
+              value={fields.description} onChange={(e) => set({ description: e.target.value })} {...invalid('expense-description')}
+            />
+          </Field>
+          <div className="field-pair">
+            <Field id="expense-amount" label="Amount" error={errorOf('expense-amount')}>
               <Input
-                id="expense-description" data-autofocus autoComplete="off" placeholder="Dinner, taxi, tickets"
-                value={fields.description} onChange={(e) => set({ description: e.target.value })} {...invalid('expense-description')}
+                id="expense-amount" className="amount-input" inputMode="decimal" autoComplete="off" placeholder="0"
+                value={fields.amount} onChange={(e) => set({ amount: e.target.value })} {...invalid('expense-amount')}
               />
             </Field>
-            <div className="field-pair">
-              <Field id="expense-amount" label="Amount" error={errorOf('expense-amount')}>
-                <Input
-                  id="expense-amount" className="amount-input" inputMode="decimal" autoComplete="off" placeholder="0"
-                  value={fields.amount} onChange={(e) => set({ amount: e.target.value })} {...invalid('expense-amount')}
-                />
-              </Field>
-              <Field id="expense-currency" label="Currency">
-                <select
-                  id="expense-currency"
-                  value={currency}
-                  // A typed rate was for the currency that was on.
-                  onChange={(e) => { set({ currency: e.target.value }); setTypedRate(null); }}
-                >
-                  {[...new Set([home, ...CURRENCIES, currency])].map((code) => <option key={code}>{code}</option>)}
-                </select>
-              </Field>
-            </div>
-            {rate.state !== 'unneeded' && (
-              <div className="rate">
-                <p className="ledger-note" role="status">
-                  {quote && (
-                    <>
-                      {amount !== null && `About ${fmtMoneyExact(homeAmountAt(amount, quote.rate, home), home)} at `}
-                      {`${fmtMoneyIn(1, currency)} = ${fmtRate(quote.rate, home)}, the rate from ${fmtDate(quote.date, { month: 'short', day: 'numeric', year: 'numeric' })}. Saved with the expense.`}
-                    </>
-                  )}
-                  {!quote && rate.state === 'loading' && 'Looking up the rate…'}
-                  {!quote && rate.state === 'none' && 'Rate unavailable. You can save without one, and it stays out of the totals until there is a rate, or enter it here.'}
-                </p>
-                {typing ? (
-                  <Field id="expense-rate" label={`What ${fmtMoneyIn(1, currency)} was worth in ${home}`} error={errorOf('expense-rate')}>
-                    <Input
-                      id="expense-rate" inputMode="decimal" autoComplete="off" placeholder="1.0850"
-                      value={typedRate ?? ''} onChange={(e) => setTypedRate(e.target.value)} {...invalid('expense-rate')}
-                    />
-                  </Field>
-                ) : (
-                  rate.state === 'ready' && <Button type="button" variant="ghost" size="sm" onClick={() => setTypedRate('')}>Use a different rate</Button>
-                )}
-              </div>
-            )}
-            <div className="field-pair field-pair-even">
-              <Field id="expense-date" label="Date" error={errorOf('expense-date')}>
-                <Input id="expense-date" type="date" value={spentOn} onChange={(e) => set({ spentOn: e.target.value })} {...invalid('expense-date')} />
-              </Field>
-              <Field id="expense-category" label="Category">
-                <select id="expense-category" value={fields.category} onChange={(e) => set({ category: e.target.value })}>
-                  {[...new Set([...CATEGORIES, ...categories, fields.category])].map((c) => <option key={c}>{c}</option>)}
-                </select>
-              </Field>
-            </div>
-            <Field id="expense-payer" label="Paid by">
-              <select id="expense-payer" value={fields.payer} onChange={(e) => set({ payer: e.target.value })}>
-                {expense?.kind === 'opening' && <option value="">No payer on file</option>}
-                {people.map((p) => <option key={p.id} value={p.id}>{p.name}</option>)}
+            <Field id="expense-currency" label="Currency">
+              <select
+                id="expense-currency"
+                value={currency}
+                // A typed rate was for the currency that was on.
+                onChange={(e) => { set({ currency: e.target.value }); setTypedRate(null); }}
+              >
+                {[...new Set([home, ...CURRENCIES, currency])].map((code) => <option key={code}>{code}</option>)}
               </select>
             </Field>
-            {hasSplit
-              ? <SplitEditor people={people} draft={split} total={total} currency={currency} tried={tried} sumId="expense-split" onChange={setSplit} />
-              : <p className="ledger-note">Counts toward spent. Not in balances until someone is named as the payer.</p>}
-            {expense && (
-              <div>
-                <Button type="button" variant="ghost" disabled={saving.pending} onClick={() => setDeleting(true)}>Delete expense</Button>
-              </div>
-            )}
           </div>
-          {saving.error && (
-            <div className="sheet-error">
-              <Banner tone="danger" title={notSavedMessage(saving.error)} />
+          {rate.state !== 'unneeded' && (
+            <div className="rate">
+              <p className="ledger-note" role="status">
+                {quote && (
+                  <>
+                    {amount !== null && `About ${fmtMoneyExact(homeAmountAt(amount, quote.rate, home), home)} at `}
+                    {`${fmtMoneyIn(1, currency)} = ${fmtRate(quote.rate, home)}, the rate from ${fmtDate(quote.date, { month: 'short', day: 'numeric', year: 'numeric' })}. Saved with the expense.`}
+                  </>
+                )}
+                {!quote && rate.state === 'loading' && 'Looking up the rate…'}
+                {!quote && rate.state === 'none' && 'Rate unavailable. You can save without one, and it stays out of the totals until there is a rate, or enter it here.'}
+              </p>
+              {typing ? (
+                <Field id="expense-rate" label={`What ${fmtMoneyIn(1, currency)} was worth in ${home}`} error={errorOf('expense-rate')}>
+                  <Input
+                    id="expense-rate" inputMode="decimal" autoComplete="off" placeholder="1.0850"
+                    value={typedRate ?? ''} onChange={(e) => setTypedRate(e.target.value)} {...invalid('expense-rate')}
+                  />
+                </Field>
+              ) : (
+                rate.state === 'ready' && <Button type="button" variant="ghost" size="sm" onClick={() => setTypedRate('')}>Use a different rate</Button>
+              )}
             </div>
           )}
-          <div className="modal-foot">
-            <Button type="button" variant="ghost" onClick={onClose}>Cancel</Button>
-            <Button type="submit" disabled={saving.pending}>{saving.pending ? 'Saving…' : 'Save expense'}</Button>
+          <div className="field-pair field-pair-even">
+            <Field id="expense-date" label="Date" error={errorOf('expense-date')}>
+              <Input id="expense-date" type="date" value={spentOn} onChange={(e) => set({ spentOn: e.target.value })} {...invalid('expense-date')} />
+            </Field>
+            <Field id="expense-category" label="Category">
+              <select id="expense-category" value={fields.category} onChange={(e) => set({ category: e.target.value })}>
+                {[...new Set([...CATEGORIES, ...categories, fields.category])].map((c) => <option key={c}>{c}</option>)}
+              </select>
+            </Field>
           </div>
+          <Field id="expense-payer" label="Paid by">
+            <select id="expense-payer" value={fields.payer} onChange={(e) => set({ payer: e.target.value })}>
+              {expense?.kind === 'opening' && <option value="">No payer on file</option>}
+              {people.map((p) => <option key={p.id} value={p.id}>{p.name}</option>)}
+            </select>
+          </Field>
+          {hasSplit
+            ? <SplitEditor people={people} draft={split} total={total} currency={currency} tried={tried} sumId="expense-split" onChange={setSplit} />
+            : <p className="ledger-note">Counts toward spent. Not in balances until someone is named as the payer.</p>}
+          {expense && (
+            <div>
+              <Button type="button" variant="ghost" disabled={saving.pending} onClick={() => setDeleting(true)}>Delete expense</Button>
+            </div>
+          )}
+          {saving.error && <Banner tone="danger" title={notSavedMessage(saving.error)} />}
         </form>
-      </Sheet>
+      </Modal>
       {/* Over the form, not in place of it, so Keep it goes back to everything typed. */}
       {deleting && expense && <DeleteExpenseSheet expense={expense} onKeep={() => setDeleting(false)} onDeleted={onClose} />}
     </>

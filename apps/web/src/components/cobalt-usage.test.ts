@@ -41,12 +41,13 @@ describe('Cobalt design system usage', () => {
     ['Checkbox', /role="checkbox"/],
     ['Stepper', /className="stepper"/],
     ['Toast', /className=[^>]*\btoast\b/],
+    ['Modal', /<dialog\b/],
   ])('hand-rolls no replacement for Cobalt %s', (_component, pattern) => {
     expect(hits(pattern)).toEqual([]);
   });
 
   it('keeps no local copy of a component Cobalt provides', () => {
     const local = files.map((f) => f.path);
-    expect(local.filter((p) => /(^|\/)(MiniProgress|Avatar|MetricTile|AppShell|Banner|Toast)\.tsx$/.test(p))).toEqual([]);
+    expect(local.filter((p) => /(^|\/)(MiniProgress|Avatar|MetricTile|AppShell|Banner|Toast|Sheet)\.tsx$/.test(p))).toEqual([]);
   });
 });

@@ -97,6 +97,24 @@ describe('TravelersPage', () => {
     await waitFor(() => expect(row('Q')).toHaveTextContent('You'));
   });
 
+  it('opens over the page with focus on the name, saves on Enter, and gives focus back', async () => {
+    show({ trips: [], tripDetails: {}, travelers: [] });
+    const add = screen.getByRole('button', { name: /Add a traveler/ });
+    await userEvent.click(add);
+    expect(add.closest('[inert]')).not.toBeNull();
+    expect(screen.getByLabelText('Name')).toHaveFocus();
+    await userEvent.keyboard('Nia{Enter}');
+    await waitFor(() => expect(names()).toEqual(['Me', 'Nia']));
+    expect(add).toHaveFocus();
+    expect(add.closest('[inert]')).toBeNull();
+  });
+
+  it('starts on the button that does not remove anyone', async () => {
+    show();
+    await userEvent.click(within(row('Maren')).getByRole('button', { name: 'Remove' }));
+    expect(within(dialog()).getByRole('button', { name: 'Done' })).toHaveFocus();
+  });
+
   it('closes a sheet without saving', async () => {
     show();
     await userEvent.click(screen.getByRole('button', { name: /Add a traveler/ }));

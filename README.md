@@ -387,7 +387,7 @@ apps/web/
                    molecules/   AirportField, Avatars, BalanceRow, BudgetConversion, CategoryPips, DestinationBlurb,
                                 ExpenseRow, FilterChips, SplitEditor,
                                 DocumentCard, EmptyState, ErrorState, ParsedCard, PhoneTripBar, ProgressRow,
-                                Sheet (the native modal dialog every new sheet uses), NoticeRegion, TripStat
+                                NoticeRegion, TripStat
                    organisms/   TripCard, KanbanBoard, YearRibbon, MetricsStrip, InsightsStrip, Sidebar,
                                 Topbar, InboxRow, BookingsPanel, TripDetailContent, LedgerPanel (the Budget tab: BudgetPanel,
                                 ExpensesPanel, BalancesPanel and their sheets), ExpenseEditor, DeleteExpenseSheet,

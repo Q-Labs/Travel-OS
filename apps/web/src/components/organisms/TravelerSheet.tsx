@@ -1,11 +1,10 @@
-import { useState } from 'react';
-import { Banner, Button, Input } from '@q-labs/cobalt';
+import { useId, useState } from 'react';
+import { Banner, Button, Input, Modal } from '@q-labs/cobalt';
 import { useApp } from '../../app/AppContext';
 import { notSavedMessage, useSubmit } from '../../app/useSubmit';
 import { newId } from '../../lib/ids';
 import { validateTravelerName } from '../../lib/travelers';
 import type { Traveler } from '../../lib/types';
-import { Sheet } from '../molecules/Sheet';
 
 const RELATIONSHIPS: { value: Traveler['relationship']; label: string }[] = [
   { value: 'spouse', label: 'Spouse or partner' },
@@ -24,6 +23,7 @@ export function TravelerSheet({ traveler, onClose }: { traveler?: Traveler; onCl
   const { saveTraveler, notify } = useApp();
   // Made once, when the sheet opens, so a second press after a lost reply saves the same row.
   const [newTravelerId] = useState(() => newId('tv'));
+  const formId = useId();
   const editing = traveler !== undefined;
   const isSelf = traveler?.relationship === 'self';
   const [name, setName] = useState(traveler?.name ?? '');
@@ -52,51 +52,52 @@ export function TravelerSheet({ traveler, onClose }: { traveler?: Traveler; onCl
   };
 
   return (
-    <Sheet title={editing ? 'Edit traveler' : 'Add a traveler'} onClose={onClose}>
-      {/* A form, so Enter in the name field saves. */}
-      <form noValidate onSubmit={save}>
-        <div className="modal-body">
-          <div className="field">
-            <label htmlFor="traveler-name">Name</label>
-            <Input
-              id="traveler-name"
-              data-autofocus
-              autoComplete="off"
-              value={name}
-              aria-invalid={nameError !== null}
-              aria-describedby={nameError ? 'traveler-name-error' : undefined}
-              onChange={(e) => {
-                setName(e.target.value);
-                setNameError(null);
-              }}
-            />
-            {nameError && <p id="traveler-name-error" className="field-error" role="alert">{nameError}</p>}
-          </div>
-          {!isSelf && (
-            <div className="field">
-              <label htmlFor="traveler-relationship">Relationship</label>
-              <select
-                id="traveler-relationship"
-                value={relationship}
-                onChange={(e) => setRelationship(e.target.value as Traveler['relationship'])}
-              >
-                {RELATIONSHIPS.map((r) => <option key={r.value} value={r.value}>{r.label}</option>)}
-              </select>
-            </div>
-          )}
-        </div>
-        {saving.error && (
-          <div className="sheet-error">
-            <Banner tone="danger" title={notSavedMessage(saving.error)} />
-          </div>
-        )}
-        <div className="modal-foot">
+    <Modal
+      open
+      variant="responsive"
+      title={editing ? 'Edit traveler' : 'Add a traveler'}
+      onClose={onClose}
+      footer={
+        <>
           <Button type="button" variant="ghost" onClick={onClose}>Cancel</Button>
-          <Button variant="primary" type="submit" disabled={saving.pending}>
+          <Button variant="primary" type="submit" form={formId} disabled={saving.pending}>
             {saving.pending ? 'Saving…' : 'Save'}
           </Button>
+        </>
+      }
+    >
+      {/* A form, so Enter in the name field saves. */}
+      <form id={formId} className="sheet-form" noValidate onSubmit={save}>
+        <div className="field">
+          <label htmlFor="traveler-name">Name</label>
+          <Input
+            id="traveler-name"
+            autoFocus
+            autoComplete="off"
+            value={name}
+            aria-invalid={nameError !== null}
+            aria-describedby={nameError ? 'traveler-name-error' : undefined}
+            onChange={(e) => {
+              setName(e.target.value);
+              setNameError(null);
+            }}
+          />
+          {nameError && <p id="traveler-name-error" className="field-error" role="alert">{nameError}</p>}
         </div>
+        {!isSelf && (
+          <div className="field">
+            <label htmlFor="traveler-relationship">Relationship</label>
+            <select
+              id="traveler-relationship"
+              value={relationship}
+              onChange={(e) => setRelationship(e.target.value as Traveler['relationship'])}
+            >
+              {RELATIONSHIPS.map((r) => <option key={r.value} value={r.value}>{r.label}</option>)}
+            </select>
+          </div>
+        )}
+        {saving.error && <Banner tone="danger" title={notSavedMessage(saving.error)} />}
       </form>
-    </Sheet>
+    </Modal>
   );
 }

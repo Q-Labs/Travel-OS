@@ -2071,15 +2071,6 @@ input, textarea, select {
 }
 .sheet-error { margin: 12px 28px; }
 
-/* Sheet: the browser's modal dialog around the same card as the other dialogs. */
-.sheet {
-  width: min(560px, 100% - 32px); max-width: none; padding: 0;
-  border: none; background: none; color: inherit;
-  overscroll-behavior: contain;
-}
-.sheet::backdrop { background: rgba(20,18,16,0.4); backdrop-filter: blur(4px); }
-.sheet-head { display: flex; justify-content: space-between; align-items: flex-start; }
-
 /* Travelers page (#135). */
 .traveler-list { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 8px; }
 .traveler-row {
@@ -2234,7 +2225,6 @@ body { padding-inline: env(safe-area-inset-left) env(safe-area-inset-right); }
   .expenses-aside { display: block; }
 }
 
-.picker-list { margin: 0 12px 20px; }
 .field-pair { display: grid; grid-template-columns: minmax(0, 1fr) 112px; gap: 12px; align-items: start; }
 .field-pair-even { grid-template-columns: 1fr 1fr; }
 .field-pair .field { min-width: 0; }
@@ -2263,12 +2253,14 @@ body { padding-inline: env(safe-area-inset-left) env(safe-area-inset-right); }
 }
 .split-sum { margin: 0; padding: 10px 12px; border-radius: 10px; background: var(--bg-sunken); font-size: 13px; color: var(--ink-2); }
 .split-sum.is-bad { background: var(--danger-subtle); color: var(--danger-default); }
-/* A long form scrolls behind its buttons, so Save is always in reach. `clip`, unlike `hidden`, lets them stick. */
-.sheet { color-scheme: dark; scroll-padding-bottom: 88px; }
-[data-theme="light"] .sheet { color-scheme: light; }
-.sheet .modal { overflow: clip; }
-.sheet .modal-foot { position: sticky; bottom: 0; }
+/* What a Cobalt Modal holds: one column. A date picker or a list the browser draws follows the theme. */
+.sheet-form { display: flex; flex-direction: column; gap: 16px; color-scheme: dark; }
+[data-theme="light"] .sheet-form { color-scheme: light; }
+.sheet-form > p { margin: 0; }
+/* A long form scrolls behind its buttons, so Save is always in reach. */
+.long-sheet { scroll-padding-bottom: 88px; }
+.long-sheet > :last-child { position: sticky; bottom: 0; background: var(--bg-surface); }
 /* Under 16px, Safari on a phone zooms into a field when it is tapped. */
 @media (max-width: 720px) {
-  .sheet .field input, .sheet .field select, .split-exact { font-size: 16px; }
+  .sheet-form .field input, .sheet-form .field select, .split-exact { font-size: 16px; }
 }
