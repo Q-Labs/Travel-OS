@@ -13,8 +13,9 @@ name: Release & Deploy
 #
 #   Actions tab → "Release & Deploy" → Run workflow (tag: v1.4.0+3)
 #                  ──► deploy only, from that tag. This is the rollback path.
-#                      The tag must be on main. No migrations: rolling code
-#                      back never rolls the schema back.
+#                      The tag must be on main and made by this workflow.
+#                      No migrations: rolling code back never rolls the
+#                      schema back.
 #
 # Production only ever runs a tagged commit.
 #
@@ -183,10 +184,14 @@ jobs:
     permissions:
       contents: read
       packages: read
-    # Serialize production deploys; never cancel one mid-upload.
+    # Serialize production deploys; never cancel one mid-upload. `queue: max`
+    # keeps every waiting deploy. By default GitHub keeps only the last to
+    # arrive, so an older deploy arriving late would cancel the newest one and
+    # then skip itself below. (actionlint 1.7.12 does not know `queue` yet.)
     concurrency:
       group: production-deploy
       cancel-in-progress: false
+      queue: max
     # Add required reviewers to this environment (Settings → Environments) to
     # put a click in front of every production deploy and its migrations.
     environment:
@@ -213,8 +218,12 @@ jobs:
           persist-credentials: false
 
       # After a merge: the tag must point at the commit CI tested.
-      # On a manual run: the tag's commit must be on main, so CI ran on it.
-      # A hand-pushed tag on an unmerged branch is refused.
+      # On a manual run: the tag's commit must be on main, and the `tag` job
+      # above must have made the tag, which it does only after CI passes. A tag
+      # pushed by hand is refused. This reads the tag rather than looking up
+      # the CI run, because GitHub deletes runs after 90 days by default and an
+      # old tag must stay deployable. It stops mistakes, not forgery: anyone
+      # who can push can also set a tagger name.
       - name: Check the tag is a tested commit
         env:
           TESTED_SHA: ${{ github.event.workflow_run.head_sha }}
@@ -235,6 +244,17 @@ jobs:
                 exit 1
                 ;;
             esac
+            # Two lookups: the tag's ref, then the tag object it points at. A
+            # lightweight tag has no object of its own, so no tagger.
+            read -r TYPE OBJECT <<< "$(gh api "repos/$GITHUB_REPOSITORY/git/ref/tags/$TAG" --jq '.object | "\(.type) \(.sha)"')"
+            TAGGER=""
+            if [ "$TYPE" = "tag" ]; then
+              TAGGER="$(gh api "repos/$GITHUB_REPOSITORY/git/tags/$OBJECT" --jq .tagger.email)"
+            fi
+            if [ "$TAGGER" != "github-actions[bot]@users.noreply.github.com" ]; then
+              echo "::error::$TAG was not made by this workflow (type: ${TYPE:-lookup failed}, tagger: ${TAGGER:-none}), so nothing shows that CI passed on it."
+              exit 1
+            fi
           fi
           echo "Deploying $TAG (${SHA::7})."
 

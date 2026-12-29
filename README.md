@@ -128,7 +128,7 @@ The repository carries the Netlify pipeline from the Engineering Handbook (#60):
 |---|---|
 | A pull request is opened or pushed | `ci.yml` runs, and its Playwright job leaves a build made with `VITE_DEMO=true` as the `preview` artifact. `deploy-preview.yml` (always main's copy, never the PR's) uploads it to `https://pr-<number>--<site>.netlify.app` and keeps one comment on the PR with the link. A preview runs on sample data and needs no database. |
 | A merge to `main` and CI passes | `release.yml` tags the commit (`v<version>`, or `v<version>+<n>` when the version was not bumped), **applies the pending database migrations**, deploys the Edge Functions, builds with the real Supabase variables, and runs `netlify deploy --prod`. A failed migration stops the deploy, so the live site keeps running. Production only ever runs a tagged commit. |
-| Something is wrong in production | Actions → **Release & Deploy** → **Run workflow**, with an earlier tag such as `v0.1.0+3`. It redeploys that tag. A rollback never touches the database: it skips the migrate step. |
+| Something is wrong in production | Actions → **Release & Deploy** → **Run workflow**, with an earlier tag such as `v0.1.0+3`. It redeploys that tag. Only tags `release.yml` made are accepted, because it tags only what passed CI. A rollback never touches the database: it skips the migrate step. |
 
 Bump `package.json`'s version (`npm version <patch|minor|major> --no-git-tag-version`) in a pull request when a change is user-facing; nothing commits back to `main`.
 
