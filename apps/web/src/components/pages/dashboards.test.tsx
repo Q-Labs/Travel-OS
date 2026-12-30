@@ -791,7 +791,7 @@ describe('modals and tweaks panel', () => {
 
     // Close via backdrop
     fireEvent.click(screen.getByRole('button', { name: /Open integrations/i }));
-    fireEvent.click(document.querySelector('.modal-backdrop') as HTMLElement);
+    pressOutside();
     expect(screen.queryByText('Forwarding inbox')).not.toBeInTheDocument();
 
     // Close via Done button
