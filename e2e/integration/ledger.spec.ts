@@ -31,6 +31,8 @@ test.describe('Expense ledger', () => {
     await page.getByLabel('What was it for?').fill('Airport van');
     await page.getByRole('button', { name: 'Delete expense' }).click();
     await expect(page.getByRole('button', { name: 'Keep it' })).toBeFocused();
+    // The question answers Esc from the moment the form under it is inert, a few milliseconds after it takes focus.
+    await expect(page.locator('body > [inert]', { has: page.locator('#expense-description') })).toHaveCount(1);
     await page.keyboard.press('Escape');
     await expect(page.getByRole('dialog', { name: 'Delete this expense?' })).toHaveCount(0);
     await expect(page.getByLabel('What was it for?')).toHaveValue('Airport van');

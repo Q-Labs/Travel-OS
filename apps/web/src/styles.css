@@ -1439,41 +1439,7 @@ input, textarea, select {
   text-transform: uppercase;
 }
 
-/* Modal */
-.modal-backdrop {
-  position: fixed; inset: 0;
-  background: rgba(20,18,16,0.4);
-  backdrop-filter: blur(4px);
-  z-index: 50;
-  display: grid;
-  place-items: center;
-  padding: 40px;
-  animation: fadeIn 200ms ease;
-}
-@keyframes fadeIn { from { opacity: 0; } }
-.modal {
-  background: var(--surface);
-  border-radius: var(--radius-xl);
-  width: 100%;
-  max-width: 560px;
-  box-shadow: var(--shadow-lg);
-  overflow: hidden;
-  animation: slideUp 280ms cubic-bezier(0.2, 0.8, 0.2, 1);
-}
-@keyframes slideUp {
-  from { opacity: 0; transform: translateY(20px) scale(0.98); }
-}
-.modal-head {
-  padding: 24px 28px 14px;
-}
-.modal-head h2 {
-  font-family: var(--font-display);
-  font-size: 28px;
-  font-weight: 400;
-  margin: 0;
-  letter-spacing: -0.01em;
-}
-.modal-head h2 em { font-style: normal; color: var(--ink-3); }
+/* The steps of the new-trip dialog. */
 .modal-steps {
   display: flex; gap: 6px;
 }
@@ -1482,10 +1448,6 @@ input, textarea, select {
   background: var(--divider);
 }
 .modal-steps .s.on { background: var(--accent-default); }
-.modal-body {
-  padding: 8px 28px 24px;
-  display: flex; flex-direction: column; gap: 16px;
-}
 .field {
   display: flex; flex-direction: column; gap: 6px;
 }
@@ -1515,13 +1477,6 @@ input, textarea, select {
   display: inline-flex; align-items: center; gap: 6px;
 }
 .cat-pick .c.on { background: var(--accent-subtle); color: var(--text-accent); border-color: var(--accent-default); }
-.modal-foot {
-  padding: 16px 28px 22px;
-  display: flex; justify-content: space-between; align-items: center;
-  border-top: 1px solid var(--divider);
-  background: var(--bg-raised);
-}
-
 /* Tweaks panel */
 .tweaks-panel {
   position: fixed;
@@ -1783,20 +1738,6 @@ input, textarea, select {
   border-bottom: 1px solid var(--divider);
 }
 .integ-row:last-child { border-bottom: none; }
-.integ-status {
-  font-size: 10.5px;
-  text-transform: uppercase;
-  letter-spacing: 0.08em;
-  padding: 2px 8px;
-  border-radius: 999px;
-  font-weight: 600;
-}
-.integ-status.active { background: oklch(90% 0.06 150); color: oklch(35% 0.11 150); }
-.integ-status.email-only { background: var(--accent-soft); color: var(--accent-ink); }
-.integ-status.available { background: var(--bg-sunken); color: var(--ink-3); }
-
-[data-theme="dark"] .integ-status.active { background: oklch(28% 0.06 150); color: oklch(80% 0.1 150); }
-
 /* ================================================================ */
 /* Login screen                                                      */
 /* ================================================================ */
