@@ -12,7 +12,7 @@ export const MagicLinkForm: Story = {};
 
 export const PasswordForm: Story = {
   play: async ({ canvas }) => {
-    await userEvent.click(canvas.getByRole('button', { name: 'Password' }));
+    await userEvent.click(canvas.getByRole('radio', { name: 'Password' }));
     await expect(canvas.getByLabelText('Password', { selector: 'input' })).toBeVisible();
   },
 };
@@ -36,7 +36,7 @@ export const SignInFailed: Story = {
   },
   play: async ({ canvas }) => {
     await userEvent.type(canvas.getByLabelText('Email address'), 'quincy@example.com');
-    await userEvent.click(canvas.getByRole('button', { name: 'Password' }));
+    await userEvent.click(canvas.getByRole('radio', { name: 'Password' }));
     await userEvent.type(canvas.getByLabelText('Password', { selector: 'input' }), 'wrong-password');
     await userEvent.click(canvas.getByRole('button', { name: 'Sign in' }));
     await expect(await canvas.findByRole('alert')).toHaveTextContent('Invalid login credentials');
