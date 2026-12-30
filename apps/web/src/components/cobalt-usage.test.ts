@@ -41,7 +41,8 @@ describe('Cobalt design system usage', () => {
     ['Checkbox', /role="checkbox"/],
     ['Stepper', /className="stepper"/],
     ['Toast', /className=[^>]*\btoast\b/],
-    ['Modal', /<dialog\b/],
+    ['Badge', /className=[^>]*integ-status/],
+    ['Modal', /<dialog\b|className="(?:[^"]* )?modal(?:-backdrop)?[ "]/],
   ])('hand-rolls no replacement for Cobalt %s', (_component, pattern) => {
     expect(hits(pattern)).toEqual([]);
   });
