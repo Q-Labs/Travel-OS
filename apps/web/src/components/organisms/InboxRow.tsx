@@ -49,7 +49,7 @@ export function InboxRow({
         )}
         {item.parsed && <ParsedCard parsed={item.parsed} />}
         {item.note && (
-          <div style={{ fontSize: 12, color: 'oklch(58% 0.15 50)', marginTop: 6 }}>⚠ {item.note}</div>
+          <div style={{ fontSize: 12, color: 'var(--status-warning)', marginTop: 6 }}>⚠ {item.note}</div>
         )}
       </div>
       <div className="inbox-actions">

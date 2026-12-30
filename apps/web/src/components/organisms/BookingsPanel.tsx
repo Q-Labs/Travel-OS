@@ -1,4 +1,5 @@
 import { useState } from 'react';
+import { Badge } from '@q-labs/cobalt';
 import { fmtMoneyIn } from '../../lib/currency';
 import { fmtDate } from '../../lib/utils';
 import type { Booking, BookingSource, BookingStatus, TripDetail } from '../../lib/types';
@@ -98,7 +99,7 @@ export function BookingsPanel({
               </div>
               <div className="booking-secondary">
                 <span>{booking.vendor ?? 'Unassigned'}</span>
-                <span className="source-chip">{SOURCE_LABELS[booking.source ?? 'unknown']}</span>
+                <Badge>{SOURCE_LABELS[booking.source ?? 'unknown']}</Badge>
               </div>
               <code className="booking-code">{booking.confirmation ?? '—'}</code>
               <div className="booking-cost">{booking.cost != null ? fmtMoneyIn(booking.cost, currency) : '—'}</div>
