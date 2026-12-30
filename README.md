@@ -87,8 +87,9 @@ Supabase provides the database, authentication, and real-time subscriptions.
    Then open **Authentication → URL Configuration** and add `http://localhost:5173/app/pipeline` and your production URL's `/app/pipeline` to **Redirect URLs**. Every sign-in method sends the user back there; without it Supabase falls back to the Site URL.
 3. Open **Settings → API** and copy:
    - **Project URL** → `VITE_SUPABASE_URL` and `SUPABASE_URL`
-   - **anon / public key** → `VITE_SUPABASE_ANON_KEY`
-   - **service_role key** → `SUPABASE_SERVICE_ROLE_KEY` (keep this secret — it bypasses row-level security)
+   - **Publishable key** (`sb_publishable_…`) → `VITE_SUPABASE_ANON_KEY`. The variable keeps its older name; the legacy `anon` key is not used
+
+   Then create a **secret key** named `edge_functions` on the same page. Do not copy it anywhere: Supabase gives it to the Edge Functions itself. Without it they use the secret key named `default`.
 4. Apply the database migrations in `supabase/migrations/`. **The release does this for you** (see "Deployment on Netlify" below): every merge to `main` that passes CI applies the pending migrations before it deploys. To apply them by hand, to a fresh project or a local database:
 
    ```bash
@@ -282,7 +283,7 @@ Components import the flag from `lib/flags.ts` and never read the variable; `fla
 
 ### Server-side
 
-**The inbox ingest Edge Function** (`inbox-ingest`, #121) reads these, set with `supabase secrets set NAME=value` (or the dashboard, **Edge Functions → Secrets**). `SUPABASE_URL` and `SUPABASE_SERVICE_ROLE_KEY` are provided to every Edge Function by the platform. `supabase/functions/_shared/ingestConfig.ts` is the only file that reads them, and the function refuses to start, naming the variable, when a required one is missing.
+**The inbox ingest Edge Function** (`inbox-ingest`, #121) reads these, set with `supabase secrets set NAME=value` (or the dashboard, **Edge Functions → Secrets**). `SUPABASE_URL` and `SUPABASE_SECRET_KEYS` are provided to every Edge Function by the platform; `_shared/supabaseSecretKey.ts` picks the key (`edge_functions`, then `default`). `supabase/functions/_shared/ingestConfig.ts` is the only file that reads the values below, and the function refuses to start, naming the variable, when a required one is missing.
 
 | Variable | Description |
 |---|---|
@@ -306,7 +307,7 @@ select vault.create_secret('<the value of INSIGHTS_REFRESH_SECRET>', 'insights_r
 
 Until both exist the job runs and fails (see `cron.job_run_details`). A Free-plan project that nobody opens for a week is paused, and no schedule runs while it is paused: see "The daily job on Supabase Cron" in `docs/architecture.md`.
 
-`SUPABASE_SERVICE_ROLE_KEY` and `ANTHROPIC_API_KEY` are available in your Supabase project (**Settings → API**) and [Anthropic Console](https://console.anthropic.com) respectively.
+`ANTHROPIC_API_KEY` comes from the [Anthropic Console](https://console.anthropic.com).
 
 ## Scripts
 
