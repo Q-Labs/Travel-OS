@@ -14,7 +14,7 @@ import { ProgressRow } from '../molecules/ProgressRow';
 import { TripStat } from '../molecules/TripStat';
 import { BookingsPanel } from './BookingsPanel';
 import { LedgerPanel } from './LedgerPanel';
-import { Button, ProgressMini } from '@q-labs/cobalt';
+import { Badge, Button, ProgressMini } from '@q-labs/cobalt';
 
 type TripDetailTab = 'overview' | 'itinerary' | 'bookings' | 'budget' | 'packing' | 'documents' | 'notes';
 
@@ -223,10 +223,10 @@ export function TripDetailContent({
               </div>
               <div className="trip-category-list">
                 {trip.categories.map((category) => (
-                  <span key={category} className="trip-category-chip">
+                  <Badge key={category}>
                     <CatPip color={CAT_MAP[category].color} />
                     {CAT_MAP[category].label}
-                  </span>
+                  </Badge>
                 ))}
               </div>
 
