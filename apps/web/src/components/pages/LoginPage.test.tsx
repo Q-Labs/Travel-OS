@@ -120,21 +120,21 @@ describe('LoginPage', () => {
 
   it('shows mode toggle chips and defaults to magic link mode', () => {
     renderLogin();
-    expect(screen.getByRole('button', { name: 'Magic link' })).toBeInTheDocument();
-    expect(screen.getByRole('button', { name: 'Password' })).toBeInTheDocument();
+    expect(screen.getByRole('radio', { name: 'Magic link' })).toBeInTheDocument();
+    expect(screen.getByRole('radio', { name: 'Password' })).toBeInTheDocument();
     expect(screen.queryByLabelText('Password')).not.toBeInTheDocument();
   });
 
   it('switches to password mode showing password field and Sign in button', () => {
     renderLogin();
-    fireEvent.click(screen.getByRole('button', { name: 'Password' }));
+    fireEvent.click(screen.getByRole('radio', { name: 'Password' }));
     expect(screen.getByLabelText('Password')).toBeInTheDocument();
     expect(screen.getByRole('button', { name: /^sign in$/i })).toBeInTheDocument();
   });
 
   const fillPasswordForm = () => {
     fireEvent.change(screen.getByLabelText('Email address'), { target: { value: 'user@example.com' } });
-    fireEvent.click(screen.getByRole('button', { name: 'Password' }));
+    fireEvent.click(screen.getByRole('radio', { name: 'Password' }));
     fireEvent.change(screen.getByLabelText('Password'), { target: { value: 'hunter2' } });
   };
 
@@ -212,7 +212,7 @@ describe('LoginPage', () => {
     renderLogin();
     fireEvent.change(screen.getByLabelText('Email address'), { target: { value: 'user@example.com' } });
     if (password) {
-      fireEvent.click(screen.getByRole('button', { name: 'Password' }));
+      fireEvent.click(screen.getByRole('radio', { name: 'Password' }));
       fireEvent.change(screen.getByLabelText('Password'), { target: { value: 'hunter2' } });
     }
     fireEvent.click(screen.getByRole('button', { name: submit }));
@@ -231,7 +231,7 @@ describe('LoginPage', () => {
   it('password mode will not submit without a password', () => {
     renderLogin();
     fireEvent.change(screen.getByLabelText('Email address'), { target: { value: 'user@example.com' } });
-    fireEvent.click(screen.getByRole('button', { name: 'Password' }));
+    fireEvent.click(screen.getByRole('radio', { name: 'Password' }));
     expect(screen.getByLabelText('Password')).toBeRequired();
     expect(screen.getByRole('button', { name: /^sign in$/i })).toBeDisabled();
     fireEvent.change(screen.getByLabelText('Password'), { target: { value: 'hunter2' } });
@@ -252,16 +252,16 @@ describe('LoginPage', () => {
 
   it('password field accepts input when in password mode', () => {
     renderLogin();
-    fireEvent.click(screen.getByRole('button', { name: 'Password' }));
+    fireEvent.click(screen.getByRole('radio', { name: 'Password' }));
     fireEvent.change(screen.getByLabelText('Password'), { target: { value: 'secret123' } });
     expect(screen.getByLabelText('Password')).toHaveValue('secret123');
   });
 
-  it('Magic link chip switches back from password mode', () => {
+  it('Magic link switches back from password mode', () => {
     renderLogin();
-    fireEvent.click(screen.getByRole('button', { name: 'Password' }));
+    fireEvent.click(screen.getByRole('radio', { name: 'Password' }));
     expect(screen.getByLabelText('Password')).toBeInTheDocument();
-    fireEvent.click(screen.getByRole('button', { name: 'Magic link' }));
+    fireEvent.click(screen.getByRole('radio', { name: 'Magic link' }));
     expect(screen.queryByLabelText('Password')).not.toBeInTheDocument();
     expect(screen.getByRole('button', { name: /send magic link/i })).toBeInTheDocument();
   });
