@@ -60,6 +60,8 @@ export const itineraryDaySchema = z.object({
 
 /** Something booked for a trip. */
 export const bookingSchema = z.object({
+  /** What names this booking, whatever its place in the list. Required, unlike other later fields: the database gives one to any booking stored without (#76). */
+  id: z.string().min(1),
   category: bookingCategorySchema,
   title: z.string(),
   vendor: z.string().optional(),

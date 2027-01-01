@@ -132,7 +132,7 @@ describe('editing a trip whose stored detail had something left out', () => {
     expect(db.upsertTripDetail).toHaveBeenCalledWith('u1', 'tr-b', expect.anything());
   });
 
-  it('changes the booking with that id, not one that looks the same, (#76)', async () => {
+  it('changes the booking with that id, not one that looks the same (#76)', async () => {
     await signIn([]);
     await userEvent.click(screen.getByText('bookings: todo todo'));
     expect(await screen.findByText('bookings: todo done')).toBeInTheDocument();

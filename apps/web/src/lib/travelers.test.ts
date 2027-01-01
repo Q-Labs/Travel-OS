@@ -22,7 +22,7 @@ const trip = (id: string, travelers: string[]): Trip => ({
 const detail = (over: Partial<TripDetail> = {}): TripDetail => ({
   itinerary: [], bookings: [], budget_breakdown: [], packing: [], documents: [], ...over,
 });
-const booking = (travelers?: string[]) => ({ category: 'flight' as const, title: 'EWR to LIS', status: 'done' as const, cost: 1, travelers });
+const booking = (travelers?: string[]) => ({ id: 'bk-1', category: 'flight' as const, title: 'EWR to LIS', status: 'done' as const, cost: 1, travelers });
 
 describe('initialsOf', () => {
   it('takes the first letter of the first two words, in capitals', () => {

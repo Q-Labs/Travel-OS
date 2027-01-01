@@ -446,7 +446,7 @@ describe('deleting an expense (#96)', () => {
 });
 
 describe('starting from a booking (#96)', () => {
-  const booking = (over: Partial<Booking>): Booking => ({ category: 'flight', title: 'BA 501, Lisbon to London', status: 'done', cost: 890, ...over });
+  const booking = (over: Partial<Booking>): Booking => ({ id: 'bk-1', category: 'flight', title: 'BA 501, Lisbon to London', status: 'done', cost: 890, ...over });
   const start = (bookings: Booking[], expenses: Expense[] = []) => {
     showLedger({ expenses, tripDetails: { [trip.id]: { itinerary: [], bookings, budget_breakdown: [], packing: [], documents: [] } } });
     press('Start from a booking');

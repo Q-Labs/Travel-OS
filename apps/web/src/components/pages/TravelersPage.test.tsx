@@ -148,7 +148,7 @@ describe('TravelersPage', () => {
   it('removes a traveler that is on a booking only when it is not also on an expense', async () => {
     const detail: TripDetail = {
       itinerary: [], budget_breakdown: [], packing: [], documents: [],
-      bookings: [{ category: 'flight', title: 'EWR to LIS', status: 'done', cost: 1, travelers: ['t5'] }],
+      bookings: [{ id: 'bk-1', category: 'flight', title: 'EWR to LIS', status: 'done', cost: 1, travelers: ['t5'] }],
     };
     show({ tripDetails: { 'tr-lisbon': detail } });
     await userEvent.click(within(row('Dev')).getByRole('button', { name: 'Remove' }));

@@ -80,8 +80,8 @@ describe('buildCalendar', () => {
     const details = {
       'tr-lisbon': makeDetail({
         bookings: [
-          { category: 'flight', title: 'TAP 204 EWR→LIS', vendor: 'TAP', status: 'done', cost: 1240, travel_date: '2026-09-12' },
-          { category: 'lodging', title: 'No dates yet', status: 'todo', cost: 0 },
+          { id: 'bk-1', category: 'flight', title: 'TAP 204 EWR→LIS', vendor: 'TAP', status: 'done', cost: 1240, travel_date: '2026-09-12' },
+          { id: 'bk-1', category: 'lodging', title: 'No dates yet', status: 'todo', cost: 0 },
         ],
       }),
     };
@@ -97,7 +97,7 @@ describe('buildCalendar', () => {
   it('keeps booking UIDs stable across rebuilds', () => {
     const details = {
       'tr-lisbon': makeDetail({
-        bookings: [{ category: 'flight', title: 'A', status: 'done', cost: 1, travel_date: '2026-09-12' }],
+        bookings: [{ id: 'bk-1', category: 'flight', title: 'A', status: 'done', cost: 1, travel_date: '2026-09-12' }],
       }),
     };
     const first = buildCalendar([makeTrip()], details, { now: NOW });
@@ -123,7 +123,7 @@ describe('buildCalendar', () => {
   it('includes the vendor in a booking description', () => {
     const details = {
       'tr-lisbon': makeDetail({
-        bookings: [{ category: 'flight', title: 'TAP 204', vendor: 'TAP', status: 'done', cost: 1, travel_date: '2026-09-12', confirmation: 'XY7Z' }],
+        bookings: [{ id: 'bk-1', category: 'flight', title: 'TAP 204', vendor: 'TAP', status: 'done', cost: 1, travel_date: '2026-09-12', confirmation: 'XY7Z' }],
       }),
     };
     const ics = buildCalendar([makeTrip()], details, { now: NOW });
@@ -134,7 +134,7 @@ describe('buildCalendar', () => {
   it('omits a booking description when there is nothing to say', () => {
     const details = {
       'tr-lisbon': makeDetail({
-        bookings: [{ category: 'flight', title: 'Bare', status: 'done', cost: 0, travel_date: '2026-09-12' }],
+        bookings: [{ id: 'bk-1', category: 'flight', title: 'Bare', status: 'done', cost: 0, travel_date: '2026-09-12' }],
       }),
     };
     const ics = buildCalendar([makeTrip({ notes: '' })], details, { now: NOW });
@@ -171,7 +171,7 @@ describe('codex review findings', () => {
     const ics = buildCalendar([trip], {
       [trip.id]: makeDetail({
         bookings: [
-          { category: 'flight', title: 'TAP EWR-LIS', status: 'done', cost: 1240, travel_date: '2026-09-12' },
+          { id: 'bk-1', category: 'flight', title: 'TAP EWR-LIS', status: 'done', cost: 1240, travel_date: '2026-09-12' },
         ],
       }),
     }, { now: NOW });
@@ -182,8 +182,8 @@ describe('codex review findings', () => {
 
   it('keeps a booking UID stable when earlier bookings are removed', () => {
     const bookings = [
-      { category: 'lodging' as const, title: 'Riad', status: 'done' as const, cost: 1, travel_date: '2026-09-13', confirmation: 'AAA111' },
-      { category: 'flight' as const, title: 'TAP', status: 'done' as const, cost: 2, travel_date: '2026-09-12', confirmation: 'BBB222' },
+      { id: 'bk-1', category: 'lodging' as const, title: 'Riad', status: 'done' as const, cost: 1, travel_date: '2026-09-13', confirmation: 'AAA111' },
+      { id: 'bk-1', category: 'flight' as const, title: 'TAP', status: 'done' as const, cost: 2, travel_date: '2026-09-12', confirmation: 'BBB222' },
     ];
     const uidOf = (list: typeof bookings) => {
       const ics = buildCalendar([makeTrip()], { 'tr-lisbon': makeDetail({ bookings: list }) }, { now: NOW });
@@ -196,7 +196,7 @@ describe('codex review findings', () => {
   });
 
   it('disambiguates bookings that are otherwise identical', () => {
-    const one = { category: 'dining' as const, title: 'Dinner', status: 'done' as const, cost: 50, travel_date: '2026-09-14' };
+    const one = { id: 'bk-1', category: 'dining' as const, title: 'Dinner', status: 'done' as const, cost: 50, travel_date: '2026-09-14' };
     const ics = buildCalendar([makeTrip()], { 'tr-lisbon': makeDetail({ bookings: [one, { ...one }] }) }, { now: NOW });
     const uids = ics.split('\r\n').filter((l) => l.startsWith('UID:booking-'));
     expect(new Set(uids).size).toBe(2);

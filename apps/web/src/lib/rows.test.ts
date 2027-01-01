@@ -16,7 +16,7 @@ const tripRow = {
 };
 
 const emptyDocs = { itinerary: [], bookings: [], budget_breakdown: [], packing: [], documents: [], splits: null };
-const booking = { category: 'flight', title: 'LIS', status: 'done', cost: 100 };
+const booking = { id: 'bk-1', category: 'flight', title: 'LIS', status: 'done', cost: 100 };
 
 describe('readTrips', () => {
   it('folds the flat cover columns back into a nested object', () => {
