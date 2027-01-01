@@ -31,6 +31,9 @@ test.describe('Expense ledger', () => {
     await page.getByLabel('What was it for?').fill('Airport van');
     await page.getByRole('button', { name: 'Delete expense' }).click();
     await expect(page.getByRole('button', { name: 'Keep it' })).toBeFocused();
+    // The form underneath is out of reach until this is answered.
+    await page.getByLabel('What was it for?').focus();
+    await expect(page.getByRole('button', { name: 'Keep it' })).toBeFocused();
     await page.keyboard.press('Escape');
     await expect(page.getByRole('dialog', { name: 'Delete this expense?' })).toHaveCount(0);
     await expect(page.getByLabel('What was it for?')).toHaveValue('Airport van');

@@ -41,7 +41,8 @@ describe('Cobalt design system usage', () => {
     ['Checkbox', /role="checkbox"/],
     ['Stepper', /className="stepper"/],
     ['Toast', /className=[^>]*\btoast\b/],
-    ['Modal', /<dialog\b/],
+    ['Badge', /className=[^>]*(?:integ-status|source-chip|trip-category-chip)/],
+    ['Modal', /<dialog\b|className="(?:[^"]* )?modal(?:-backdrop)?[ "]/],
   ])('hand-rolls no replacement for Cobalt %s', (_component, pattern) => {
     expect(hits(pattern)).toEqual([]);
   });
@@ -49,5 +50,12 @@ describe('Cobalt design system usage', () => {
   it('keeps no local copy of a component Cobalt provides', () => {
     const local = files.map((f) => f.path);
     expect(local.filter((p) => /(^|\/)(MiniProgress|Avatar|MetricTile|AppShell|Banner|Toast|Sheet)\.tsx$/.test(p))).toEqual([]);
+  });
+
+  // The trip categories are the one exception: Cobalt has no set of colours for telling six kinds of thing apart.
+  it('sets no colour of its own in styles.css, only Cobalt tokens', () => {
+    const css = readFileSync(join(here, '../styles.css'), 'utf8').replace(/\/\*[\s\S]*?\*\//g, '');
+    const own = css.split('\n').filter((line) => /#[0-9a-f]{3,8}\b|\b(?:rgba?|hsla?|oklch|oklab|lab|lch)\(|:[^;]*\b(?:white|black)\b(?!-)/i.test(line.replace(/var\([^)]*\)/g, '')));
+    expect(own.filter((line) => !line.trim().startsWith('--cat-'))).toEqual([]);
   });
 });

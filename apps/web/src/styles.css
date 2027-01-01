@@ -25,8 +25,8 @@
 }
 
 :root {
-  /* Domain colours (trip categories and pipeline stages). Cobalt has no
-     equivalent; they are readable on both themes. */
+  /* The trip categories are the only colours of the app's own: Cobalt has no
+     set for telling six kinds of thing apart. Readable on both themes. */
   --cat-family: oklch(66% 0.12 240);
   --cat-race: oklch(72% 0.15 70);
   --cat-couple: oklch(66% 0.11 150);
@@ -228,12 +228,12 @@ input, textarea, select {
   padding: 0 8px;
   font-size: 11px;
   font-weight: 500;
-  color: white;
+  color: var(--white);
   white-space: nowrap;
   overflow: hidden;
   cursor: pointer;
   transition: transform 120ms ease, filter 120ms ease;
-  box-shadow: 0 1px 0 rgba(0,0,0,0.06);
+  box-shadow: var(--shadow-xs);
 }
 .ribbon-trip:hover { transform: translateY(-1px); filter: brightness(1.05); }
 .ribbon-today {
@@ -280,23 +280,6 @@ input, textarea, select {
 .pipeline-head h3 em { font-style: normal; color: var(--ink-3); }
 
 .filter-chips { display: flex; align-items: center; gap: 6px; flex-wrap: wrap; }
-/* The sign-in page still uses these (#75). */
-.chip {
-  padding: 5px 10px;
-  border-radius: 999px;
-  font-size: 12px;
-  background: transparent;
-  color: var(--ink-2);
-  border: 1px solid var(--divider);
-  display: inline-flex; align-items: center; gap: 6px;
-  transition: background 120ms ease;
-}
-.chip:hover { background: var(--divider); }
-.chip.on {
-  background: var(--accent-subtle);
-  color: var(--text-accent);
-  border-color: var(--accent-default);
-}
 .chip-swatch { width: 8px; height: 8px; border-radius: 50%; }
 
 .pipeline {
@@ -374,7 +357,7 @@ input, textarea, select {
   bottom: 6px; left: 8px;
   font-family: var(--font-mono);
   font-size: 9.5px;
-  color: rgba(255,255,255,0.7);
+  color: color-mix(in srgb, var(--white) 70%, transparent);
   letter-spacing: 0.05em;
   text-transform: uppercase;
 }
@@ -405,15 +388,6 @@ input, textarea, select {
 }
 .cat-pip {
   width: 8px; height: 8px; border-radius: 50%;
-}
-.cat-chip {
-  display: inline-flex;
-  align-items: center; gap: 5px;
-  font-size: 10.5px;
-  color: var(--ink-2);
-  padding: 2px 7px 2px 6px;
-  border-radius: 999px;
-  background: var(--bg-sunken);
 }
 
 .tcard-progress {
@@ -476,9 +450,9 @@ input, textarea, select {
   border-radius: 2px;
   flex-shrink: 0;
 }
-.insight.urgent .sev { background: oklch(60% 0.18 25); }
-.insight.warning .sev { background: oklch(72% 0.15 70); }
-.insight.info .sev { background: oklch(72% 0.08 240); }
+.insight.urgent .sev { background: var(--status-danger); }
+.insight.warning .sev { background: var(--status-warning); }
+.insight.info .sev { background: var(--status-info); }
 .insight .body { flex: 1; }
 .insight .t { font-weight: 500; font-size: 13px; }
 .insight .b { font-size: 12px; color: var(--ink-3); margin-top: 2px; line-height: 1.45; }
@@ -509,21 +483,8 @@ input, textarea, select {
 .trip-hero-content {
   position: relative;
   z-index: 1;
-  color: white;
+  color: var(--white);
 }
-.trip-hero .back {
-  display: inline-flex;
-  align-items: center;
-  gap: 6px;
-  font-size: 12.5px;
-  color: rgba(255,255,255,0.85);
-  margin-bottom: 18px;
-  padding: 4px 10px 4px 6px;
-  border-radius: 999px;
-  background: rgba(0,0,0,0.2);
-  backdrop-filter: blur(6px);
-}
-.trip-hero .back:hover { background: rgba(0,0,0,0.35); }
 
 .trip-hero-row {
   display: flex;
@@ -531,38 +492,6 @@ input, textarea, select {
   justify-content: space-between;
   gap: 20px;
   flex-wrap: wrap;
-}
-.trip-hero h1 {
-  font-family: var(--font-display);
-  font-weight: 400;
-  font-size: 68px;
-  line-height: 0.95;
-  letter-spacing: -0.02em;
-  margin: 0;
-  color: white;
-}
-.trip-hero h1 em { font-style: normal; color: rgba(255,255,255,0.85); }
-.trip-hero .sub {
-  color: rgba(255,255,255,0.85);
-  font-size: 14px;
-  margin-top: 8px;
-  display: flex; align-items: center; gap: 10px;
-}
-.trip-hero .countdown {
-  text-align: right;
-}
-.trip-hero .countdown .n {
-  font-family: var(--font-display);
-  font-size: 60px;
-  line-height: 1;
-  font-style: normal;
-}
-.trip-hero .countdown .u {
-  font-size: 12px;
-  color: rgba(255,255,255,0.8);
-  text-transform: uppercase;
-  letter-spacing: 0.1em;
-  margin-top: 4px;
 }
 
 .trip-stats {
@@ -749,11 +678,9 @@ input, textarea, select {
   border: 1.5px solid var(--ink-4);
   cursor: pointer;
   display: grid; place-items: center;
-  color: white;
+  color: var(--white);
   transition: all 140ms ease;
 }
-.booking-status.done { background: oklch(58% 0.11 150); border-color: oklch(58% 0.11 150); }
-.booking-status.pending { background: oklch(75% 0.12 70); border-color: oklch(75% 0.12 70); }
 .booking-title { font-size: 13.5px; font-weight: 500; }
 .booking-sub { font-size: 11.5px; color: var(--ink-3); margin-top: 1px; }
 .booking-vendor { font-size: 12.5px; color: var(--ink-2); }
@@ -889,17 +816,6 @@ input, textarea, select {
   grid-template-columns: repeat(auto-fill, minmax(260px, 1fr));
   gap: 14px;
 }
-.doc {
-  background: var(--surface);
-  border: 1px solid var(--divider);
-  border-radius: var(--radius-md);
-  padding: 14px 16px;
-  box-shadow: var(--shadow-sm);
-  display: flex; flex-direction: column; gap: 6px;
-}
-.doc .t { font-size: 13.5px; font-weight: 500; }
-.doc .s { font-size: 11.5px; color: var(--ink-3); font-variant-numeric: tabular-nums; }
-.doc .warn { color: oklch(58% 0.15 50); }
 
 /* Route-based trip detail */
 .trip-missing {
@@ -912,22 +828,22 @@ input, textarea, select {
   align-items: center;
   gap: 6px;
   font-size: 12.5px;
-  color: rgba(255,255,255,0.9);
+  color: color-mix(in srgb, var(--white) 90%, transparent);
   text-decoration: none;
   margin-bottom: 18px;
   padding: 6px 10px;
   border-radius: 999px;
-  background: rgba(0,0,0,0.18);
+  background: color-mix(in srgb, var(--black-950) 18%, transparent);
   backdrop-filter: blur(8px);
 }
-.trip-back:hover { background: rgba(0,0,0,0.3); }
+.trip-back:hover { background: color-mix(in srgb, var(--black-950) 30%, transparent); }
 
 .trip-kicker {
   margin: 0 0 10px;
   font-size: 11px;
   text-transform: uppercase;
   letter-spacing: 0.12em;
-  color: rgba(255,255,255,0.78);
+  color: color-mix(in srgb, var(--white) 78%, transparent);
 }
 
 .trip-hero h2 {
@@ -944,7 +860,7 @@ input, textarea, select {
   display: flex;
   flex-wrap: wrap;
   gap: 10px;
-  color: rgba(255,255,255,0.88);
+  color: color-mix(in srgb, var(--white) 88%, transparent);
   font-size: 14px;
 }
 
@@ -966,7 +882,7 @@ input, textarea, select {
   font-size: 11px;
   letter-spacing: 0.1em;
   text-transform: uppercase;
-  color: rgba(255,255,255,0.82);
+  color: color-mix(in srgb, var(--white) 82%, transparent);
 }
 
 .trip-stat > span {
@@ -1138,20 +1054,7 @@ input, textarea, select {
 
 .trip-category-list {
   grid-template-columns: repeat(auto-fit, minmax(110px, max-content));
-}
-
-.trip-category-chip,
-.source-chip {
-  display: inline-flex;
-  align-items: center;
-  gap: 8px;
-  width: fit-content;
-  padding: 7px 12px;
-  border: 1px solid var(--divider);
-  border-radius: 999px;
-  background: var(--bg-raised);
-  font-size: 12px;
-  color: var(--ink-2);
+  justify-items: start;
 }
 
 .filter-row { margin-bottom: 18px; }
@@ -1253,14 +1156,14 @@ input, textarea, select {
   border-color: var(--ink-4);
 }
 .booking-status-pending {
-  background: oklch(76% 0.13 80);
-  border-color: oklch(76% 0.13 80);
-  color: white;
+  background: var(--status-warning);
+  border-color: var(--status-warning);
+  color: var(--text-inverse);
 }
 .booking-status-done {
-  background: oklch(58% 0.11 150);
-  border-color: oklch(58% 0.11 150);
-  color: white;
+  background: var(--status-active);
+  border-color: var(--status-active);
+  color: var(--text-inverse);
 }
 
 .booking-primary,
@@ -1283,6 +1186,7 @@ input, textarea, select {
   gap: 6px;
   font-size: 12.5px;
   color: var(--ink-2);
+  align-items: flex-start;
 }
 .booking-code {
   font-family: var(--font-mono);
@@ -1413,7 +1317,7 @@ input, textarea, select {
   background: var(--bg-raised);
 }
 .document-card.warning {
-  border-color: color-mix(in oklab, oklch(58% 0.15 50) 55%, var(--divider));
+  border-color: color-mix(in oklab, var(--status-warning) 55%, var(--divider));
   background: color-mix(in oklab, var(--accent-soft) 40%, var(--surface));
 }
 .document-card strong {
@@ -1426,7 +1330,7 @@ input, textarea, select {
 }
 .document-card em {
   font-style: normal;
-  color: oklch(50% 0.14 45);
+  color: var(--status-warning);
 }
 .document-type {
   width: fit-content;
@@ -1439,41 +1343,7 @@ input, textarea, select {
   text-transform: uppercase;
 }
 
-/* Modal */
-.modal-backdrop {
-  position: fixed; inset: 0;
-  background: rgba(20,18,16,0.4);
-  backdrop-filter: blur(4px);
-  z-index: 50;
-  display: grid;
-  place-items: center;
-  padding: 40px;
-  animation: fadeIn 200ms ease;
-}
-@keyframes fadeIn { from { opacity: 0; } }
-.modal {
-  background: var(--surface);
-  border-radius: var(--radius-xl);
-  width: 100%;
-  max-width: 560px;
-  box-shadow: var(--shadow-lg);
-  overflow: hidden;
-  animation: slideUp 280ms cubic-bezier(0.2, 0.8, 0.2, 1);
-}
-@keyframes slideUp {
-  from { opacity: 0; transform: translateY(20px) scale(0.98); }
-}
-.modal-head {
-  padding: 24px 28px 14px;
-}
-.modal-head h2 {
-  font-family: var(--font-display);
-  font-size: 28px;
-  font-weight: 400;
-  margin: 0;
-  letter-spacing: -0.01em;
-}
-.modal-head h2 em { font-style: normal; color: var(--ink-3); }
+/* The steps of the new-trip dialog. */
 .modal-steps {
   display: flex; gap: 6px;
 }
@@ -1482,10 +1352,6 @@ input, textarea, select {
   background: var(--divider);
 }
 .modal-steps .s.on { background: var(--accent-default); }
-.modal-body {
-  padding: 8px 28px 24px;
-  display: flex; flex-direction: column; gap: 16px;
-}
 .field {
   display: flex; flex-direction: column; gap: 6px;
 }
@@ -1515,13 +1381,6 @@ input, textarea, select {
   display: inline-flex; align-items: center; gap: 6px;
 }
 .cat-pick .c.on { background: var(--accent-subtle); color: var(--text-accent); border-color: var(--accent-default); }
-.modal-foot {
-  padding: 16px 28px 22px;
-  display: flex; justify-content: space-between; align-items: center;
-  border-top: 1px solid var(--divider);
-  background: var(--bg-raised);
-}
-
 /* Tweaks panel */
 .tweaks-panel {
   position: fixed;
@@ -1614,7 +1473,7 @@ input, textarea, select {
 .cal-cell.today .cal-day { color: var(--accent); font-weight: 700; }
 .cal-trip {
   font-size: 10.5px;
-  color: white;
+  color: var(--white);
   padding: 2px 6px;
   border-radius: 3px;
   margin-top: 4px;
@@ -1681,7 +1540,7 @@ input, textarea, select {
   border-radius: 50%;
   display: grid; place-items: center;
   font-size: 10px;
-  color: white;
+  color: var(--white);
   font-weight: 600;
   font-family: var(--font-mono);
 }
@@ -1719,12 +1578,12 @@ input, textarea, select {
 }
 .inbox-row:hover { border-color: var(--divider-strong); }
 .inbox-row.parsing { opacity: 0.9; }
-.inbox-row.needs_review { border-left: 3px solid oklch(72% 0.15 70); }
-.inbox-row.pending_trip { border-left: 3px solid oklch(72% 0.08 240); }
+.inbox-row.needs_review { border-left: 3px solid var(--status-warning); }
+.inbox-row.pending_trip { border-left: 3px solid var(--status-info); }
 
 .vendor-mark {
   width: 36px; height: 36px; border-radius: 10px;
-  color: white;
+  color: var(--white);
   display: grid; place-items: center;
   font-weight: 700; font-size: 16px;
   font-family: var(--font-display);
@@ -1783,20 +1642,6 @@ input, textarea, select {
   border-bottom: 1px solid var(--divider);
 }
 .integ-row:last-child { border-bottom: none; }
-.integ-status {
-  font-size: 10.5px;
-  text-transform: uppercase;
-  letter-spacing: 0.08em;
-  padding: 2px 8px;
-  border-radius: 999px;
-  font-weight: 600;
-}
-.integ-status.active { background: oklch(90% 0.06 150); color: oklch(35% 0.11 150); }
-.integ-status.email-only { background: var(--accent-soft); color: var(--accent-ink); }
-.integ-status.available { background: var(--bg-sunken); color: var(--ink-3); }
-
-[data-theme="dark"] .integ-status.active { background: oklch(28% 0.06 150); color: oklch(80% 0.1 150); }
-
 /* ================================================================ */
 /* Login screen                                                      */
 /* ================================================================ */
@@ -1844,7 +1689,7 @@ input, textarea, select {
   left: 12px;
   font-family: var(--font-mono);
   font-size: 10px;
-  color: rgba(255,255,255,0.55);
+  color: color-mix(in srgb, var(--white) 55%, transparent);
   text-transform: uppercase;
   letter-spacing: 0.1em;
 }
@@ -1852,7 +1697,7 @@ input, textarea, select {
 .login-left-foot {
   position: relative;
   z-index: 2;
-  background: linear-gradient(to top, rgba(0,0,0,0.7) 0%, transparent 100%);
+  background: linear-gradient(to top, color-mix(in srgb, var(--black-950) 70%, transparent) 0%, transparent 100%);
   margin: -48px;
   padding: 60px 48px 48px;
 }
@@ -1860,7 +1705,7 @@ input, textarea, select {
 .login-tagline {
   font-family: var(--font-display);
   font-size: 38px;
-  color: white;
+  color: var(--white);
   line-height: 1.1;
   margin: 0;
   letter-spacing: -0.01em;
@@ -1869,7 +1714,7 @@ input, textarea, select {
 .login-tagline-sub {
   margin: 12px 0 0;
   font-size: 13.5px;
-  color: rgba(255,255,255,0.65);
+  color: color-mix(in srgb, var(--white) 65%, transparent);
   line-height: 1.65;
 }
 
@@ -1958,11 +1803,6 @@ input, textarea, select {
   gap: 14px;
 }
 
-.login-mode-toggle {
-  display: flex;
-  gap: 6px;
-}
-
 .login-submit {
   width: 100%;
   justify-content: center;
@@ -1977,7 +1817,7 @@ input, textarea, select {
 }
 
 .login-error {
-  color: oklch(50% 0.18 25);
+  color: var(--text-danger);
   font-size: 13px;
   margin: 0;
 }
@@ -2098,7 +1938,7 @@ body { padding-inline: env(safe-area-inset-left) env(safe-area-inset-right); }
 @supports (animation-timeline: scroll()) {
   .trip-tabs {
     scrollbar-width: none;
-    mask-image: linear-gradient(to right, transparent, #000 var(--fade-start), #000 calc(100% - var(--fade-end)), transparent);
+    mask-image: linear-gradient(to right, transparent, var(--black-950) var(--fade-start), var(--black-950) calc(100% - var(--fade-end)), transparent);
     /* Any duration but zero: the scroll position sets the pace. The build writes 0s when it is left out. */
     animation: tabs-fade-start 1s linear both, tabs-fade-end 1s linear both;
     animation-timeline: scroll(self inline);
