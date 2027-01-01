@@ -34,7 +34,13 @@ describe('what the schemas refuse', () => {
   });
 
   it('a booking with no title', () => {
-    expect(bookingSchema.safeParse({ category: 'flight', status: 'done', cost: 1 }).success).toBe(false);
+    expect(bookingSchema.safeParse({ id: 'bk-1', category: 'flight', status: 'done', cost: 1 }).success).toBe(false);
+  });
+
+  it('a booking with no id, or an empty one: the database gives one to any that is stored without (#76)', () => {
+    const [booking] = TRIP_DETAILS['tr-lisbon'].bookings;
+    expect(bookingSchema.safeParse({ ...booking, id: undefined }).success).toBe(false);
+    expect(bookingSchema.safeParse({ ...booking, id: '' }).success).toBe(false);
   });
 
   it('a booking whose cost is text', () => {
@@ -48,7 +54,7 @@ describe('what the schemas refuse', () => {
 
 describe('documents saved before a field existed', () => {
   it('a booking with only its required fields still parses', () => {
-    const old = { category: 'flight', title: 'LIS', status: 'done', cost: 100 };
+    const old = { id: 'bk-1', category: 'flight', title: 'LIS', status: 'done', cost: 100 };
     expect(bookingSchema.parse(old)).toEqual(old);
   });
 
