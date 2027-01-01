@@ -3,10 +3,12 @@ import { useNavigate } from 'react-router-dom';
 import { signInWithMagicLink, signInWithOAuth, signInWithPassword } from '../../lib/db';
 import { FLAG_SIGNIN_GOOGLE } from '../../lib/flags';
 import { AuthLayout } from '../templates/AuthLayout';
-import { Button, Input, LogoMark } from '@q-labs/cobalt';
+import { Button, Input, LogoMark, SegmentedControl } from '@q-labs/cobalt';
 
 type LoginStep = 'form' | 'sent' | 'error';
 type LoginMode = 'magic' | 'password';
+
+const METHODS = [{ value: 'magic', label: 'Magic link' }, { value: 'password', label: 'Password' }];
 
 const MOSAIC_TILES = [
   { label: 'Kyoto', hue: 18 },
@@ -157,22 +159,10 @@ export function LoginPage() {
               />
             </div>
 
-            <div className="login-mode-toggle">
-              <button
-                type="button"
-                className={`chip${mode === 'magic' ? ' on' : ''}`}
-                onClick={() => setMode('magic')}
-              >
-                Magic link
-              </button>
-              <button
-                type="button"
-                className={`chip${mode === 'password' ? ' on' : ''}`}
-                onClick={() => setMode('password')}
-              >
-                Password
-              </button>
-            </div>
+            <SegmentedControl
+              aria-label="How to sign in" className="segments" options={METHODS} value={mode}
+              onChange={(next) => setMode(next as LoginMode)}
+            />
 
             {mode === 'password' && (
               <div className="field">
