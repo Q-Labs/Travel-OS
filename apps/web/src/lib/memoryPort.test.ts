@@ -77,6 +77,15 @@ describe('the in-memory port writes', () => {
     expect(await port.upsertTripDetail('u1', 'tr-1', bad)).toMatchObject({ ok: false, error: { code: 'invalid' } });
   });
 
+  it('keeps the documents a save leaves out, and starts the others empty on a trip with none (#76)', async () => {
+    const port = createMemoryPort({ tripDetails: { 'tr-1': TRIP_DETAILS['tr-lisbon'] } });
+    await port.upsertTripDetail('u1', 'tr-1', { packing: [] });
+    await port.upsertTripDetail('u1', 'tr-2', { packing: [] });
+    const { value } = unwrap(await port.fetchTripDetails('u1'));
+    expect(value['tr-1']).toEqual({ ...TRIP_DETAILS['tr-lisbon'], packing: [] });
+    expect(value['tr-2']).toEqual({ itinerary: [], bookings: [], budget_breakdown: [], packing: [], documents: [] });
+  });
+
   it('dismisses an insight so it is no longer fetched', async () => {
     const port = createMemoryPort(seed);
     expect((await port.deleteInsight('u1', INSIGHTS[0].id)).ok).toBe(true);
