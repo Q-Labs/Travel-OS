@@ -5,7 +5,7 @@ A personal trip-management app — pipeline, inbox, calendar, budget, packing, a
 ## Features
 
 - **Pipeline** — Kanban board moving trips through Dreaming → Planning → Booked → Upcoming → Archived
-- **Trip detail tabs** — Overview, Itinerary, Bookings, Budget, Packing, Documents, Notes per trip
+- **Trip detail tabs** — Overview, Itinerary, Bookings, Budget, Packing, Documents, Notes per trip. Bookings lists flights by leg of the trip, with each airport's local times, connections and who is on them
 - **Expense ledger** — every expense as its own line on the trip's Budget tab: who paid, an equal, by-share or by-amount split, any currency at the rate for its day, who owes whom, and payments recorded as made (the app never moves money)
 - **Inbox** — forward a booking confirmation to your personal address and it is parsed, matched to a trip, and filed automatically
 - **Insights** — live weather, packing, passport-expiry and stale-trip nudges, regenerated daily
@@ -388,7 +388,7 @@ apps/web/
                    atoms/       Icon, CatPip, SourceChip, StageDot, VendorMark
                    molecules/   AirportField, Avatars, BalanceRow, BudgetConversion, CategoryPips, DestinationBlurb,
                                 ExpenseRow, FilterChips, SplitEditor,
-                                DocumentCard, EmptyState, ErrorState, ParsedCard, PhoneTripBar, ProgressRow,
+                                DocumentCard, EmptyState, ErrorState, FlightCard, FlightSegments, ParsedCard, PhoneTripBar, ProgressRow,
                                 NoticeRegion, TripStat
                    organisms/   TripCard, KanbanBoard, YearRibbon, MetricsStrip, InsightsStrip, Sidebar,
                                 Topbar, InboxRow, BookingsPanel, TripDetailContent, LedgerPanel (the Budget tab: BudgetPanel,
@@ -410,6 +410,8 @@ apps/web/
                    ledger.ts (the expense ledger's maths: splits, balances, suggested payments, "spent"),
                    splitDraft.ts (a split while it is being edited),
                    flags.ts (feature flags, off by default),
+                   flights.ts (what a flight's segments say: durations, connections, legs of the trip),
+                   bookings.ts (who a booking is for),
                    airports.ts + airports.data.ts (the bundled airport list and its lookups, loaded on demand),
                    time.ts (the one helper for every clock time: the airport's local time with its zone, the device's 12 or 24-hour setting, "+1" for a later day, "Time not known"),
                    ids.ts (browser-made row ids, so a save pressed twice makes one row),
