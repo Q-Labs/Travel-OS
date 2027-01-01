@@ -51,6 +51,18 @@ describe('the Netlify pipeline files', () => {
     expect(release).toMatch(/workflow_run\.event == 'push'/);
     expect(release).toMatch(/workflow_run\.conclusion == 'success'/);
   });
+
+  it('redeploy by hand only a tag the workflow made, because it tags only what passed CI (#230)', () => {
+    const release = read('.github/workflows/release.yml');
+    const check = release.slice(release.indexOf('name: Check the tag is a tested commit'), release.indexOf('echo "Deploying $TAG'));
+    expect(check).toContain('!= "github-actions[bot]@users.noreply.github.com"');
+  });
+
+  it('keep every waiting deploy, so a late older one cannot cancel the newest (#230)', () => {
+    expect(read('.github/workflows/release.yml')).toMatch(
+      /group: production-deploy\s*\n\s+cancel-in-progress: false\s*\n\s+queue: max$/m,
+    );
+  });
 });
 
 describe('a release build', () => {

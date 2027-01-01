@@ -21,6 +21,10 @@
 
 -
 
+## Size
+
+<!-- Counted lines and files. The limit is 400 lines and 20 files. Over it: why it cannot be split, and which files to read first. Name the command behind any generated file you left out. -->
+
 ## Screenshots / recordings *(required for user-facing changes)*
 
 <!--

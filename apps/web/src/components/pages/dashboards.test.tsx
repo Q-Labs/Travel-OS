@@ -482,7 +482,8 @@ describe('dashboard components', () => {
 
 describe('modals and tweaks panel', () => {
   /** Presses the dimmed page around the open dialog. */
-  const pressOutside = () => fireEvent.mouseDown(screen.getByRole('dialog').previousElementSibling as HTMLElement);
+  // A press on a native dialog's backdrop reaches the dialog itself, at a point outside its box. In jsdom that box is 0 by 0.
+  const pressOutside = () => fireEvent.mouseDown(screen.getByRole('dialog'), { clientX: -1, clientY: -1 });
 
   function AddTripDriver() {
     const { showModal, setShowModal } = useApp();

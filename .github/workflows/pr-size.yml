@@ -1,0 +1,64 @@
+name: PR size
+
+# Fails a pull request over 400 changed lines or 20 files.
+# Standard: https://qiheme.github.io/handbook/#/standards/workflow (D40)
+#
+# It asks GitHub for the list of changed files, so it never checks out or runs
+# the PR's code, and a stacked PR is measured against the branch it targets.
+on:
+  pull_request:
+    # `edited` covers a changed base branch. The label types re-run the check
+    # when the exception is granted or withdrawn.
+    types: [opened, synchronize, reopened, edited, labeled, unlabeled]
+
+permissions:
+  pull-requests: read
+
+concurrency:
+  group: pr-size-${{ github.event.pull_request.number }}
+  cancel-in-progress: true
+
+jobs:
+  size:
+    name: PR size
+    runs-on: ubuntu-latest
+    steps:
+      - name: Count changed lines and files
+        env:
+          MAX_LINES: 400
+          MAX_FILES: 20
+          # PRs opened before the owner set the limit are exempt.
+          LIMIT_FROM: '2026-12-27T14:09:13Z'
+          # Paths a command produces: lockfiles, test snapshots and this
+          # repo's own generated files.
+          GENERATED: '(^|/)(package-lock|npm-shrinkwrap)\.json$|(^|/)deno\.lock$|\.snap$|-snapshots/|^apps/web/src/lib/airports\.data\.ts$'
+          EXCEPTION: ${{ contains(github.event.pull_request.labels.*.name, 'oversize') }}
+          CREATED: ${{ github.event.pull_request.created_at }}
+          PR: ${{ github.event.pull_request.number }}
+          GH_REPO: ${{ github.repository }}
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          if [[ "$CREATED" < "$LIMIT_FROM" ]]; then
+            echo "Opened before the limit applied. Not checked."
+            exit 0
+          fi
+
+          # Deleted files and files moved with no edits do not count.
+          gh api --paginate "repos/$GH_REPO/pulls/$PR/files?per_page=100" |
+            jq -s 'add | map(select(
+              .status != "removed"
+              and (.status != "renamed" or .changes > 0)
+              and (.filename | test(env.GENERATED) | not)))' > counted.json
+          files=$(jq length counted.json)
+          lines=$(jq 'map(.changes) | add // 0' counted.json)
+          echo "$lines changed lines in $files files. The limit is $MAX_LINES lines in $MAX_FILES files."
+
+          if (( lines <= MAX_LINES && files <= MAX_FILES )); then exit 0; fi
+          echo "Largest files:"
+          jq -r 'sort_by(-.changes)[:10][] | "\(.changes)\t\(.filename)"' counted.json
+          if [[ "$EXCEPTION" == true ]]; then
+            echo "Over the limit, allowed by the oversize label."
+            exit 0
+          fi
+          echo "::error::$lines changed lines in $files files is over the limit of $MAX_LINES lines in $MAX_FILES files. Split this PR. If it cannot be split, say why under Size and add the label oversize."
+          exit 1
