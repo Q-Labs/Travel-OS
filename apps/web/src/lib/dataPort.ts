@@ -32,8 +32,8 @@ export type DataPort = {
   deleteTraveler: (userId: string, id: string) => Promise<Result<void>>;
   /** Saves a trip, creating or updating it. */
   upsertTrip: (userId: string, trip: Trip) => Promise<Result<void>>;
-  /** Saves a trip's detail as one row. */
-  upsertTripDetail: (userId: string, tripId: string, detail: TripDetail) => Promise<Result<void>>;
+  /** Saves the documents of a trip's detail that `changes` names, and leaves the others as they are stored (decision 0004). */
+  upsertTripDetail: (userId: string, tripId: string, changes: Partial<TripDetail>) => Promise<Result<void>>;
   /** Every expense on the user's trips, in the order they were added. */
   fetchExpenses: (userId: string) => Promise<Result<Read<Expense[]>>>;
   /** Saves an expense with its split as one row, adding it or changing the one with its id. */

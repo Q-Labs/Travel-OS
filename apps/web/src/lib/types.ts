@@ -57,6 +57,9 @@ export type ItineraryDay = z.infer<typeof S.itineraryDaySchema>;
 /** Something booked for a trip, such as a flight, a stay or a table. `confirmation` is the vendor's reference and `source` says how the booking got here. */
 export type Booking = z.infer<typeof S.bookingSchema>;
 
+/** One flight from one airport to the next, inside a flight booking. */
+export type Segment = z.infer<typeof S.segmentSchema>;
+
 /** One category in a trip's budget and what is planned for it. What was spent comes from the trip's expenses. */
 export type BudgetLine = z.infer<typeof S.budgetLineSchema>;
 

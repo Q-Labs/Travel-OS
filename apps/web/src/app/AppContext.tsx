@@ -262,19 +262,20 @@ export function AppProvider({ children, initial }: { children: React.ReactNode; 
   /**
    * A change to one trip's detail. A trip whose stored detail lost something
    * when it was read is not edited: saving would overwrite the original with
-   * the partial copy.
+   * the partial copy. `edit` returns only the documents it changed, and only
+   * those are sent (decision 0004).
    */
-  const detailOp = (tripId: string, edit: (detail: TripDetail) => TripDetail): Op => (a) => {
+  const detailOp = (tripId: string, edit: (detail: TripDetail) => Partial<TripDetail>): Op => (a) => {
     if (a.lockedDetails.includes(tripId)) {
       console.warn(`[app] not editing ${tripId}: part of its stored detail could not be read, and saving would overwrite it`);
       return null;
     }
     const current = a.tripDetails[tripId];
     if (!current) return null;
-    const next = edit(current);
+    const changes = edit(current);
     return {
-      run: (uid) => upsertTripDetail(uid, tripId, next),
-      apply: (acct) => ({ ...acct, tripDetails: { ...acct.tripDetails, [tripId]: next } }),
+      run: (uid) => upsertTripDetail(uid, tripId, changes),
+      apply: (acct) => ({ ...acct, tripDetails: { ...acct.tripDetails, [tripId]: { ...current, ...changes } } }),
     };
   };
 
@@ -301,13 +302,11 @@ export function AppProvider({ children, initial }: { children: React.ReactNode; 
 
   const togglePacked = (tripId: string, idx: number) =>
     void commit(detailOp(tripId, (d) => ({
-      ...d,
       packing: d.packing.map((p, i) => (i === idx ? { ...p, packed: !p.packed } : p)),
     })));
 
   const toggleBookingStatus = (tripId: string, bookingId: string, status: BookingStatus) =>
     void commit(detailOp(tripId, (d) => ({
-      ...d,
       bookings: d.bookings.map((b) => (b.id === bookingId ? { ...b, status } : b)),
     })));
 
