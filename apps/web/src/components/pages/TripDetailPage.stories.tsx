@@ -19,3 +19,5 @@ export const Default: Story = { parameters: { route: '/app/trip/tr-lisbon' } };
 /** A trip with no detail row yet gets an empty one. */
 export const NoDetailYet: Story = { parameters: { route: '/app/trip/tr-kyoto' } };
 export const TripNotFound: Story = { parameters: { route: '/app/trip/no-such-trip' } };
+/** The account is still on its way. */
+export const Loading: Story = { parameters: { route: '/app/trip/tr-lisbon', app: { trips: [], loading: true } } };
