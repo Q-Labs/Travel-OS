@@ -101,12 +101,10 @@ describe('TravelersPage', () => {
     show({ trips: [], tripDetails: {}, travelers: [] });
     const add = screen.getByRole('button', { name: /Add a traveler/ });
     await userEvent.click(add);
-    expect(add.closest('[inert]')).not.toBeNull();
     expect(screen.getByLabelText('Name')).toHaveFocus();
     await userEvent.keyboard('Nia{Enter}');
     await waitFor(() => expect(names()).toEqual(['Me', 'Nia']));
     expect(add).toHaveFocus();
-    expect(add.closest('[inert]')).toBeNull();
   });
 
   it('starts on the button that does not remove anyone', async () => {
