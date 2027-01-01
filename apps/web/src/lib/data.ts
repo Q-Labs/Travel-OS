@@ -168,8 +168,10 @@ export const TRIP_DETAILS: Record<string, TripDetail> = {
       ]},
     ],
     bookings: [
-      { id: 'bk-lisbon-1', category: 'flight', title: 'EWR → LIS', vendor: 'TAP Portugal', status: 'done', cost: 1420, confirmation: 'TAPX8QZ2', travel_date: '2026-09-12', source: 'gmail' },
-      { id: 'bk-lisbon-2', category: 'flight', title: 'LIS → EWR', vendor: 'TAP Portugal', status: 'done', cost: 0, confirmation: 'TAPX8QZ2', travel_date: '2026-09-21', notes: 'Same PNR' },
+      { id: 'bk-lisbon-1', category: 'flight', title: 'EWR → LIS', vendor: 'TAP Portugal', status: 'done', cost: 1420, confirmation: 'TAPX8QZ2', travel_date: '2026-09-12', source: 'gmail',
+        segments: [{ id: 'sg-lisbon-1', carrier: 'TP', number: '202', from: 'EWR', to: 'LIS', departs: { local: '2026-09-12T18:35', zone: 'America/New_York' }, arrives: { local: '2026-09-13T06:25', zone: 'Europe/Lisbon' } }] },
+      { id: 'bk-lisbon-2', category: 'flight', title: 'LIS → EWR', vendor: 'TAP Portugal', status: 'done', cost: 0, confirmation: 'TAPX8QZ2', travel_date: '2026-09-21', notes: 'Same PNR',
+        segments: [{ id: 'sg-lisbon-2', carrier: 'TP', number: '203', from: 'LIS', to: 'EWR', departs: { local: '2026-09-21T13:05', zone: 'Europe/Lisbon' }, arrives: { local: '2026-09-21T16:05', zone: 'America/New_York' } }] },
       { id: 'bk-lisbon-3', category: 'lodging', title: 'Memmo Alfama (6 nights)', vendor: 'Memmo Hotels', status: 'pending', cost: 2340, travel_date: '2026-09-12', source: 'email' },
       { id: 'bk-lisbon-4', category: 'lodging', title: 'Sintra · Sintra Boutique', vendor: 'Direct', status: 'todo', cost: 0, travel_date: '2026-09-17' },
       { id: 'bk-lisbon-5', category: 'activity', title: 'Fado · Mesa de Frades', vendor: 'Booking.com', status: 'todo', cost: 0 },

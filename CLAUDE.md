@@ -13,7 +13,7 @@ apps/web/
                    atoms/       Icon, CatPip, SourceChip, StageDot, VendorMark
                    molecules/   AirportField, Avatars, BalanceRow, BudgetConversion, CategoryPips, DestinationBlurb,
                                 ExpenseRow, FilterChips, SplitEditor,
-                                DocumentCard, EmptyState, ErrorState, FlightSegments, ParsedCard, PhoneTripBar, ProgressRow,
+                                DocumentCard, EmptyState, ErrorState, FlightCard, FlightSegments, ParsedCard, PhoneTripBar, ProgressRow,
                                 NoticeRegion, TripStat
                    organisms/   TripCard, KanbanBoard, YearRibbon, MetricsStrip, InsightsStrip, Sidebar,
                                 Topbar, InboxRow, BookingsPanel, TripDetailContent, LedgerPanel (the Budget tab: BudgetPanel,
