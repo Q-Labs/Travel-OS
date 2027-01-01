@@ -3,12 +3,13 @@
 import { createClient } from '@supabase/supabase-js';
 import { createInsightsHandler } from '../_shared/insightsRefresh.ts';
 import { supabaseInsightsStore } from '../_shared/supabaseInsightsStore.ts';
+import { supabaseSecretKey } from '../_shared/supabaseSecretKey.ts';
 
 Deno.serve(
   createInsightsHandler({
     // The platform provides both values to every Edge Function.
     store: supabaseInsightsStore(
-      createClient(Deno.env.get('SUPABASE_URL') ?? '', Deno.env.get('SUPABASE_SERVICE_ROLE_KEY') ?? ''),
+      createClient(Deno.env.get('SUPABASE_URL') ?? '', supabaseSecretKey((name) => Deno.env.get(name))),
     ),
     fetchFn: (url) => fetch(url),
     now: () => new Date(),
