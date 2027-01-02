@@ -66,9 +66,8 @@ export function readBookings(
     confirmation: parsed.confirmation ?? undefined,
     travelers: matched.length ? travelersToStore(matched, trip.travelers) : undefined,
   } satisfies Omit<Booking, 'id'>;
-  // A hotel's or a tour's dates were read as words, so they are kept as words.
-  if (parsed.type !== 'flight') return [{ ...shared, id: `bk-${id}`, notes: parsed.dates }];
-  if (!parsed.segments?.length) return [{ ...shared, id: `bk-${id}` }];
+  // Without segments, a flight's dates were read as words, as a hotel's or a tour's are, so they are kept as words.
+  if (parsed.type !== 'flight' || !parsed.segments?.length) return [{ ...shared, id: `bk-${id}`, notes: parsed.dates }];
   return journeys(parsed.segments).map((segments, i) => ({
     ...shared,
     id: i === 0 ? `bk-${id}` : `bk-${id}-${i + 1}`,
@@ -109,9 +108,10 @@ export function matchesIn(read: readonly Booking[], existing: readonly Booking[]
 /**
  * The email's bookings, each in the place of the one it repeats. What the email
  * says wins. What it doesn't say is kept: notes, a code, a status already done,
- * and the costs, when the email gives none at all.
+ * and the costs, when the email gives none at all. `saysWho` is whether the email,
+ * or the person filing it, said who it is for; if not, the travelers stay too.
  */
-export function replaceMatches(read: readonly Booking[], matches: ReadonlyMap<string, Booking>): Booking[] {
+export function replaceMatches(read: readonly Booking[], matches: ReadonlyMap<string, Booking>, saysWho: boolean): Booking[] {
   const priced = read.some((b) => b.cost > 0);
   return read.map((booking) => {
     const old = matches.get(booking.id);
@@ -125,6 +125,7 @@ export function replaceMatches(read: readonly Booking[], matches: ReadonlyMap<st
       status: old.status === 'done' ? old.status : booking.status,
       cost: priced ? booking.cost : old.cost,
       notes: old.notes ?? booking.notes,
+      travelers: saysWho ? booking.travelers : old.travelers,
     };
   });
 }
