@@ -1,6 +1,7 @@
 import { fireEvent, render, screen, within } from '@testing-library/react';
 import { MemoryRouter } from 'react-router-dom';
 import { describe, expect, it } from 'vitest';
+import { AppProvider } from '../../app/AppContext';
 import { TRAVELERS, TRIPS } from '../../lib/data';
 import type { Trip, TripDetail } from '../../lib/types';
 import { arrivalFlights, arrivalVan } from '../../storybook/arrivals';
@@ -13,7 +14,7 @@ const detail: Pick<TripDetail, 'itinerary' | 'bookings'> = {
   itinerary: [{ day: 2, date, summary: 'Arrive Lisbon', activities: [{ title: 'Pastries' }, { title: 'Castle', time: '16:00' }] }],
 };
 const show = (over: Partial<typeof detail> = {}, on = trip, today = new Date(2026, 3, 20)) =>
-  render(<ItineraryPanel trip={on} detail={{ ...detail, ...over }} travelers={TRAVELERS} today={today} />, { wrapper: MemoryRouter });
+  render(<AppProvider><ItineraryPanel trip={on} detail={{ ...detail, ...over }} travelers={TRAVELERS} today={today} /></AppProvider>, { wrapper: MemoryRouter });
 const press = (name: string) => fireEvent.click(screen.getByRole('button', { name }));
 const heading = () => screen.getByRole('heading', { level: 4 });
 
@@ -53,6 +54,14 @@ describe('ItineraryPanel (#82)', () => {
     show({ itinerary: [{ day: 9, date: '2026-09-20', summary: '', activities: [{ title: 'Rest' }] }], bookings: [] }, { ...trip, start_date: null });
     expect(heading()).toHaveTextContent('Sun, Sep 20');
     expect(screen.queryByText(/^Day /)).not.toBeInTheDocument();
+  });
+
+  it('offers to add to a day, and adding nothing changes nothing', () => {
+    show();
+    press('Add to this day');
+    expect(screen.getByRole('dialog', { name: 'Add to Sat, Sep 12' })).toBeInTheDocument();
+    press('Cancel');
+    expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
   });
 
   it('says what would bring days when there are none', () => {

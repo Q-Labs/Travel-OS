@@ -8,6 +8,7 @@ import { fmtDate } from '../../lib/utils';
 import { Icon } from '../atoms/Icon';
 import { DayTimeline } from '../molecules/DayTimeline';
 import { EmptyState } from '../molecules/EmptyState';
+import { AddActivitySheet } from './AddActivitySheet';
 import { ArrivalsPanel } from './ArrivalsPanel';
 
 type View = 'days' | 'arrivals';
@@ -27,6 +28,7 @@ export function ItineraryPanel({ trip, detail, travelers, today }: {
 }) {
   const [view, setView] = useState<View>('days');
   const [picked, setPicked] = useState(() => isoDate(today));
+  const [adding, setAdding] = useState(false);
   const { itinerary, bookings } = detail;
   const airports = useAirports(bookings.some((booking) => Boolean(booking.segments?.length)));
   const days = tripDays(trip, itinerary, bookings);
@@ -37,6 +39,7 @@ export function ItineraryPanel({ trip, detail, travelers, today }: {
     const { date, number } = days[index];
     const { timed, unplaced } = dayItems(date, itinerary, bookings);
     const summary = itinerary.find((d) => d.date === date)?.summary;
+    const add = <Button type="button" onClick={() => setAdding(true)}>Add to this day</Button>;
     const lines = { trip, travelers, airports };
     return (
       <>
@@ -56,9 +59,10 @@ export function ItineraryPanel({ trip, detail, travelers, today }: {
             <p>These have no time, or it isn’t clear which time zone it is in. We never guess where they go.</p>
           </section>
         )}
-        {!timed.length && !unplaced.length && (
-          <EmptyState title="Nothing planned for this day" body="Flights and bookings show here on their own." />
-        )}
+        {timed.length || unplaced.length
+          ? <div className="day-add">{add}</div>
+          : <EmptyState title="Nothing planned for this day" body="Flights and bookings show here on their own. Add anything else by hand.">{add}</EmptyState>}
+        {adding && <AddActivitySheet tripId={trip.id} date={date} onClose={() => setAdding(false)} />}
       </>
     );
   };
