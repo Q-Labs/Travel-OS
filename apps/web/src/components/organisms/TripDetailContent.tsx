@@ -12,17 +12,13 @@ import { DocumentCard } from '../molecules/DocumentCard';
 import { PhoneTripBar } from '../molecules/PhoneTripBar';
 import { ProgressRow } from '../molecules/ProgressRow';
 import { TripStat } from '../molecules/TripStat';
-import { ArrivalsPanel } from './ArrivalsPanel';
 import { BookingsPanel } from './BookingsPanel';
 import { FlightDetail } from './FlightDetail';
+import { ItineraryPanel } from './ItineraryPanel';
 import { LedgerPanel } from './LedgerPanel';
-import { Badge, Button, ProgressMini, SegmentedControl } from '@q-labs/cobalt';
+import { Badge, Button, ProgressMini } from '@q-labs/cobalt';
 
 type TripDetailTab = 'overview' | 'itinerary' | 'bookings' | 'budget' | 'packing' | 'documents' | 'notes';
-
-/** The two ways to see the itinerary: day by day, or who lands when (#81). */
-type ItineraryView = 'days' | 'arrivals';
-const ITINERARY_VIEWS: { value: ItineraryView; label: string }[] = [{ value: 'days', label: 'Days' }, { value: 'arrivals', label: 'Arrivals' }];
 
 const TAB_ORDER: { key: TripDetailTab; label: string }[] = [
   { key: 'overview', label: 'Overview' },
@@ -89,7 +85,6 @@ export function TripDetailContent({
 }) {
   const [tab, setTab] = useState<TripDetailTab>(() => (flightId ? 'bookings' : getStoredTripTab(tripId)));
   const navigate = useNavigate();
-  const [itineraryView, setItineraryView] = useState<ItineraryView>('days');
   const [overviewNotes, setOverviewNotes] = useState(trip.notes);
   const [fullNotes, setFullNotes] = useState(trip.notes);
 
@@ -274,54 +269,7 @@ export function TripDetailContent({
           </div>
         )}
 
-        {tab === 'itinerary' && (
-          <section className="trip-card">
-            <div className="section-heading">
-              <h3>Itinerary</h3>
-              <p>{itineraryView === 'days' ? 'Day-by-day plan for the trip.' : 'Who lands when, and who can share a transfer.'}</p>
-            </div>
-            <SegmentedControl
-              aria-label="Itinerary view" className="segments itinerary-views" options={ITINERARY_VIEWS} value={itineraryView}
-              onChange={(next) => setItineraryView(next as ItineraryView)} // only ever one of ITINERARY_VIEWS
-            />
-            {itineraryView === 'arrivals' && <ArrivalsPanel trip={trip} bookings={detail.bookings} travelers={everyone} />}
-            {itineraryView === 'days' && <div className="day-list">
-              {detail.itinerary.map((day) => (
-                <article key={day.day} className="day-card">
-                  <div className="day-meta">
-                    <div className="day-num">Day {day.day}</div>
-                    <div className="day-date">{fmtDate(day.date, { weekday: 'short', month: 'short', day: 'numeric' })}</div>
-                  </div>
-                  <div className="day-body">
-                    <h4>{day.summary}</h4>
-                    {day.activities.length > 0 ? (
-                      <div className="activity-list">
-                        {day.activities.map((activity, index) => (
-                          <div key={`${day.day}-${index}`} className="activity-row">
-                            <div className="activity-time">{activity.time ?? 'Open'}</div>
-                            <div className="activity-copy">
-                              <div className="activity-title">{activity.title}</div>
-                              <div className="activity-subtitle">
-                                {activity.location ?? 'Location TBD'}
-                                {activity.duration ? ` • ${Math.round(activity.duration / 60)}h` : ''}
-                              </div>
-                            </div>
-                            <div className="activity-cost">{activity.cost != null ? fmtMoneyIn(activity.cost, trip.budget_currency) : '—'}</div>
-                          </div>
-                        ))}
-                      </div>
-                    ) : (
-                      <div className="trip-empty-inline">
-                        <p>No activities planned yet.</p>
-                        <Button variant="ghost" >Add activity</Button>
-                      </div>
-                    )}
-                  </div>
-                </article>
-              ))}
-            </div>}
-          </section>
-        )}
+        {tab === 'itinerary' && <ItineraryPanel trip={trip} detail={detail} travelers={everyone} today={today} />}
 
         {tab === 'bookings' && (
           <div className="bookings-split">
