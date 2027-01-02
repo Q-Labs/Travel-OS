@@ -55,6 +55,8 @@ describe('dayItems (#82)', () => {
     const coffee = (date: string) => dayItems(date, [plan(date, { title: 'coffee', time: '09:00' })], [vague]);
     expect(coffee(day).unplaced.map((i) => i.kind)).toEqual(['arrive', 'activity']);
     expect(coffee('2026-09-14').timed[0].time).toEqual(at('2026-09-14T09:00'));
+    const noStart = flight('no start', seg('9', 'EWR', 'LIS', undefined, at(`${day}T06:25`)));
+    expect(dayItems(day, [plan(day, { title: 'coffee', time: '09:00' })], [noStart]).timed[1].time?.zone).toBe(LIS);
   });
 
   it('goes by the clock when no zone is known, and by the one zone a booking gives', () => {
