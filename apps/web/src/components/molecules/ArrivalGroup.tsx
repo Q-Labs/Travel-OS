@@ -27,24 +27,26 @@ export function ArrivalGroup({ window: { landings, travelers: landing, spanMinut
   const clock = (time: typeof first.arrives) => describeTime(time).text;
   const times = [...new Set([clock(first.arrives), clock(landings[landings.length - 1].arrives.arrives)])].join(' – ');
   const names = (ids: readonly string[]) => travelersInWords(ids, trip.travelers, travelers);
+  const days = [...new Set(landings.map((l) => fmtDate(l.arrives.arrives!.local.slice(0, 10), { weekday: 'short', month: 'short', day: 'numeric' })))].join(' – '); // a landing has a time
   const shared = landings.length > 1;
   const who = names(landing);
 
   const title = shared
     ? `${landing.length} travelers land within ${formatDuration(spanMinutes)} of each other`
     : `${who} ${landing.length === 1 ? 'lands alone' : `${who === 'Everyone' ? 'lands' : 'land'} together`}.`;
-  const booked = transfer && `Booked: ${transfer.title}${transfer.start ? ` at ${clock(transfer.start)}` : ''}, for ${names(travelersOn(transfer, trip.travelers))}.`;
+  const booked = transfer && `${transfer.status === 'done' ? 'Booked' : 'Planned, not booked yet'}: ${transfer.title}${transfer.start ? ` at ${clock(transfer.start)}` : ''}, for ${names(travelersOn(transfer, trip.travelers))}.`;
   return (
     <section className="arrival-group" aria-label={times}>
       <header>
         <h4>{times}</h4>
-        <p>{[first.to, cityOf(first.to, airports), fmtDate(first.arrives!.local.slice(0, 10), { weekday: 'short', month: 'short', day: 'numeric' })].join(' · ')}</p>
+        <p>{[first.to, cityOf(first.to, airports), days].join(' · ')}</p>
       </header>
       <ul>
-        {landings.map(({ flight, arrives, from, via, travelers: on }) => (
-          <li key={arrives.id}>
+        {landings.map(({ flight, arrives, from, via, travelers: on }) => {
+          const { text, dayMark, dayLabel } = describeTime(arrives.arrives, { after: first.arrives });
+          return <li key={arrives.id}>
             <Link to={`/app/trip/${trip.id}/flight/${flight.id}`}>
-              <span className="leg-time">{clock(arrives.arrives)}</span>
+              <span className="leg-time">{text}{dayMark && <><sup aria-hidden="true">{dayMark}</sup><span className="sr-only">{dayLabel}</span></>}</span>
               <span className="arrival-who">
                 <span>{names(on)}</span>
                 <small>
@@ -58,8 +60,8 @@ export function ArrivalGroup({ window: { landings, travelers: landing, spanMinut
               <span aria-hidden="true"><Avatars ids={[...on]} travelers={travelers} max={3} /></span>
               <Icon.ChevronRight aria-hidden="true" />
             </Link>
-          </li>
-        ))}
+          </li>;
+        })}
       </ul>
       <p className={shared ? 'arrival-note arrival-shared' : 'arrival-note'}>
         {shared && <Icon.Car aria-hidden="true" />}
