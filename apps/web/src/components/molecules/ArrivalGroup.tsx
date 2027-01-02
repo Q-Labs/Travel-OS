@@ -1,10 +1,9 @@
 import { Link } from 'react-router-dom';
 import type { AirportIndex } from '../../lib/airports';
 import type { ArrivalWindow } from '../../lib/arrivals';
-import { travelersOn } from '../../lib/bookings';
+import { travelersInWords, travelersOn } from '../../lib/bookings';
 import { cityOf, formatDuration } from '../../lib/flights';
 import { describeTime } from '../../lib/time';
-import { travelerName } from '../../lib/travelers';
 import type { Booking, Traveler, Trip } from '../../lib/types';
 import { fmtDate } from '../../lib/utils';
 import { Icon } from '../atoms/Icon';
@@ -27,7 +26,7 @@ export function ArrivalGroup({ window: { landings, travelers: landing, spanMinut
   const first = landings[0].arrives;
   const clock = (time: typeof first.arrives) => describeTime(time).text;
   const times = [...new Set([clock(first.arrives), clock(landings[landings.length - 1].arrives.arrives)])].join(' – ');
-  const names = (ids: readonly string[]) => (trip.travelers.length !== 1 && trip.travelers.every((id) => ids.includes(id)) ? 'Everyone' : ids.map((id) => travelerName(travelers, id)).join(', '));
+  const names = (ids: readonly string[]) => travelersInWords(ids, trip.travelers, travelers);
   const shared = landings.length > 1;
   const who = names(landing);
 
