@@ -10,7 +10,7 @@ const suggested = (id: string) => {
 
 const meta = {
   component: InboxRow,
-  args: { item: fixtureInboxItem('in-1'), suggestedTrip: suggested('tr-marrakech'), onOpen: fn(), onAssign: fn(), onDismiss: fn() },
+  args: { item: fixtureInboxItem('in-1'), suggestedTrip: suggested('tr-marrakech'), onOpen: fn(), onReview: fn(), onDismiss: fn() },
 } satisfies Meta<typeof InboxRow>;
 export default meta;
 type Story = StoryObj<typeof meta>;

@@ -8,25 +8,24 @@ import { Button } from '@q-labs/cobalt';
 /**
  * One forwarded email in the inbox: its vendor, subject, sender and age, where
  * it came from, the parsed booking (or a parsing indicator) and any note, with
- * actions to open the suggested trip, assign the item or dismiss it.
+ * actions to open the suggested trip, review and file the email, or dismiss it.
  */
 export function InboxRow({
   item,
   onOpen,
-  onAssign,
+  onReview,
   onDismiss,
   suggestedTrip,
 }: {
   item: InboxItem;
   onOpen: (id: string) => void;
-  onAssign: (id: string) => void;
+  /** Opens the email to check it and file it. */
+  onReview: (id: string) => void;
   onDismiss: (id: string) => void;
   suggestedTrip?: { id: string; destination: string; cover: { hue: number } };
 }) {
   /* v8 ignore next -- covered in interaction tests, but V8 misses inline JSX callbacks here */
   const handleOpenSuggested = () => suggestedTrip && onOpen(suggestedTrip.id);
-  /* v8 ignore next -- covered in interaction tests, but V8 misses inline JSX callbacks here */
-  const handleAssign = () => onAssign(item.id);
   /* v8 ignore next -- covered in interaction tests, but V8 misses inline JSX callbacks here */
   const handleDismiss = () => onDismiss(item.id);
 
@@ -53,7 +52,7 @@ export function InboxRow({
         )}
       </div>
       <div className="inbox-actions">
-        {item.suggested_trip && suggestedTrip ? (
+        {item.suggested_trip && suggestedTrip && (
           <>
             <div style={{ fontSize: 11, color: 'var(--ink-3)', textTransform: 'uppercase', letterSpacing: '0.06em', fontWeight: 600 }}>
               Suggest
@@ -65,24 +64,12 @@ export function InboxRow({
               <CatPip color={`oklch(48% 0.14 ${suggestedTrip.cover?.hue ?? 30})`} size={8} />
               {suggestedTrip.destination}
             </button>
-            <div style={{ display: 'flex', gap: 6 }}>
-              <Button variant="primary" size="sm"
-                onClick={handleAssign}
-                disabled={item.status === 'parsing'}
-              >
-                Attach
-              </Button>
-              <Button variant="ghost" size="sm" onClick={handleDismiss}>
-                Dismiss
-              </Button>
-            </div>
           </>
-        ) : (
-          <div style={{ display: 'flex', gap: 6 }}>
-            <Button variant="primary" size="sm" disabled>Pick trip…</Button>
-            <Button variant="ghost" size="sm" onClick={handleDismiss}>Dismiss</Button>
-          </div>
         )}
+        <div style={{ display: 'flex', gap: 6 }}>
+          <Button variant="primary" size="sm" aria-label={`Review ${item.subject}`} onClick={() => onReview(item.id)}>Review</Button>
+          <Button variant="ghost" size="sm" onClick={handleDismiss}>Dismiss</Button>
+        </div>
       </div>
     </div>
   );

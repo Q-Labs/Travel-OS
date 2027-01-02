@@ -7,7 +7,7 @@ A personal trip-management app — pipeline, inbox, calendar, budget, packing, a
 - **Pipeline** — Kanban board moving trips through Dreaming → Planning → Booked → Upcoming → Archived
 - **Trip detail tabs** — Overview, Itinerary, Bookings, Budget, Packing, Documents, Notes per trip. Bookings lists flights by leg of the trip, with each airport's local times, connections and who is on them; a flight is added or edited there by hand, with its connections and the way back, and opens to everything about it: beside the list on a wide screen, in its place on a narrower one. Every booking says who is on it, which can be changed there, and the list filters to one traveler. The Itinerary shows one day at a time in true time order, flights and timed bookings beside activities, each with its local time and zone; what has no time is listed apart, and anything can be added to a day by hand. It also shows who lands when: landings within 90 minutes of each other at one airport are one group, with the transfer booked for them or a note that there is none
 - **Expense ledger** — every expense as its own line on the trip's Budget tab: who paid, an equal, by-share or by-amount split, any currency at the rate for its day, who owes whom, and payments recorded as made (the app never moves money)
-- **Inbox** — forward a booking confirmation to your personal address and it is parsed, matched to a trip, and filed automatically
+- **Inbox** — forward a booking confirmation to your personal address and it is read and matched to a trip; you check the flight, hotel or ticket, correct it, and file it
 - **Insights** — live weather, packing, passport-expiry and stale-trip nudges, regenerated daily
 - **Calendar** — month view showing all trip date ranges at a glance, plus a subscribable iCal feed for Google/Apple Calendar
 - **Add Trip wizard** — 3-step modal: destination, categories/travelers, dates/budget, with region and country auto-filled from the destination
@@ -391,11 +391,11 @@ apps/web/
                                 DocumentCard, EmptyState, ErrorState, FlightCard, FlightSegments, FlightStatus, ParsedCard, PhoneTripBar, ProgressRow,
                                 NoticeRegion, TripStat, WhoButton
                    organisms/   TripCard, KanbanBoard, YearRibbon, MetricsStrip, InsightsStrip, Sidebar,
-                                Topbar, InboxRow, ArrivalsPanel, BookingsPanel, TripDetailContent, LedgerPanel (the Budget tab: BudgetPanel,
+                                Topbar, InboxRow, InboxReview, ArrivalsPanel, BookingsPanel, TripDetailContent, LedgerPanel (the Budget tab: BudgetPanel,
                                 ExpensesPanel, BalancesPanel and their sheets), ExpenseEditor, BookingTravelersSheet, FlightDetail, FlightEditor, ItineraryPanel, AddActivitySheet, DeleteExpenseSheet,
                                 BookingPickerSheet, AddTripModal, IntegrationsModal, TweaksPanel
                    templates/   AuthLayout (signed-out frame); the signed-in frame is Cobalt's DashboardLayout
-                   pages/       one per route: Pipeline, Inbox, Calendar, Archive, TripDetail,
+                   pages/       one per route: Pipeline, Inbox, InboxReview, Calendar, Archive, TripDetail,
                                 Login, plus AppLayout
     storybook/   — helpers the stories share: fixture lookups, a fetch stub, and the harness the Budget tab's tests share (not part of the app)
     lib/         — types.ts (inferred from the schemas), schemas.ts (zod schema for every stored row
@@ -458,7 +458,7 @@ Anyone can send an email to a user's forwarding address, so the email's text is 
 | The email goes inside `<email>` tags, the system prompt says it is untrusted data and never instructions, and a tag the email contains is defanged (`&lt;`), so it cannot close the tag and speak as the prompt | `_shared/emailPrompt.ts` | The plain "ignore previous instructions" and the fake-`SYSTEM:` break-out. **Lowers the chance; does not make a model immune** |
 | The body is cut at 20,000 characters | `emailPrompt.ts` | Padding an attacker uses to bury the real content, and runaway token cost |
 | The reply is checked with zod before anything is written; a `suggested_trip` must be one of the trips the user has, and a confidence outside 0 to 1 is refused | `_shared/parseModelReply.ts` | A model persuaded to name a trip that does not exist, or to claim a confidence of 7. **Holds whatever the model does** |
-| A reading below 0.5 confidence, or a reply that does not check, goes to `needs_review`; nothing is ever applied to a trip by the function | `inboxIngest.ts`; `InboxPage` | The inbox only *suggests* a trip. The person presses "Add to trip" |
+| A reading below 0.5 confidence, or a reply that does not check, goes to `needs_review`; nothing is ever applied to a trip by the function | `inboxIngest.ts`; `InboxPage` | The inbox only *suggests* a trip. The person reviews the email and presses "File to trip" (#84) |
 | A refused reply's note names the fields and none of the model's text; a provider's error is logged, never stored | `parseModelReply.ts`, `inboxIngest.ts` | An injected string, or an API key in an error, reaching a row the browser can read |
 
 **What is read from a flight (#83).** Each segment's airline, number, airports and times, the names on the ticket, and the currency of the price. The model gives a time exactly as the email prints it; the zone is added by the server from the app's own airport list, never by the model (decision 0008). What the email does not say is stored empty. A flight with a time missing always waits for review, however sure the model was.
