@@ -43,7 +43,7 @@ function staysBetween(landed: Segment, next: Segment): boolean {
 }
 
 /** A booking's segments split into journeys: a stay in the middle ends one and starts the next. */
-export function journeys(segments: readonly Segment[]): Segment[][] {
+function journeys(segments: readonly Segment[]): Segment[][] {
   const all: Segment[][] = [];
   segments.forEach((segment, i) => {
     if (i === 0 || staysBetween(segments[i - 1], segment)) all.push([segment]);
