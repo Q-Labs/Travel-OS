@@ -392,7 +392,7 @@ apps/web/
                                 NoticeRegion, TripStat
                    organisms/   TripCard, KanbanBoard, YearRibbon, MetricsStrip, InsightsStrip, Sidebar,
                                 Topbar, InboxRow, BookingsPanel, TripDetailContent, LedgerPanel (the Budget tab: BudgetPanel,
-                                ExpensesPanel, BalancesPanel and their sheets), ExpenseEditor, FlightDetail, FlightEditor, DeleteExpenseSheet,
+                                ExpensesPanel, BalancesPanel and their sheets), ExpenseEditor, BookingTravelersSheet, FlightDetail, FlightEditor, DeleteExpenseSheet,
                                 BookingPickerSheet, AddTripModal, IntegrationsModal, TweaksPanel
                    templates/   AuthLayout (signed-out frame); the signed-in frame is Cobalt's DashboardLayout
                    pages/       one per route: Pipeline, Inbox, Calendar, Archive, TripDetail,

@@ -2083,6 +2083,8 @@ body { padding-inline: env(safe-area-inset-left) env(safe-area-inset-right); }
   .split-row.has-stepper { flex-wrap: wrap; justify-content: space-between; row-gap: 0; padding-bottom: 8px; }
   .split-row.has-stepper .split-who { flex-basis: 100%; }
 }
+.who-list { margin: 0; padding: 0; border: 0; min-width: 0; }
+.who-list .split-row:last-of-type { border-bottom: 0; }
 /* Positioned, because Cobalt lays the real checkbox over the row. */
 .split-who { position: relative; flex: 1; min-width: 0; }
 .split-name { display: flex; align-items: center; gap: 10px; }
