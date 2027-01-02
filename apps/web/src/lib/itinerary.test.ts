@@ -43,7 +43,7 @@ describe('dayItems (#82)', () => {
   });
 
   it('does not place an activity that has no one reading on a day that changes zone', () => {
-    // 07:00 in Tokyo's evening-before never happened there, and the same clock time came round twice flying east to west over the date line.
+    // Noon came twice that day: in Tokyo before leaving, and in Honolulu after landing.
     const pacific = flight('nrt', seg('1', 'NRT', 'HNL', at('2026-09-15T21:00', 'Asia/Tokyo'), at('2026-09-15T09:30', 'Pacific/Honolulu')));
     const { timed, unplaced } = dayItems('2026-09-15', [plan('2026-09-15', { title: 'lunch', time: '12:00' })], [pacific]);
     expect(timed.map((i) => i.kind)).toEqual(['depart', 'arrive']);
@@ -69,7 +69,7 @@ describe('dayItems (#82)', () => {
     const dayOnly = flight('to porto', seg('1952', 'LIS', 'OPO', at('2026-09-16'), at('2026-09-16')));
     const noZone = flight('unknown airport', seg('5', 'LIS', 'ZZQ', at('2026-09-16T09:00', null)));
     const bare = { ...flight('bare'), travel_date: '2026-09-16' };
-    const noDay = { ...flight('no day', seg('6', 'LIS', 'OPO')), travel_date: '2026-09-16' };
+    const noDay = { ...flight('no day', seg('6', 'LIS', 'OPO', undefined, at(''))), travel_date: '2026-09-16' };
     const hotel = other('hotel', { travel_date: '2026-09-16' });
     const older = { ...bare, id: 'older', title: 'older', segments: undefined };
     expect(list('2026-09-16', [], [dayOnly, noZone, bare, noDay, hotel, older, other('someday', {})])).toEqual([

@@ -35,7 +35,7 @@ export type ArrivalWindow = { landings: Landing[]; travelers: string[]; spanMinu
 export type ArrivalPoint = { key: string; airport: string; date: string; windows: ArrivalWindow[] };
 
 /** A booking's segments split into journeys: a stay in the middle ends one and starts the next. */
-function journeys(segments: readonly Segment[]): Segment[][] {
+export function journeys(segments: readonly Segment[]): Segment[][] {
   const all: Segment[][] = [];
   segments.forEach((segment, i) => {
     if (i === 0 || connectionBetween(segments[i - 1], segment).kind === 'stay') all.push([segment]);
