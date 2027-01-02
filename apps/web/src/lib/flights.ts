@@ -71,9 +71,13 @@ export type FlightLeg = { key: string; title: string; date: string | null; fligh
  * there (leaving by the first day), getting home (leaving on the last day or
  * after), and in between one leg for each route and day. Worked out from the
  * dates, not stored, so it follows when a flight or the trip moves. Flights
- * with no date come last, in their own group.
+ * with no date come last, in their own group. `shown` leaves flights out of the
+ * legs; pass it rather than a filtered list, since every flight helps tell the
+ * way there from the way home.
  */
-export function groupByLeg(flights: Booking[], trip: Pick<Trip, 'start_date' | 'end_date'>, airports: AirportIndex | null): FlightLeg[] {
+export function groupByLeg(
+  flights: Booking[], trip: Pick<Trip, 'start_date' | 'end_date'>, airports: AirportIndex | null, shown: (flight: Booking) => boolean = () => true,
+): FlightLeg[] {
   const { start_date: start, end_date: end } = trip;
   const sorted = flights
     // '~' sorts after every digit, so a flight with no date comes last; one with no time comes after the timed ones that day.
@@ -83,17 +87,18 @@ export function groupByLeg(flights: Booking[], trip: Pick<Trip, 'start_date' | '
       if (dayA !== dayB) return dayA < dayB ? -1 : 1;
       return a.at === b.at ? 0 : a.at - b.at;
     });
+  const oneDay = Boolean(start) && start === end;
   const origin = sorted[0]?.flight.segments?.[0]?.from;
 
   const legs = new Map<string, FlightLeg>();
-  for (const { flight, date } of sorted) {
+  for (const { flight, date } of sorted.filter((s) => shown(s.flight))) {
     const from = flight.segments?.[0]?.from;
     const to = flight.segments?.slice(-1)[0]?.to;
     const place = (): [key: string, title: string] => {
       if (!date) return ['undated', 'Date not known'];
       // On a one-day trip both ways leave on the same day; the one that goes back to where the day began is the way home.
-      if (start && start === end && (!origin || !to)) return [date, 'During the trip'];
-      if (end && date >= end && (start !== end || to === origin)) return ['home', 'Getting home'];
+      if (oneDay && date === start && (!origin || !to)) return [date, 'During the trip'];
+      if (end && date >= end && (!oneDay || date > end || to === origin)) return ['home', 'Getting home'];
       if (start && date <= start) return ['there', 'Getting there'];
       if (!from || !to) return [date, 'During the trip'];
       return [`${date} ${from} ${to}`, `${cityOf(from, airports)} to ${cityOf(to, airports)}`];
