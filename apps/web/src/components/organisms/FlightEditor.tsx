@@ -34,6 +34,13 @@ export function FlightEditor({ trip, flight, onClose }: { trip: Trip; flight?: B
     if (refusals > 0) summary.current?.focus();
   }, [refusals]);
 
+  // Closing the sheet gives up a save that is still waiting for the airport list.
+  const closed = useRef(false);
+  useEffect(() => {
+    closed.current = false;
+    return () => { closed.current = true; };
+  }, []);
+
   const problems = checked ? draftProblems(draft, checked, currency) : [];
   const legends = new Map(draft.flights.flatMap(({ segments }, i) => segments.map((s, n) => [s.id, `${i === 0 ? 'Segment' : 'Return segment'} ${n + 1}`] as const)));
   /** A problem as the list says it, with the segment it is on: two segments can need the same thing. */
@@ -54,6 +61,7 @@ export function FlightEditor({ trip, flight, onClose }: { trip: Trip; flight?: B
   const save = async (e: React.FormEvent) => {
     e.preventDefault();
     const list = await loadAirports().catch(() => null);
+    if (closed.current) return;
     setListFailed(list === null);
     if (!list) return;
     setChecked(list);
