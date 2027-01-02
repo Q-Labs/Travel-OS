@@ -12,12 +12,17 @@ import { DocumentCard } from '../molecules/DocumentCard';
 import { PhoneTripBar } from '../molecules/PhoneTripBar';
 import { ProgressRow } from '../molecules/ProgressRow';
 import { TripStat } from '../molecules/TripStat';
+import { ArrivalsPanel } from './ArrivalsPanel';
 import { BookingsPanel } from './BookingsPanel';
 import { FlightDetail } from './FlightDetail';
 import { LedgerPanel } from './LedgerPanel';
-import { Badge, Button, ProgressMini } from '@q-labs/cobalt';
+import { Badge, Button, ProgressMini, SegmentedControl } from '@q-labs/cobalt';
 
 type TripDetailTab = 'overview' | 'itinerary' | 'bookings' | 'budget' | 'packing' | 'documents' | 'notes';
+
+/** The two ways to see the itinerary: day by day, or who lands when (#81). */
+type ItineraryView = 'days' | 'arrivals';
+const ITINERARY_VIEWS: { value: ItineraryView; label: string }[] = [{ value: 'days', label: 'Days' }, { value: 'arrivals', label: 'Arrivals' }];
 
 const TAB_ORDER: { key: TripDetailTab; label: string }[] = [
   { key: 'overview', label: 'Overview' },
@@ -84,6 +89,7 @@ export function TripDetailContent({
 }) {
   const [tab, setTab] = useState<TripDetailTab>(() => (flightId ? 'bookings' : getStoredTripTab(tripId)));
   const navigate = useNavigate();
+  const [itineraryView, setItineraryView] = useState<ItineraryView>('days');
   const [overviewNotes, setOverviewNotes] = useState(trip.notes);
   const [fullNotes, setFullNotes] = useState(trip.notes);
 
@@ -272,9 +278,14 @@ export function TripDetailContent({
           <section className="trip-card">
             <div className="section-heading">
               <h3>Itinerary</h3>
-              <p>Day-by-day plan for the trip.</p>
+              <p>{itineraryView === 'days' ? 'Day-by-day plan for the trip.' : 'Who lands when, and who can share a transfer.'}</p>
             </div>
-            <div className="day-list">
+            <SegmentedControl
+              aria-label="Itinerary view" className="segments itinerary-views" options={ITINERARY_VIEWS} value={itineraryView}
+              onChange={(next) => setItineraryView(next as ItineraryView)} // only ever one of ITINERARY_VIEWS
+            />
+            {itineraryView === 'arrivals' && <ArrivalsPanel trip={trip} bookings={detail.bookings} travelers={everyone} />}
+            {itineraryView === 'days' && <div className="day-list">
               {detail.itinerary.map((day) => (
                 <article key={day.day} className="day-card">
                   <div className="day-meta">
@@ -308,7 +319,7 @@ export function TripDetailContent({
                   </div>
                 </article>
               ))}
-            </div>
+            </div>}
           </section>
         )}
 

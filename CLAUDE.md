@@ -11,12 +11,12 @@ apps/web/
                    (enforced by components/layers.test.ts).
                    Anything Cobalt (@q-labs/cobalt) already provides is imported, not rebuilt.
                    atoms/       Icon, CatPip, SourceChip, StageDot, VendorMark
-                   molecules/   AirportField, ArrivalTimeline, Avatars, BalanceRow, BudgetConversion, CategoryPips, DestinationBlurb,
+                   molecules/   AirportField, ArrivalGroup, ArrivalTimeline, Avatars, BalanceRow, BudgetConversion, CategoryPips, DestinationBlurb,
                                 ExpenseRow, Field, FilterChips, SegmentFields, SplitEditor,
                                 DocumentCard, EmptyState, ErrorState, FlightCard, FlightSegments, FlightStatus, ParsedCard, PhoneTripBar, ProgressRow,
                                 NoticeRegion, TripStat, WhoButton
                    organisms/   TripCard, KanbanBoard, YearRibbon, MetricsStrip, InsightsStrip, Sidebar,
-                                Topbar, InboxRow, BookingsPanel, TripDetailContent, LedgerPanel (the Budget tab: BudgetPanel,
+                                Topbar, InboxRow, ArrivalsPanel, BookingsPanel, TripDetailContent, LedgerPanel (the Budget tab: BudgetPanel,
                                 ExpensesPanel, BalancesPanel and their sheets), ExpenseEditor, BookingTravelersSheet, FlightDetail, FlightEditor, DeleteExpenseSheet,
                                 BookingPickerSheet, AddTripModal, IntegrationsModal, TweaksPanel
                    templates/   AuthLayout (signed-out frame); the signed-in frame is Cobalt's DashboardLayout
