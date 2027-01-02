@@ -117,20 +117,19 @@ function outOfOrder(earlier: Segment['departs'], later: Segment['departs'], same
 export function draftProblems(draft: FlightDraft, airports: AirportIndex, currency: string): DraftProblem[] {
   const problems: DraftProblem[] = [];
   const check = (wrong: boolean, field: string, message: string) => { if (wrong) problems.push({ field, message }); };
-  for (const { segments } of draft.flights) {
-    segments.forEach((s, i) => {
-      const read = segmentFrom(s, airports);
-      const landed = i > 0 ? segmentFrom(segments[i - 1], airports) : null;
-      const airport = 'Pick an airport, or enter its 3-letter code.';
-      check(!readNumber(s.number), `${s.id}-number`, 'Enter the flight number, for example LH 471.');
-      check(!normalizeCode(s.from), `${s.id}-from`, airport);
-      check(!normalizeCode(s.to), `${s.id}-to`, airport);
-      check(Boolean(s.departTime && !s.departDate), `${s.id}-departDate`, 'Enter the date for this time.');
-      check(landed !== null && outOfOrder(landed.arrives, read.departs, landed.to === read.from), `${s.id}-departTime`, 'This leaves before the flight before it lands. Check the dates and times.');
-      check(Boolean(s.arriveTime && !s.arriveDate), `${s.id}-arriveDate`, 'Enter the date for this time.');
-      check(outOfOrder(read.departs, read.arrives), `${s.id}-arriveTime`, 'Arrival is before departure. Check the dates and times.');
-    });
-  }
+  // One list, so the way back is checked against the way out too.
+  draft.flights.flatMap((f) => f.segments).forEach((s, i, segments) => {
+    const read = segmentFrom(s, airports);
+    const landed = i > 0 ? segmentFrom(segments[i - 1], airports) : null;
+    const airport = 'Pick an airport, or enter its 3-letter code.';
+    check(!readNumber(s.number), `${s.id}-number`, 'Enter the flight number, for example LH 471.');
+    check(!normalizeCode(s.from), `${s.id}-from`, airport);
+    check(!normalizeCode(s.to), `${s.id}-to`, airport);
+    check(Boolean(s.departTime && !s.departDate), `${s.id}-departDate`, 'Enter the date for this time.');
+    check(landed !== null && outOfOrder(landed.arrives, read.departs, landed.to === read.from), `${s.id}-departTime`, 'This leaves before the flight before it lands. Check the dates and times.');
+    check(Boolean(s.arriveTime && !s.arriveDate), `${s.id}-arriveDate`, 'Enter the date for this time.');
+    check(outOfOrder(read.departs, read.arrives), `${s.id}-arriveTime`, 'Arrival is before departure. Check the dates and times.');
+  });
   check(Boolean(draft.cost.trim()) && parseAmount(draft.cost, currency) === null, 'flight-cost', 'Enter the cost as a number, such as 918.');
   return problems;
 }
