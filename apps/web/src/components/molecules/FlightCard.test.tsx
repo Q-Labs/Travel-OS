@@ -12,8 +12,9 @@ const flight: Booking = {
   }],
 };
 const onStep = vi.fn();
+const onEdit = vi.fn();
 const show = (over: Partial<Booking> = {}) => {
-  render(<FlightCard flight={{ ...flight, ...over }} trip={{ travelers: ['t1', 't2', 't5'], budget_currency: 'USD' }} travelers={TRAVELERS} airports={null} next="todo" onStep={onStep} />);
+  render(<FlightCard flight={{ ...flight, ...over }} trip={{ travelers: ['t1', 't2', 't5'], budget_currency: 'USD' }} travelers={TRAVELERS} airports={null} next="todo" onStep={onStep} onEdit={onEdit} />);
   return screen.getByRole('article', { name: 'Lisbon to Porto' });
 };
 
@@ -41,7 +42,12 @@ describe('FlightCard (#77)', () => {
   it('needs review, with nothing to press, while a time is missing', () => {
     const card = show({ segments: [{ ...flight.segments![0], arrives: undefined }] });
     expect(within(card).getByText('Needs review')).toBeInTheDocument();
-    expect(within(card).queryByRole('button')).not.toBeInTheDocument();
+    expect(within(card).queryByRole('button', { name: /^Set/ })).not.toBeInTheDocument();
+  });
+
+  it('can be edited', () => {
+    fireEvent.click(within(show()).getByRole('button', { name: 'Edit Lisbon to Porto' }));
+    expect(onEdit).toHaveBeenCalledOnce();
   });
 
   it('says what a flight added by hand still lacks', () => {
