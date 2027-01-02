@@ -29,7 +29,7 @@ import { priced, spentByTrip, stillNeedsRate } from '../lib/ledger';
 import { fail, type DataError, type Result } from '../lib/result';
 import type { AccentKey } from '../lib/accents';
 import { holderFromEmail, initialsOf, removalBlock, travelerUsage, unreadableBlock, withHolder } from '../lib/travelers';
-import type { BookingStatus, Expense, InboxItem, Insight, Settlement, Traveler, Trip, TripDetail, TripStage } from '../lib/types';
+import type { Booking, BookingStatus, Expense, InboxItem, Insight, Settlement, Traveler, Trip, TripDetail, TripStage } from '../lib/types';
 import { useAccountData, type Account, type AccountPort, type Op } from './useAccountData';
 
 /**
@@ -100,6 +100,8 @@ type AppActions = {
   addTrip: (trip: Trip) => Promise<Result<void>>;
   togglePacked: (tripId: string, idx: number) => void;
   toggleBookingStatus: (tripId: string, bookingId: string, status: BookingStatus) => void;
+  /** Adds bookings to a trip, each replacing the one with its id if there is one. The result says whether the server confirmed it; a failure is left to the form to show. */
+  saveBookings: (tripId: string, bookings: Booking[]) => Promise<Result<void>>;
   dismissInsight: (id: string) => void;
   dismissInboxItem: (id: string) => void;
   assignInboxItem: (id: string) => void;
@@ -142,6 +144,9 @@ type AppActions = {
   /** Shows a confirmation such as "Saved.". */
   notify: (message: string) => void;
 };
+
+/** The detail of a trip that has nothing stored yet. */
+const NO_DETAIL: TripDetail = { itinerary: [], bookings: [], budget_breakdown: [], packing: [], documents: [] };
 
 const Ctx = createContext<(AppState & AppActions) | null>(null);
 
@@ -266,14 +271,15 @@ export function AppProvider({ children, initial }: { children: React.ReactNode; 
    * A change to one trip's detail. A trip whose stored detail lost something
    * when it was read is not edited: saving would overwrite the original with
    * the partial copy. `edit` returns only the documents it changed, and only
-   * those are sent (decision 0004).
+   * those are sent (decision 0004). With nothing stored yet there is nothing to
+   * change, unless the change can start from `blank`.
    */
-  const detailOp = (tripId: string, edit: (detail: TripDetail) => Partial<TripDetail>): Op => (a) => {
+  const detailOp = (tripId: string, edit: (detail: TripDetail) => Partial<TripDetail>, blank?: TripDetail): Op => (a) => {
     if (a.lockedDetails.includes(tripId)) {
       console.warn(`[app] not editing ${tripId}: part of its stored detail could not be read, and saving would overwrite it`);
       return null;
     }
-    const current = a.tripDetails[tripId];
+    const current = a.tripDetails[tripId] ?? blank;
     if (!current) return null;
     const changes = edit(current);
     return {
@@ -359,6 +365,12 @@ export function AppProvider({ children, initial }: { children: React.ReactNode; 
   const put = <T extends { id: string }>(rows: T[], row: T): T[] =>
     rows.some((r) => r.id === row.id) ? rows.map((r) => (r.id === row.id ? row : r)) : [...rows, row];
 
+  const saveBookings = (tripId: string, bookings: Booking[]): Promise<Result<void>> =>
+    // Skipping the save would pass for a saved flight, so the form is told.
+    account.lockedDetails.includes(tripId)
+      ? Promise.resolve(fail('invalid', 'Part of this trip could not be read, and saving would overwrite it.'))
+      : commit(detailOp(tripId, (d) => ({ bookings: bookings.reduce(put, d.bookings) }), NO_DETAIL), { quiet: true });
+
   // The ledger's actions are each one write to one row (decision 0004). The
   // screen that takes the action shows its own error, so the page does not.
   const saveExpense = (expense: Expense) =>
@@ -434,7 +446,7 @@ export function AppProvider({ children, initial }: { children: React.ReactNode; 
         ledgerLoading: data.ledgerLoading || (initial?.ledgerLoading ?? false),
         reloadLedger: () => void data.reloadLedger(),
         saveExpense, priceExpense, removeExpense, recordPayment, removePayment, unconfirmedPayments,
-        moveStage, updateTrip, addTrip, togglePacked, toggleBookingStatus,
+        moveStage, updateTrip, addTrip, togglePacked, toggleBookingStatus, saveBookings,
         dismissInsight, dismissInboxItem, assignInboxItem,
         setSearch, toggleCategoryFilter,
         setTheme, setAccent, setDensity, setShowInsights,

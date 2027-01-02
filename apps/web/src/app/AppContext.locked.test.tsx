@@ -63,6 +63,12 @@ function FinishSecondBooking() {
   );
 }
 
+function AddFlight({ tripId }: { tripId: string }) {
+  const { saveBookings } = useApp();
+  const [message, setMessage] = useState(`add to ${tripId}`);
+  return <button onClick={() => void saveBookings(tripId, [booking('bk-2'), booking('bk-3')]).then((r) => setMessage(r.ok ? 'added' : r.error.message))}>{message}</button>;
+}
+
 function RemoveTv9() {
   const { removeTraveler } = useApp();
   const [message, setMessage] = useState('not tried');
@@ -97,6 +103,8 @@ async function signIn(unreadable: Unreadable[], opts: { tripsFail?: boolean; tra
       <PackedToggle tripId="tr-a" />
       <PackedToggle tripId="tr-b" />
       <FinishSecondBooking />
+      <AddFlight tripId="tr-a" />
+      <AddFlight tripId="tr-b" />
       <LoadError />
       <RemoveTv9 />
     </AppProvider>,
@@ -137,6 +145,23 @@ describe('editing a trip whose stored detail had something left out', () => {
     await userEvent.click(screen.getByText('bookings: todo todo'));
     expect(await screen.findByText('bookings: todo done')).toBeInTheDocument();
     expect(db.upsertTripDetail).toHaveBeenCalledWith('u1', 'tr-b', { bookings: [booking('bk-1'), { ...booking('bk-2'), status: 'done' }] });
+  });
+});
+
+describe('saving a flight (#80)', () => {
+  it('replaces the booking with the same id and adds the others, leaving the rest as they were', async () => {
+    await signIn([]);
+    await userEvent.click(screen.getByText('add to tr-b'));
+    expect(await screen.findByText('added')).toBeInTheDocument();
+    expect(db.upsertTripDetail).toHaveBeenCalledWith('u1', 'tr-b', { bookings: [booking('bk-1'), booking('bk-2'), booking('bk-3')] });
+  });
+
+  it('says why it was not saved when part of the trip could not be read', async () => {
+    vi.spyOn(console, 'warn').mockImplementation(() => {});
+    await signIn([{ table: 'trip_details', id: 'tr-a', path: 'bookings[1].cost', message: 'bad' }]);
+    await userEvent.click(screen.getByText('add to tr-a'));
+    expect(await screen.findByText(/could not be read/)).toBeInTheDocument();
+    expect(db.upsertTripDetail).not.toHaveBeenCalled();
   });
 });
 
