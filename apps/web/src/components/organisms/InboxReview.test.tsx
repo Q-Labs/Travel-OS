@@ -141,6 +141,21 @@ describe('InboxReview (#84)', () => {
       expect(saveBookings.mock.calls[0][1]).toMatchObject([{ id, confirmation: 'TAPX8QZ2' }]);
     });
 
+    it.each([
+      ['names nobody', undefined, ['t2']],
+      ['names nobody on the trip', ['EMERSON/BLAKE'], ['t2']],
+      ['names someone on the trip', ['EMERSON/QUINCY'], ['t1']],
+    ])('when the email %s', async (_, passengers, travelers) => {
+      const before = booked.travelers;
+      booked.travelers = ['t2'];
+      open({ ...repeat, passengers });
+      expect(block('Travelers').queryAllByText(/its travelers stay as they are/)).toHaveLength(travelers[0] === 't2' ? 1 : 0);
+      press('Replace the existing one');
+      await waitFor(() => expect(onFiled).toHaveBeenCalled());
+      booked.travelers = before;
+      expect(saveBookings.mock.calls[0][1][0].travelers).toEqual(travelers);
+    });
+
     it('can be discarded', async () => {
       open(repeat);
       press('Discard');
