@@ -2190,4 +2190,12 @@ body { padding-inline: env(safe-area-inset-left) env(safe-area-inset-right); }
 /* Floated, so the legend sits inside the frame instead of on its edge. */
 .segment-fields legend { float: left; padding: 0; font-size: var(--text-sm); font-weight: var(--weight-medium); }
 .segment-fields .field label { white-space: nowrap; }
+/* A date needs 138px to show its year, so on a narrow phone it sits above its time. */
+.segment-fields .field-pair { grid-template-columns: repeat(auto-fit, minmax(min(100%, 138px), 1fr)); }
+/* The flight editor (#80). Two columns share a row only where both labels fit on one line. */
+.flight-form .field label { white-space: nowrap; }
+.flight-booking { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 150px), 1fr)); gap: var(--space-3); align-items: start; }
+.flight-add { display: flex; flex-wrap: wrap; gap: var(--space-2); }
+.flight-add > * { flex: 1 1 180px; }
+.form-summary ul { margin: 0; padding-left: var(--space-4); }
 .segment-remove { position: absolute; top: var(--space-2); right: var(--space-2); }
