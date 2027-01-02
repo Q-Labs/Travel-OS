@@ -13,8 +13,9 @@ const flight: Booking = {
   }],
 };
 const onStep = vi.fn();
+const onWho = vi.fn();
 const show = (over: Partial<Booking> = {}) => {
-  render(<FlightCard to="/flight/bk-1" flight={{ ...flight, ...over }} trip={{ travelers: ['t1', 't2', 't5'], budget_currency: 'USD' }} travelers={TRAVELERS} airports={null} next="todo" onStep={onStep} />, { wrapper: MemoryRouter });
+  render(<FlightCard to="/flight/bk-1" flight={{ ...flight, ...over }} trip={{ travelers: ['t1', 't2', 't5'], budget_currency: 'USD' }} travelers={TRAVELERS} airports={null} next="todo" onStep={onStep} onWho={onWho} />, { wrapper: MemoryRouter });
   return screen.getByRole('article', { name: 'Lisbon to Porto' });
 };
 
@@ -29,7 +30,10 @@ describe('FlightCard (#77)', () => {
   });
 
   it('names the travelers when it is not everyone', () => {
-    expect(show({ travelers: ['t1', 't5'] })).toHaveTextContent('Quincy, Dev');
+    const who = within(show({ travelers: ['t1', 't5'] })).getByRole('button', { name: 'Travelers on Lisbon to Porto: Quincy, Dev. Change' });
+    expect(who).toHaveTextContent('Quincy, Dev');
+    fireEvent.click(who);
+    expect(onWho).toHaveBeenCalledOnce();
   });
 
   it('steps the status when it is pressed', () => {

@@ -1,6 +1,7 @@
 import { fireEvent, render, screen, within } from '@testing-library/react';
 import { MemoryRouter } from 'react-router-dom';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
+import { AppProvider } from '../../app/AppContext';
 import { loadAirports } from '../../lib/airports';
 import { TRAVELERS, TRIPS, TRIP_DETAILS } from '../../lib/data';
 import type { Booking, Trip } from '../../lib/types';
@@ -17,8 +18,12 @@ const toPorto: Booking = {
   segments: [{ id: 'sg-9', carrier: 'TP', number: '1952', from: 'LIS', to: 'OPO', departs: { local: '2026-09-16', zone: 'Europe/Lisbon' } }],
 };
 const onToggleStatus = vi.fn();
-const show = (bookings: Booking[]) =>
-  render(<BookingsPanel bookings={bookings} trip={trip} travelers={TRAVELERS} onToggleStatus={onToggleStatus} />, { wrapper: MemoryRouter });
+const panel = (bookings: Booking[], on = trip) => (
+  <MemoryRouter>
+    <AppProvider><BookingsPanel bookings={bookings} trip={on} travelers={TRAVELERS} onToggleStatus={onToggleStatus} /></AppProvider>
+  </MemoryRouter>
+);
+const show = (bookings: Booking[], on = trip) => render(panel(bookings, on));
 const card = (name: string) => screen.getByRole('article', { name });
 
 beforeEach(() => onToggleStatus.mockReset());
@@ -78,14 +83,65 @@ describe('BookingsPanel (#77)', () => {
     expect(loadAirports).not.toHaveBeenCalled();
   });
 
-  it('says when nothing is booked, and when the filters leave nothing', () => {
-    const { unmount } = show([]);
+  it('says when nothing is booked', () => {
+    show([]);
     expect(screen.getByText('No bookings yet')).toBeInTheDocument();
     expect(screen.getAllByRole('button').map((b) => b.textContent)).toEqual(['Add a flight']);
-    unmount();
-    show(TRIP_DETAILS['tr-lisbon'].bookings);
-    fireEvent.click(screen.getByRole('button', { name: /lodging/i }));
-    fireEvent.click(screen.getByRole('button', { name: /gmail/i }));
-    expect(screen.getByText('No bookings match these filters.')).toBeInTheDocument();
+  });
+
+  const chip = (name: string) => within(screen.getByRole('group', { name: 'Filter by traveler' })).getByRole('button', { name });
+  const mine: Booking[] = [
+    toPorto,
+    { id: 'bk-10', category: 'dining', title: 'Ramiro', status: 'done', cost: 0, travelers: ['t2'] },
+    { id: 'bk-11', category: 'lodging', title: 'Memmo Alfama', status: 'done', cost: 0 },
+  ];
+
+  it('filters every kind of booking to the ones a traveler is on, with a count that matches (#78)', () => {
+    show(mine);
+    expect(screen.getByText('1 flight · 2 other bookings')).toBeInTheDocument();
+    fireEvent.click(chip('Dev'));
+    expect(screen.getByText('1 flight · 1 other booking with Dev on them')).toBeInTheDocument();
+    expect(screen.queryByText('Ramiro')).not.toBeInTheDocument();
+    expect(screen.getByText('Memmo Alfama')).toBeInTheDocument();
+    fireEvent.click(chip('Everyone'));
+    expect(screen.getByText('Ramiro')).toBeInTheDocument();
+  });
+
+  it('says when a traveler is on nothing', () => {
+    show([toPorto]);
+    fireEvent.click(chip('Maren'));
+    expect(screen.getByText('Maren is on no bookings yet.')).toBeInTheDocument();
+  });
+
+  it('keeps a flight home under "Getting home" when the filter leaves out the way there', () => {
+    const on = (id: string, who: string, from: string, to: string, time: string): Booking => ({
+      ...toPorto, id, title: id, travelers: [who], segments: [{ ...toPorto.segments![0], from, to, departs: { local: `2026-09-12T${time}`, zone: 'Europe/Lisbon' } }],
+    });
+    show([on('out', 't1', 'LIS', 'OPO', '08:00'), on('back', 't5', 'OPO', 'LIS', '20:00')], { ...trip, start_date: '2026-09-12', end_date: '2026-09-12' });
+    fireEvent.click(chip('Dev'));
+    expect(screen.getByRole('heading', { name: /Getting home/ })).toBeInTheDocument();
+    expect(screen.queryByRole('heading', { name: /Getting there/ })).not.toBeInTheDocument();
+  });
+
+  it('changes travelers on the booking as it is now, not as it was when the sheet opened', () => {
+    const { rerender } = show(mine);
+    fireEvent.click(screen.getByRole('button', { name: /^Travelers on Ramiro/ }));
+    rerender(panel(mine.map((b) => (b.id === 'bk-10' ? { ...b, title: 'Cervejaria Ramiro' } : b))));
+    expect(screen.getByRole('dialog')).toHaveTextContent('Cervejaria Ramiro');
+  });
+
+  it('has no filter on a trip for one', () => {
+    show(mine, { ...trip, travelers: ['t1'] });
+    expect(screen.queryByRole('group', { name: 'Filter by traveler' })).not.toBeInTheDocument();
+  });
+
+  it('opens who is on a flight and on any other booking, and closing changes nothing (#78)', () => {
+    show(mine);
+    for (const name of [/^Travelers on Lisbon to Porto: Quincy, Dev/, /^Travelers on Ramiro: Maren/, /^Travelers on Memmo Alfama: Everyone/]) {
+      fireEvent.click(screen.getByRole('button', { name }));
+      expect(screen.getByRole('dialog', { name: 'Who is on this booking?' })).toBeInTheDocument();
+      fireEvent.click(screen.getByRole('button', { name: 'Cancel' }));
+      expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
+    }
   });
 });

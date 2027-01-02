@@ -5,7 +5,7 @@ A personal trip-management app — pipeline, inbox, calendar, budget, packing, a
 ## Features
 
 - **Pipeline** — Kanban board moving trips through Dreaming → Planning → Booked → Upcoming → Archived
-- **Trip detail tabs** — Overview, Itinerary, Bookings, Budget, Packing, Documents, Notes per trip. Bookings lists flights by leg of the trip, with each airport's local times, connections and who is on them; a flight is added or edited there by hand, with its connections and the way back, and opens to everything about it: beside the list on a wide screen, in its place on a narrower one
+- **Trip detail tabs** — Overview, Itinerary, Bookings, Budget, Packing, Documents, Notes per trip. Bookings lists flights by leg of the trip, with each airport's local times, connections and who is on them; a flight is added or edited there by hand, with its connections and the way back, and opens to everything about it: beside the list on a wide screen, in its place on a narrower one. Every booking says who is on it, which can be changed there, and the list filters to one traveler
 - **Expense ledger** — every expense as its own line on the trip's Budget tab: who paid, an equal, by-share or by-amount split, any currency at the rate for its day, who owes whom, and payments recorded as made (the app never moves money)
 - **Inbox** — forward a booking confirmation to your personal address and it is parsed, matched to a trip, and filed automatically
 - **Insights** — live weather, packing, passport-expiry and stale-trip nudges, regenerated daily
@@ -389,7 +389,7 @@ apps/web/
                    molecules/   AirportField, Avatars, BalanceRow, BudgetConversion, CategoryPips, DestinationBlurb,
                                 ExpenseRow, Field, FilterChips, SegmentFields, SplitEditor,
                                 DocumentCard, EmptyState, ErrorState, FlightCard, FlightSegments, FlightStatus, ParsedCard, PhoneTripBar, ProgressRow,
-                                NoticeRegion, TripStat
+                                NoticeRegion, TripStat, WhoButton
                    organisms/   TripCard, KanbanBoard, YearRibbon, MetricsStrip, InsightsStrip, Sidebar,
                                 Topbar, InboxRow, BookingsPanel, TripDetailContent, LedgerPanel (the Budget tab: BudgetPanel,
                                 ExpensesPanel, BalancesPanel and their sheets), ExpenseEditor, BookingTravelersSheet, FlightDetail, FlightEditor, DeleteExpenseSheet,
