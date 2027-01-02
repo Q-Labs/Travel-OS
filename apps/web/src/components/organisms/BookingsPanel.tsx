@@ -65,7 +65,7 @@ export function BookingsPanel({
   const visible = who === EVERYONE ? bookings : bookings.filter((booking) => travelersOn(booking, trip.travelers).includes(who));
   const flights = visible.filter((booking) => booking.category === 'flight');
   const others = visible.filter((booking) => booking.category !== 'flight');
-  const legs = groupByLeg(flights, trip, airports);
+  const legs = groupByLeg(bookings.filter((booking) => booking.category === 'flight'), trip, airports, (flight) => flights.includes(flight));
   const counts = `${flights.length} flight${flights.length === 1 ? '' : 's'} · ${others.length} other booking${others.length === 1 ? '' : 's'}`;
   const step = (booking: Booking) => onToggleStatus(trip.id, booking.id, nextBookingStatus(booking.status));
 
