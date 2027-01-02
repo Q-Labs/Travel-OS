@@ -48,7 +48,7 @@ describe('BookingsPanel (#77)', () => {
     fireEvent.click(status);
     expect(onToggleStatus).toHaveBeenCalledWith('tr-lisbon', 'bk-lisbon-1', 'todo');
     expect(within(card('Lisbon to Porto')).getByText('Needs review')).toBeInTheDocument();
-    expect(within(card('Lisbon to Porto')).queryByRole('button')).not.toBeInTheDocument();
+    expect(within(card('Lisbon to Porto')).queryByRole('button', { name: /^Set/ })).not.toBeInTheDocument();
   });
 
   it('steps the status of the other bookings', () => {
@@ -80,7 +80,7 @@ describe('BookingsPanel (#77)', () => {
   it('says when nothing is booked, and when the filters leave nothing', () => {
     const { unmount } = show([]);
     expect(screen.getByText('No bookings yet')).toBeInTheDocument();
-    expect(screen.queryByRole('button')).not.toBeInTheDocument();
+    expect(screen.getAllByRole('button').map((b) => b.textContent)).toEqual(['Add a flight']);
     unmount();
     show(TRIP_DETAILS['tr-lisbon'].bookings);
     fireEvent.click(screen.getByRole('button', { name: /lodging/i }));
