@@ -44,9 +44,9 @@ describe('readBookings', () => {
     expect(read({ passengers: ['SOMEONE/ELSE'] })[0].travelers).toBeUndefined();
   });
 
-  it('keeps a flight whose segments were not read, with the title it was given', () => {
+  it('keeps a flight whose segments were not read, with the title and the dates it was given', () => {
     const [flight] = read({ segments: undefined, confirmation: null });
-    expect(flight).toMatchObject({ id: 'bk-msg-1', title: 'EWR to LIS', status: 'todo' });
+    expect(flight).toMatchObject({ id: 'bk-msg-1', title: 'EWR to LIS', status: 'todo', notes: '12 Sep' });
     expect(flight.segments).toBeUndefined();
   });
 
@@ -155,17 +155,20 @@ describe('a flight that is already on the trip', () => {
   it('replaces the match in place: what the email says wins, and what it does not say is kept', () => {
     const old = booked({ status: 'done', notes: 'Seats 12A, 12B', cost: 500, vendor: 'Old', travelers: ['a'] });
     const fresh = read({ segments: [...OUT, BACK], confirmation: null, cost: 0 });
-    const [out, back] = replaceMatches(fresh, matchesIn(fresh, [old]));
+    const [out, back] = replaceMatches(fresh, matchesIn(fresh, [old]), true);
     expect(out).toMatchObject({ id: 'bk-old', status: 'done', notes: 'Seats 12A, 12B', cost: 500, vendor: 'Lufthansa', confirmation: 'K8WQ3Z', segments: OUT });
     expect(out.travelers).toBeUndefined();
+    // An email that names nobody says nothing about who was on the flight.
+    expect(replaceMatches(fresh, matchesIn(fresh, [old]), false)[0].travelers).toEqual(old.travelers);
+    expect(replaceMatches(fresh, new Map(), false)).toEqual(fresh);
     expect(back).toEqual(fresh[1]);
     const unsigned = fresh.map((b) => ({ ...b, vendor: undefined }));
-    expect(replaceMatches(unsigned, matchesIn(unsigned, [old]))[0].vendor).toBe('Old');
+    expect(replaceMatches(unsigned, matchesIn(unsigned, [old]), true)[0].vendor).toBe('Old');
   });
 
   it('takes the new costs as they are when the email gives one, so a return is not counted twice', () => {
     const fresh = read({ segments: [...OUT, BACK] });
     const old = [booked({ cost: 400 }), booked({ id: 'back', segments: [BACK], cost: 500, status: 'pending' })];
-    expect(replaceMatches(fresh, matchesIn(fresh, old)).map((b) => [b.id, b.cost, b.status])).toEqual([['bk-old', 918, 'done'], ['back', 0, 'done']]);
+    expect(replaceMatches(fresh, matchesIn(fresh, old), true).map((b) => [b.id, b.cost, b.status])).toEqual([['bk-old', 918, 'done'], ['back', 0, 'done']]);
   });
 });
