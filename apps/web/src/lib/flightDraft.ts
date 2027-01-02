@@ -105,12 +105,12 @@ function segmentFrom(s: SegmentDraft, airports: AirportIndex): Segment {
   };
 }
 
-/** Whether `later` is known to come before `earlier`. With a time or a zone missing only the days can be compared, and a flight over the date line can land the day before it left. */
-function outOfOrder(earlier: Segment['departs'], later: Segment['departs']): boolean {
+/** Whether `later` is known to come before `earlier`. With a time or a zone missing only the days can be compared, and two airports either side of the date line can be a day apart; one airport can't. */
+function outOfOrder(earlier: Segment['departs'], later: Segment['departs'], sameAirport = false): boolean {
   const [a, b] = [toInstant(earlier), toInstant(later)];
   if (a !== null && b !== null) return b < a;
   const days = (Date.parse(later!.local.slice(0, 10)) - Date.parse(earlier!.local.slice(0, 10))) / 86_400_000;
-  return days < -1; // NaN, when a day is not known, is not out of order
+  return days < (sameAirport ? 0 : -1); // NaN, when a day is not known, is not out of order
 }
 
 /** Everything that stops the form from being saved, in the order the fields appear. An unknown time or airport is not a problem. */
@@ -120,12 +120,13 @@ export function draftProblems(draft: FlightDraft, airports: AirportIndex, curren
   for (const { segments } of draft.flights) {
     segments.forEach((s, i) => {
       const read = segmentFrom(s, airports);
+      const landed = i > 0 ? segmentFrom(segments[i - 1], airports) : null;
       const airport = 'Pick an airport, or enter its 3-letter code.';
       check(!readNumber(s.number), `${s.id}-number`, 'Enter the flight number, for example LH 471.');
       check(!normalizeCode(s.from), `${s.id}-from`, airport);
       check(!normalizeCode(s.to), `${s.id}-to`, airport);
       check(Boolean(s.departTime && !s.departDate), `${s.id}-departDate`, 'Enter the date for this time.');
-      check(i > 0 && outOfOrder(segmentFrom(segments[i - 1], airports).arrives, read.departs), `${s.id}-departTime`, 'This leaves before the flight before it lands. Check the dates and times.');
+      check(landed !== null && outOfOrder(landed.arrives, read.departs, landed.to === read.from), `${s.id}-departTime`, 'This leaves before the flight before it lands. Check the dates and times.');
       check(Boolean(s.arriveTime && !s.arriveDate), `${s.id}-arriveDate`, 'Enter the date for this time.');
       check(outOfOrder(read.departs, read.arrives), `${s.id}-arriveTime`, 'Arrival is before departure. Check the dates and times.');
     });
