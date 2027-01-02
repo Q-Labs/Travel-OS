@@ -13,7 +13,7 @@ apps/web/
                    atoms/       Icon, CatPip, SourceChip, StageDot, VendorMark
                    molecules/   AirportField, Avatars, BalanceRow, BudgetConversion, CategoryPips, DestinationBlurb,
                                 ExpenseRow, FilterChips, SplitEditor,
-                                DocumentCard, EmptyState, ErrorState, ParsedCard, PhoneTripBar, ProgressRow,
+                                DocumentCard, EmptyState, ErrorState, FlightSegments, ParsedCard, PhoneTripBar, ProgressRow,
                                 NoticeRegion, TripStat
                    organisms/   TripCard, KanbanBoard, YearRibbon, MetricsStrip, InsightsStrip, Sidebar,
                                 Topbar, InboxRow, BookingsPanel, TripDetailContent, LedgerPanel (the Budget tab: BudgetPanel,
@@ -34,6 +34,8 @@ apps/web/
                    balances are worked out), splitDraft.ts (a split while it is edited), currency.ts,
                    trips.ts (pure trip selectors), supabase.ts (client), utils.ts,
                    flags.ts (feature flags: VITE_FLAG_*, off unless "true"),
+                   flights.ts (what a flight's segments say: durations, connections, legs of the trip),
+                   bookings.ts (who a booking is for),
                    airports.ts + airports.data.ts (bundled airport list, lookups; loaded on demand),
                    time.ts (every clock time: airport-local, zone labelled, 12 or 24-hour, +1 day mark; decision 0008),
                    ids.ts (newId: browser-made row ids, so a retried save cannot add a second row),
