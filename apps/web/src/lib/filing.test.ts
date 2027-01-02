@@ -159,6 +159,8 @@ describe('a flight that is already on the trip', () => {
     expect(out).toMatchObject({ id: 'bk-old', status: 'done', notes: 'Seats 12A, 12B', cost: 500, vendor: 'Lufthansa', confirmation: 'K8WQ3Z', segments: OUT });
     expect(out.travelers).toBeUndefined();
     expect(back).toEqual(fresh[1]);
+    const unsigned = fresh.map((b) => ({ ...b, vendor: undefined }));
+    expect(replaceMatches(unsigned, matchesIn(unsigned, [old]))[0].vendor).toBe('Old');
   });
 
   it('takes the new costs as they are when the email gives one, so a return is not counted twice', () => {
