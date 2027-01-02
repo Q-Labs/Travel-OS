@@ -411,7 +411,7 @@ apps/web/
                    splitDraft.ts (a split while it is being edited),
                    flags.ts (feature flags, off by default),
                    flights.ts (what a flight's segments say: durations, connections, legs of the trip),
-                   bookings.ts (who a booking is for),
+                   bookings.ts (who a booking is for), arrivals.ts (who lands when and where, by arrival window),
                    flightDraft.ts (a flight while it is typed: its problems, and the bookings it becomes),
                    airports.ts + airports.data.ts (the bundled airport list and its lookups, loaded on demand),
                    time.ts (the one helper for every clock time: the airport's local time with its zone, the device's 12 or 24-hour setting, "+1" for a later day, "Time not known"),
