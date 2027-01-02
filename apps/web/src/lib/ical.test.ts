@@ -272,7 +272,7 @@ describe('flights at their real times (#85)', () => {
   it('does not write an event that ends before it starts', () => {
     const [only] = events(feed([flight([{ ...out, arrives: { local: '2026-09-12T18:00', zone: 'America/New_York' } }])]));
     expect(only).toContain('DTSTART;VALUE=DATE:20260912');
-    expect(only!.at(-1)).toBe('DESCRIPTION:Departs 18:35\\, arrives 18:00 · TAP · XY7Z');
+    expect(only![only!.length - 1]).toBe('DESCRIPTION:Departs 18:35\\, arrives 18:00 · TAP · XY7Z');
   });
 
   it('keeps segment ids when the bookings and segments are reordered', () => {
