@@ -36,6 +36,7 @@ apps/web/
                    flags.ts (feature flags: VITE_FLAG_*, off unless "true"),
                    flights.ts (what a flight's segments say: durations, connections, legs of the trip),
                    bookings.ts (who a booking is for),
+                   flightDraft.ts (a flight while it is typed: its problems, and the bookings it becomes),
                    airports.ts + airports.data.ts (bundled airport list, lookups; loaded on demand),
                    time.ts (every clock time: airport-local, zone labelled, 12 or 24-hour, +1 day mark; decision 0008),
                    ids.ts (newId: browser-made row ids, so a retried save cannot add a second row),
