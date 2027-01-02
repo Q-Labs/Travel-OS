@@ -5,7 +5,7 @@
  */
 import type { AirportIndex } from './airports.ts';
 import { toInstant, type ScheduledTime } from './time.ts';
-import type { Booking, Segment } from './types.ts';
+import type { Booking, Segment, Trip } from './types.ts';
 
 /** A connection shorter than this is marked as short. */
 const SHORT_CONNECTION_MIN = 90;
@@ -56,4 +56,58 @@ export function flightState({ segments }: Pick<Booking, 'segments'>): FlightStat
 /** The city of an airport code, or the code itself while the list is loading or when it does not have it. */
 export function cityOf(code: string, airports: AirportIndex | null): string {
   return airports?.byCode.get(code)?.city ?? code;
+}
+
+/** The day a flight leaves, on the departure airport's calendar, or the booking's own date before it has segments. Null when neither is known. */
+export function flightDate({ segments, travel_date }: Pick<Booking, 'segments' | 'travel_date'>): string | null {
+  return segments?.[0]?.departs?.local.slice(0, 10) || travel_date || null;
+}
+
+/** Flights that belong together on the Bookings tab. `date` is the day they all leave, or null when they differ or it isn't known. */
+export type FlightLeg = { key: string; title: string; date: string | null; flights: Booking[] };
+
+/**
+ * Sorts flights by departure and groups them into the legs of a trip: getting
+ * there (leaving by the first day), getting home (leaving on the last day or
+ * after), and in between one leg for each route and day. Worked out from the
+ * dates, not stored, so it follows when a flight or the trip moves. Flights
+ * with no date come last, in their own group.
+ */
+export function groupByLeg(flights: Booking[], trip: Pick<Trip, 'start_date' | 'end_date'>, airports: AirportIndex | null): FlightLeg[] {
+  const { start_date: start, end_date: end } = trip;
+  const sorted = flights
+    .map((flight) => {
+      const date = flightDate(flight);
+      const departs = flight.segments?.[0]?.departs;
+      // By the moment it leaves. With no time it counts as the end of its day, and with no day it comes last.
+      const at = toInstant(departs) ?? toInstant({ local: `${date}T23:59`, zone: departs?.zone ?? 'UTC' }) ?? Infinity;
+      return { flight, date, at };
+    })
+    .sort((a, b) => (a.at === b.at ? 0 : a.at - b.at));
+  const oneDay = Boolean(start) && start === end;
+  const origin = sorted[0]?.flight.segments?.[0]?.from;
+
+  const legs = new Map<string, FlightLeg>();
+  for (const { flight, date } of sorted) {
+    const from = flight.segments?.[0]?.from;
+    const to = flight.segments?.slice(-1)[0]?.to;
+    const place = (): [key: string, title: string] => {
+      if (!date) return ['undated', 'Date not known'];
+      // On a one-day trip both ways leave on the same day; the one that goes back to where the day began is the way home.
+      if (oneDay && date === start && (!origin || !to)) return [date, 'During the trip'];
+      if (end && date >= end && (!oneDay || date > end || to === origin)) return ['home', 'Getting home'];
+      if (start && date <= start) return ['there', 'Getting there'];
+      if (!from || !to) return [date, 'During the trip'];
+      return [`${date} ${from} ${to}`, `${cityOf(from, airports)} to ${cityOf(to, airports)}`];
+    };
+    const [key, title] = place();
+    const leg = legs.get(key);
+    if (!leg) {
+      legs.set(key, { key, title, date, flights: [flight] });
+      continue;
+    }
+    leg.flights.push(flight);
+    if (leg.date !== date) leg.date = null;
+  }
+  return [...legs.values()];
 }
