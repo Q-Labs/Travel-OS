@@ -28,12 +28,16 @@ export function FlightEditor({ trip, flight, onClose }: { trip: Trip; flight?: B
   // The airport list a save was last tried with. Problems show only after that, and go as they are fixed.
   const [checked, setChecked] = useState<AirportIndex | null>(null);
   const [listFailed, setListFailed] = useState(false);
+  const [waiting, setWaiting] = useState(false);
   const [refusals, setRefusals] = useState(0);
   const summary = useRef<HTMLDivElement>(null);
   useEffect(() => {
     if (refusals > 0) summary.current?.focus();
   }, [refusals]);
 
+  // A save may have waited for the airport list; it sends what the form holds by then.
+  const latest = useRef(draft);
+  useEffect(() => { latest.current = draft; }, [draft]);
   // Closing the sheet gives up a save that is still waiting for the airport list.
   const closed = useRef(false);
   useEffect(() => {
@@ -52,7 +56,7 @@ export function FlightEditor({ trip, flight, onClose }: { trip: Trip; flight?: B
   }));
 
   const saving = useSubmit(
-    async () => saveBookings(trip.id, flightsFromDraft(draft, await loadAirports(), currency, flight)),
+    async () => saveBookings(trip.id, flightsFromDraft(latest.current, await loadAirports(), currency, flight)),
     () => {
       onClose();
       notify('Saved.');
@@ -60,14 +64,17 @@ export function FlightEditor({ trip, flight, onClose }: { trip: Trip; flight?: B
   );
   const save = async (e: React.FormEvent) => {
     e.preventDefault();
+    setWaiting(true);
     const list = await loadAirports().catch(() => null);
     if (closed.current) return;
+    setWaiting(false);
     setListFailed(list === null);
     if (!list) return;
     setChecked(list);
-    if (draftProblems(draft, list, currency).length > 0) setRefusals((n) => n + 1);
+    if (draftProblems(latest.current, list, currency).length > 0) setRefusals((n) => n + 1);
     else await saving.submit();
   };
+  const busy = waiting || saving.pending;
   const error = listFailed ? NO_AIRPORTS : saving.error;
 
   return (
@@ -80,7 +87,7 @@ export function FlightEditor({ trip, flight, onClose }: { trip: Trip; flight?: B
       footer={
         <>
           <Button type="button" variant="ghost" onClick={onClose}>Cancel</Button>
-          <Button type="submit" form={formId} disabled={saving.pending}>{saving.pending ? 'Saving…' : 'Save flight'}</Button>
+          <Button type="submit" form={formId} disabled={busy}>{busy ? 'Saving…' : 'Save flight'}</Button>
         </>
       }
     >

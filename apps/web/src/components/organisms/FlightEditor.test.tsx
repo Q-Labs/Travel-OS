@@ -108,6 +108,19 @@ describe('FlightEditor (#80)', () => {
     expect(saveBookings).not.toHaveBeenCalled();
   });
 
+  it('saves what was typed while the airport list was on its way, and can’t be sent twice meanwhile', async () => {
+    const list = await loadAirports();
+    let arrive: (index: typeof list) => void = () => {};
+    vi.mocked(loadAirports).mockReturnValue(new Promise((done) => { arrive = done; }));
+    open(flight);
+    press('Save flight');
+    expect(screen.getByRole('button', { name: 'Saving…' })).toBeDisabled();
+    fireEvent.change(screen.getByLabelText('Airline'), { target: { value: 'TAP' } });
+    vi.mocked(loadAirports).mockResolvedValue(list);
+    await act(async () => arrive(list));
+    await waitFor(() => expect(sent()).toEqual([{ ...flight, vendor: 'TAP' }]));
+  });
+
   it('asks for a cost that can be read', async () => {
     open(flight);
     fireEvent.change(screen.getByLabelText('Cost in USD'), { target: { value: 'free' } });
