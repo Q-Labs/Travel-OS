@@ -3,7 +3,7 @@
  * activities together. Worked out from the trip, never stored. Anything whose
  * moment is not known is listed apart and never guessed into the order.
  */
-import { journeys } from './arrivals.ts';
+import { travelersOn } from './bookings.ts';
 import { toInstant, type ScheduledTime } from './time.ts';
 import type { Activity, Booking, ItineraryDay, Segment, Trip } from './types.ts';
 
@@ -16,42 +16,42 @@ export type DayItem = { key: string; time: ScheduledTime } & (
 
 const dayOf = (time: ScheduledTime) => time?.local.slice(0, 10) || null;
 
-/** A journey from one zone to another. When only the day it lands is known, `lands` is the end of that day and `vagueDay` is the day. */
+/** A flight from one zone to another. When only the day it lands is known, `lands` is the end of that day and `vagueDay` is the day. */
 type Move = { from: string | null; leaves: number | null; to: string; lands: number; vagueDay: string | null };
 
 function movesOf(bookings: readonly Booking[]): Move[] {
-  return bookings.flatMap((b) => journeys(b.segments ?? [])).flatMap((part): Move[] => {
-    const { departs } = part[0];
-    const { arrives } = part[part.length - 1];
-    const day = dayOf(arrives);
-    const exact = toInstant(arrives);
-    const lands = exact ?? toInstant(arrives && { local: `${day}T23:59`, zone: arrives.zone });
-    if (!arrives?.zone || lands === null) return [];
-    return [{ from: departs?.zone ?? null, leaves: toInstant(departs), to: arrives.zone, lands, vagueDay: exact === null ? day : null }];
-  }).sort((a, b) => a.lands - b.lands);
+  return bookings.flatMap(({ segments = [] }) => segments.flatMap(({ departs, arrives }, i): Move[] => {
+    if (!arrives?.zone) return [];
+    // With no time, a landing is known to come before the next segment leaves.
+    const known = toInstant(arrives) ?? toInstant(segments[i + 1]?.departs);
+    const lands = known ?? toInstant({ local: `${dayOf(arrives)}T23:59`, zone: arrives.zone });
+    if (lands === null) return [];
+    return [{ from: departs?.zone ?? null, leaves: toInstant(departs), to: arrives.zone, lands, vagueDay: known === null ? dayOf(arrives) : null }];
+  })).sort((a, b) => a.lands - b.lands);
 }
 
 /**
  * The zone an activity's clock time is in. An activity is saved with no zone,
- * so it is read in the zone the trip is in at that time: where it last landed,
- * or where it began. Null when that gives no answer or more than one.
+ * so it is read where the travelers are at that time: each one where they last
+ * landed, or where they began. Null when nobody is anywhere then, or when the
+ * clock time is more than one moment, such as with travelers in two zones.
  */
-function zoneOfActivity(local: string, moves: readonly Move[]): string | null {
-  const day = local.slice(0, 10);
-  if (moves.some((m) => m.vagueDay === day && m.from !== m.to)) return null;
-  const began = moves[0].from;
-  const zoneAt = (at: number) => moves.filter((m) => m.lands <= at).pop()?.to ?? began;
-  const readings = [...new Set([began, ...moves.map((m) => m.to)])].flatMap((zone) => {
-    const at = toInstant({ local, zone });
-    if (at === null || zoneAt(at) !== zone) return [];
-    return [{ zone, inTheAir: moves.some((m) => m.from === zone && m.leaves !== null && m.leaves <= at && at < m.lands) }];
-  });
-  const likely = readings.length > 1 ? readings.filter((r) => !r.inTheAir) : readings;
-  return likely.length === 1 ? likely[0].zone : null;
+function zoneOfActivity(local: string, travelers: readonly Move[][]): string | null {
+  const readings = new Map<number, string>();
+  for (const moves of travelers) {
+    if (moves.some((m) => m.vagueDay === local.slice(0, 10) && m.from !== m.to)) return null;
+    for (const zone of [moves[0].from, ...moves.map((m) => m.to)]) {
+      const at = toInstant({ local, zone });
+      if (zone === null || at === null || (moves.filter((m) => m.lands <= at).pop()?.to ?? moves[0].from) !== zone) continue;
+      const inTheAir = moves.some((m) => m.leaves !== null && m.leaves < at && at < m.lands);
+      if (!inTheAir) readings.set(at, zone);
+    }
+  }
+  return readings.size === 1 ? [...readings.values()][0] : null;
 }
 
-/** What is on one day: `timed` in the order it happens, across zones, and `unplaced` for what has no time or no one reading of it. */
-export function dayItems(date: string, itinerary: readonly ItineraryDay[], bookings: readonly Booking[]): { timed: DayItem[]; unplaced: DayItem[] } {
+/** What is on one day: `timed` in the order it happens, across zones, and `unplaced` for what has no time or no one reading of it. With no `tripTravelers`, everyone is taken to travel together. */
+export function dayItems(date: string, itinerary: readonly ItineraryDay[], bookings: readonly Booking[], tripTravelers: readonly string[] = []): { timed: DayItem[]; unplaced: DayItem[] } {
   const items: DayItem[] = bookings.flatMap((booking): DayItem[] => {
     const segments = (booking.segments ?? []).filter((s) => dayOf(s.departs) || dayOf(s.arrives));
     if (segments.length) {
@@ -68,7 +68,8 @@ export function dayItems(date: string, itinerary: readonly ItineraryDay[], booki
     return (dayOf(booking.start) ?? booking.travel_date) === date ? [{ kind: 'booking', key: booking.id, time: booking.start, booking }] : [];
   });
 
-  const moves = movesOf(bookings);
+  const people = [...new Set([...tripTravelers, ...bookings.flatMap((b) => b.travelers ?? [])])];
+  const moves = (people.length ? people.map((id) => bookings.filter((b) => travelersOn(b, tripTravelers).includes(id))) : [bookings]).map(movesOf).filter((m) => m.length > 0);
   const zones = new Set(items.filter((i) => toInstant(i.time) !== null).map((i) => i.time!.zone)); // an instant needs a time
   const noZones = !moves.length && !zones.size;
   itinerary.filter((d) => d.date === date).flatMap((d) => d.activities).forEach((activity, i) => {
@@ -77,8 +78,8 @@ export function dayItems(date: string, itinerary: readonly ItineraryDay[], booki
     items.push({ kind: 'activity', key: `activity ${i}`, time: activity.time ? { local, zone } : null, activity });
   });
 
-  // With no zone anywhere on the trip, the clock times are all in the same one, whichever it is.
-  const at = (item: DayItem) => toInstant(noZones && item.time ? { ...item.time, zone: 'UTC' } : item.time);
+  // With no zone anywhere on the trip, the activities are all in the same one, whichever it is. A flight's two ends may not be.
+  const at = (item: DayItem) => toInstant(noZones && item.kind === 'activity' && item.time ? { ...item.time, zone: 'UTC' } : item.time);
   const placed = items.flatMap((item) => {
     const moment = at(item);
     return moment === null ? [] : [{ item, moment }];
