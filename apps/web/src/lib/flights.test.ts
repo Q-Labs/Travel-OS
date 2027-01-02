@@ -122,6 +122,20 @@ describe('groupByLeg', () => {
     expect(legs([flight('a', { travel_date: '2026-09-12' }), flight('b', { travel_date: '2026-09-12' })], day)).toEqual([['During the trip', '2026-09-12', ['a', 'b']]]);
   });
 
+  it('still goes by the date for a flight the day before or after a one-day trip', () => {
+    const day = { start_date: '2026-09-12', end_date: '2026-09-12' };
+    expect(legs([flight('a', { travel_date: '2026-09-11' }), flight('b', { travel_date: '2026-09-13' })], day)).toEqual([
+      ['Getting there', '2026-09-11', ['a']],
+      ['Getting home', '2026-09-13', ['b']],
+    ]);
+  });
+
+  it('keeps a flight on its way home when the way there is filtered out', () => {
+    const day = { start_date: '2026-09-12', end_date: '2026-09-12' };
+    const flights = [on('out', '2026-09-12T08:00', 'LIS', 'OPO'), on('back', '2026-09-12T20:00', 'OPO', 'LIS')];
+    expect(groupByLeg(flights, day, null, (f) => f.id === 'back').map((leg) => leg.title)).toEqual(['Getting home']);
+  });
+
   it('names legs by route when the trip has no dates yet', () => {
     expect(legs([on('porto', '2026-09-16T10:00', 'LIS', 'OPO')], { start_date: null, end_date: null })).toEqual([['Lisbon to Porto', '2026-09-16', ['porto']]]);
   });
