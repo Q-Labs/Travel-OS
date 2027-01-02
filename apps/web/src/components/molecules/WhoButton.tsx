@@ -1,5 +1,4 @@
-import { travelersOn } from '../../lib/bookings';
-import { travelerName } from '../../lib/travelers';
+import { travelersInWords, travelersOn } from '../../lib/bookings';
 import type { Booking, Traveler } from '../../lib/types';
 import { Avatars } from './Avatars';
 
@@ -13,7 +12,7 @@ export function WhoButton({ booking, tripTravelers, travelers, onPress }: {
   onPress: () => void;
 }) {
   const on = travelersOn(booking, tripTravelers);
-  const names = tripTravelers.every((id) => on.includes(id)) ? 'Everyone' : on.map((id) => travelerName(travelers, id)).join(', ');
+  const names = travelersInWords(on, tripTravelers, travelers);
   return (
     <button type="button" className="who-button" aria-label={`Travelers on ${booking.title}: ${names}. Change`} onClick={onPress}>
       <Avatars ids={[...on]} travelers={travelers} />

@@ -18,11 +18,12 @@ const toPorto: Booking = {
   segments: [{ id: 'sg-9', carrier: 'TP', number: '1952', from: 'LIS', to: 'OPO', departs: { local: '2026-09-16', zone: 'Europe/Lisbon' } }],
 };
 const onToggleStatus = vi.fn();
-const show = (bookings: Booking[], on = trip) => render(
+const panel = (bookings: Booking[], on = trip) => (
   <MemoryRouter>
     <AppProvider><BookingsPanel bookings={bookings} trip={on} travelers={TRAVELERS} onToggleStatus={onToggleStatus} /></AppProvider>
-  </MemoryRouter>,
+  </MemoryRouter>
 );
+const show = (bookings: Booking[], on = trip) => render(panel(bookings, on));
 const card = (name: string) => screen.getByRole('article', { name });
 
 beforeEach(() => onToggleStatus.mockReset());
@@ -110,6 +111,23 @@ describe('BookingsPanel (#77)', () => {
     show([toPorto]);
     fireEvent.click(chip('Maren'));
     expect(screen.getByText('Maren is on no bookings yet.')).toBeInTheDocument();
+  });
+
+  it('keeps a flight home under "Getting home" when the filter leaves out the way there', () => {
+    const on = (id: string, who: string, from: string, to: string, time: string): Booking => ({
+      ...toPorto, id, title: id, travelers: [who], segments: [{ ...toPorto.segments![0], from, to, departs: { local: `2026-09-12T${time}`, zone: 'Europe/Lisbon' } }],
+    });
+    show([on('out', 't1', 'LIS', 'OPO', '08:00'), on('back', 't5', 'OPO', 'LIS', '20:00')], { ...trip, start_date: '2026-09-12', end_date: '2026-09-12' });
+    fireEvent.click(chip('Dev'));
+    expect(screen.getByRole('heading', { name: /Getting home/ })).toBeInTheDocument();
+    expect(screen.queryByRole('heading', { name: /Getting there/ })).not.toBeInTheDocument();
+  });
+
+  it('changes travelers on the booking as it is now, not as it was when the sheet opened', () => {
+    const { rerender } = show(mine);
+    fireEvent.click(screen.getByRole('button', { name: /^Travelers on Ramiro/ }));
+    rerender(panel(mine.map((b) => (b.id === 'bk-10' ? { ...b, title: 'Cervejaria Ramiro' } : b))));
+    expect(screen.getByRole('dialog')).toHaveTextContent('Cervejaria Ramiro');
   });
 
   it('has no filter on a trip for one', () => {
