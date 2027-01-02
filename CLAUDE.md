@@ -11,7 +11,7 @@ apps/web/
                    (enforced by components/layers.test.ts).
                    Anything Cobalt (@q-labs/cobalt) already provides is imported, not rebuilt.
                    atoms/       Icon, CatPip, SourceChip, StageDot, VendorMark
-                   molecules/   AirportField, ArrivalGroup, ArrivalTimeline, Avatars, BalanceRow, BudgetConversion, CategoryPips, DestinationBlurb,
+                   molecules/   AirportField, ArrivalGroup, ArrivalTimeline, Avatars, BalanceRow, BudgetConversion, CategoryPips, DayTimeline, DestinationBlurb,
                                 ExpenseRow, Field, FilterChips, SegmentFields, SplitEditor,
                                 DocumentCard, EmptyState, ErrorState, FlightCard, FlightSegments, FlightStatus, ParsedCard, PhoneTripBar, ProgressRow,
                                 NoticeRegion, TripStat, WhoButton
@@ -35,7 +35,7 @@ apps/web/
                    trips.ts (pure trip selectors), supabase.ts (client), utils.ts,
                    flags.ts (feature flags: VITE_FLAG_*, off unless "true"),
                    flights.ts (what a flight's segments say: durations, connections, legs of the trip),
-                   bookings.ts (who a booking is for), arrivals.ts (who lands when and where, by arrival window),
+                   bookings.ts (who a booking is for), arrivals.ts (who lands when and where, by arrival window), itinerary.ts (one day in true time order),
                    flightDraft.ts (a flight while it is typed: its problems, and the bookings it becomes),
                    airports.ts + airports.data.ts (bundled airport list, lookups; loaded on demand),
                    time.ts (every clock time: airport-local, zone labelled, 12 or 24-hour, +1 day mark; decision 0008),
