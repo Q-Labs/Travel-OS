@@ -79,4 +79,13 @@ describe('FlightDetail (#79)', () => {
     fireEvent.click(screen.getByRole('button', { name: 'Edit' }));
     expect(screen.getByRole('dialog', { name: 'Edit flight' })).toBeInTheDocument();
   });
+
+  it('changes who is on the flight (#78)', () => {
+    show(connecting);
+    fireEvent.click(screen.getByRole('button', { name: 'Change who is on this flight' }));
+    expect(screen.getByRole('dialog', { name: 'Who is on this booking?' })).toBeInTheDocument();
+    expect(screen.getByRole('checkbox', { name: /Dev/ })).toBeChecked();
+    fireEvent.click(screen.getByRole('button', { name: 'Cancel' }));
+    expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
+  });
 });
