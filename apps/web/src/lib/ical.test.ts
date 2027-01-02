@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { buildCalendar } from './ical';
-import type { Trip, TripDetail } from './types';
+import type { Booking, Segment, Trip, TripDetail } from './types';
 
 const NOW = new Date('2026-04-20T09:30:00Z');
 
@@ -21,6 +21,11 @@ function makeDetail(overrides: Partial<TripDetail> = {}): TripDetail {
 
 function lines(ics: string): string[] {
   return ics.split('\r\n');
+}
+
+/** The feed for one trip with these bookings. */
+function feed(bookings: Booking[]): string {
+  return buildCalendar([makeTrip()], { 'tr-lisbon': makeDetail({ bookings }) }, { now: NOW });
 }
 
 describe('buildCalendar', () => {
@@ -81,15 +86,13 @@ describe('buildCalendar', () => {
       'tr-lisbon': makeDetail({
         bookings: [
           { id: 'bk-1', category: 'flight', title: 'TAP 204 EWR→LIS', vendor: 'TAP', status: 'done', cost: 1240, travel_date: '2026-09-12' },
-          { id: 'bk-1', category: 'lodging', title: 'No dates yet', status: 'todo', cost: 0 },
+          { id: 'bk-2', category: 'lodging', title: 'No dates yet', status: 'todo', cost: 0 },
         ],
       }),
     };
     const l = lines(buildCalendar([makeTrip()], details, { now: NOW }));
-    // The UID is derived from the booking, not its position in the array.
-    const uids = l.filter((x) => x.startsWith('UID:booking-'));
-    expect(uids).toHaveLength(1);
-    expect(uids[0]).toMatch(/^UID:booking-tr-lisbon-[a-z0-9]+@travel-os$/);
+    // The UID is the booking's own id, not its position in the array.
+    expect(l.filter((x) => x.startsWith('UID:booking-'))).toEqual(['UID:booking-tr-lisbon-bk-1@travel-os']);
     expect(l).toContain('DTSTART;VALUE=DATE:20260912');
     expect(l.some((x) => x.startsWith('SUMMARY:TAP 204'))).toBe(true);
   });
@@ -180,25 +183,103 @@ describe('codex review findings', () => {
     expect(ics).toContain('SUMMARY:TAP EWR-LIS');
   });
 
-  it('keeps a booking UID stable when earlier bookings are removed', () => {
-    const bookings = [
-      { id: 'bk-1', category: 'lodging' as const, title: 'Riad', status: 'done' as const, cost: 1, travel_date: '2026-09-13', confirmation: 'AAA111' },
-      { id: 'bk-1', category: 'flight' as const, title: 'TAP', status: 'done' as const, cost: 2, travel_date: '2026-09-12', confirmation: 'BBB222' },
-    ];
-    const uidOf = (list: typeof bookings) => {
-      const ics = buildCalendar([makeTrip()], { 'tr-lisbon': makeDetail({ bookings: list }) }, { now: NOW });
-      return ics.split('\r\n').filter((l) => l.startsWith('UID:booking-'));
-    };
-    const before = uidOf(bookings);
-    const after = uidOf([bookings[1]!]);
-    // Dropping the first booking must not renumber the second.
-    expect(after[0]).toBe(before[1]);
+  it('keeps every event id when bookings are reordered, removed or given a new confirmation code', () => {
+    const riad: Booking = { id: 'bk-1', category: 'lodging', title: 'Riad', status: 'done', cost: 1, travel_date: '2026-09-13', confirmation: 'AAA111' };
+    const dinner: Booking = { id: 'bk-2', category: 'dining', title: 'Dinner', status: 'done', cost: 2, travel_date: '2026-09-12' };
+    const uids = (bookings: Booking[]) => lines(feed(bookings)).filter((l) => l.startsWith('UID:booking-'));
+    expect(uids([riad, dinner])).toEqual(['UID:booking-tr-lisbon-bk-1@travel-os', 'UID:booking-tr-lisbon-bk-2@travel-os']);
+    expect(uids([dinner, { ...riad, confirmation: 'NEW222' }])).toEqual(uids([riad, dinner]).reverse());
+  });
+});
+
+describe('flights at their real times (#85)', () => {
+  const out: Segment = {
+    id: 'sg-1', carrier: 'TP', number: '202', from: 'EWR', to: 'LIS',
+    departs: { local: '2026-09-12T18:35', zone: 'America/New_York' },
+    arrives: { local: '2026-09-13T06:25', zone: 'Europe/Lisbon' },
+  };
+  const flight = (segments: Segment[], more: Partial<Booking> = {}): Booking => ({
+    id: 'bk-1', category: 'flight', title: 'EWR → LIS', vendor: 'TAP', confirmation: 'XY7Z', status: 'done', cost: 1, travel_date: '2026-09-12', segments, ...more,
+  });
+  /** The lines of each booking event in a feed, without the trip's own. */
+  const events = (ics: string) =>
+    ics.replace(/\r\n /g, '').split('BEGIN:VEVENT\r\n').slice(1).map((e) => e.split('END:VEVENT')[0]!.trim().split('\r\n')).filter((e) => !e[0]!.startsWith('UID:trip-'));
+  /** One zone's definition in a feed. */
+  const zone = (ics: string, name: string) => ics.split('BEGIN:VTIMEZONE\r\n').find((z) => z.startsWith(`TZID:${name}\r\n`))!.split('END:VTIMEZONE')[0]!.trim().split('\r\n');
+
+  it('writes a timed event per segment, in the local time and zone of each airport', () => {
+    expect(events(feed([flight([out])]))).toEqual([[
+      'UID:segment-tr-lisbon-bk-1-sg-1@travel-os',
+      'DTSTAMP:20260420T093000Z',
+      'DTSTART;TZID=America/New_York:20260912T183500',
+      'DTEND;TZID=Europe/Lisbon:20260913T062500',
+      'SUMMARY:TP 202 EWR → LIS',
+      'DESCRIPTION:TAP · XY7Z',
+    ]]);
   });
 
-  it('disambiguates bookings that are otherwise identical', () => {
-    const one = { id: 'bk-1', category: 'dining' as const, title: 'Dinner', status: 'done' as const, cost: 50, travel_date: '2026-09-14' };
-    const ics = buildCalendar([makeTrip()], { 'tr-lisbon': makeDetail({ bookings: [one, { ...one }] }) }, { now: NOW });
-    const uids = ics.split('\r\n').filter((l) => l.startsWith('UID:booking-'));
-    expect(new Set(uids).size).toBe(2);
+  it('describes each zone it names once, with the clock changes of the year flown', () => {
+    const ics = feed([flight([out, { ...out, id: 'sg-2' }])]);
+    expect(ics.match(/^TZID:.*$/gm)!.map((l) => l.trim())).toEqual(['TZID:America/New_York', 'TZID:Europe/Lisbon']);
+    expect(zone(ics, 'America/New_York')).toEqual([
+      'TZID:America/New_York',
+      'BEGIN:STANDARD', 'DTSTART:19700101T000000', 'TZOFFSETFROM:-0500', 'TZOFFSETTO:-0500', 'END:STANDARD',
+      'BEGIN:DAYLIGHT', 'DTSTART:20260308T020000', 'TZOFFSETFROM:-0500', 'TZOFFSETTO:-0400', 'END:DAYLIGHT',
+      'BEGIN:STANDARD', 'DTSTART:20261101T020000', 'TZOFFSETFROM:-0400', 'TZOFFSETTO:-0500', 'END:STANDARD',
+    ]);
+    expect(zone(ics, 'Europe/Lisbon')).toContain('DTSTART:20260329T010000');
+    // The definitions come before the events that name them.
+    expect(ics.indexOf('BEGIN:VTIMEZONE')).toBeLessThan(ics.indexOf('BEGIN:VEVENT'));
+  });
+
+  it('describes zones that never change, sit on a half hour, or start the year on summer time', () => {
+    const ics = feed([flight([
+      { ...out, from: 'DEL', departs: { local: '2026-01-10T10:00', zone: 'Asia/Kolkata' }, to: 'SYD', arrives: { local: '2026-01-11T09:00', zone: 'Australia/Sydney' } },
+    ])]);
+    expect(zone(ics, 'Asia/Kolkata')).toEqual(['TZID:Asia/Kolkata', 'BEGIN:STANDARD', 'DTSTART:19700101T000000', 'TZOFFSETFROM:+0530', 'TZOFFSETTO:+0530', 'END:STANDARD']);
+    expect(zone(ics, 'Australia/Sydney').filter((l) => /^BEGIN|TO:/.test(l))).toEqual([
+      'BEGIN:DAYLIGHT', 'TZOFFSETTO:+1100', 'BEGIN:STANDARD', 'TZOFFSETTO:+1000', 'BEGIN:DAYLIGHT', 'TZOFFSETTO:+1100',
+    ]);
+  });
+
+  it('describes every year flown in, in order', () => {
+    const later = { ...out, id: 'sg-2', departs: { local: '2027-07-01T10:00', zone: 'America/New_York' }, arrives: { local: '2027-07-01T22:00', zone: 'Europe/Lisbon' } };
+    expect(zone(feed([flight([later, out])]), 'America/New_York').filter((l) => l.startsWith('DTSTART'))).toEqual([
+      'DTSTART:19700101T000000', 'DTSTART:20260308T020000', 'DTSTART:20261101T020000', 'DTSTART:20270314T020000', 'DTSTART:20271107T020000',
+    ]);
+  });
+
+  it('keeps a segment with a time or zone missing as an all-day event that says what is known', () => {
+    const ics = feed([flight([
+      { ...out, id: 'sg-1', arrives: undefined },
+      { ...out, id: 'sg-2', number: undefined, carrier: undefined, departs: { local: '2026-09-14', zone: null }, arrives: { local: '2026-09-14T09:10', zone: 'Europe/Lisbon' } },
+      { ...out, id: 'sg-3', departs: undefined, arrives: undefined },
+    ])]);
+    expect(events(ics).map((e) => e.slice(2))).toEqual([
+      ['DTSTART;VALUE=DATE:20260912', 'DTEND;VALUE=DATE:20260913', 'SUMMARY:TP 202 EWR → LIS', 'DESCRIPTION:Departs 18:35\\, arrival time not known · TAP · XY7Z'],
+      ['DTSTART;VALUE=DATE:20260914', 'DTEND;VALUE=DATE:20260915', 'SUMMARY:EWR → LIS', 'DESCRIPTION:Departure time not known\\, arrives 09:10 · TAP · XY7Z'],
+      // Nothing known of its own: the booking's day.
+      ['DTSTART;VALUE=DATE:20260912', 'DTEND;VALUE=DATE:20260913', 'SUMMARY:TP 202 EWR → LIS', 'DESCRIPTION:Time not known · TAP · XY7Z'],
+    ]);
+    expect(ics).not.toContain('VTIMEZONE');
+  });
+
+  it('leaves out a segment with no day at all, and keeps a flight with no segments as it was', () => {
+    expect(events(feed([flight([{ ...out, departs: undefined, arrives: undefined }], { travel_date: undefined })]))).toEqual([]);
+    expect(events(feed([flight([])]))[0]!.slice(2, 5)).toEqual(['DTSTART;VALUE=DATE:20260912', 'DTEND;VALUE=DATE:20260913', 'SUMMARY:EWR → LIS']);
+  });
+
+  it('does not write an event that ends before it starts', () => {
+    const [only] = events(feed([flight([{ ...out, arrives: { local: '2026-09-12T18:00', zone: 'America/New_York' } }])]));
+    expect(only).toContain('DTSTART;VALUE=DATE:20260912');
+    expect(only!.at(-1)).toBe('DESCRIPTION:Departs 18:35\\, arrives 18:00 · TAP · XY7Z');
+  });
+
+  it('keeps segment ids when the bookings and segments are reordered', () => {
+    const uids = (bookings: Booking[]) => events(feed(bookings)).map((e) => e[0]).sort();
+    const back = { ...out, id: 'sg-2' };
+    const other = flight([out], { id: 'bk-2' });
+    expect(uids([flight([out, back]), other])).toEqual(uids([other, flight([back, out])]));
+    expect(new Set(uids([flight([out, back]), other])).size).toBe(3);
   });
 });
