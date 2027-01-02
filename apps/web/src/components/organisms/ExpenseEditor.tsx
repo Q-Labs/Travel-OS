@@ -12,6 +12,7 @@ import { draftFrom, splitFrom } from '../../lib/splitDraft';
 import { travelerName } from '../../lib/travelers';
 import type { Booking, Expense, Traveler, Trip } from '../../lib/types';
 import { fmtDate } from '../../lib/utils';
+import { Field } from '../molecules/Field';
 import { SplitEditor, splitIsGood } from '../molecules/SplitEditor';
 import { DeleteExpenseSheet } from './DeleteExpenseSheet';
 
@@ -37,17 +38,6 @@ function peopleFor(trip: Trip, travelers: readonly Traveler[], expense: Expense 
   const onTrip = trip.travelers.length > 0 ? trip.travelers : travelers.map((t) => t.id);
   const named = expense ? [...(expense.payer_id === null ? [] : [expense.payer_id]), ...splitTravelers(expense)] : [];
   return [...new Set([...onTrip, ...named])].map((id) => ({ id, name: travelerName(travelers, id) }));
-}
-
-/** A labelled control with its error under it. The control points at the error by `<id>-error`. */
-function Field({ id, label, error, children }: { id: string; label: string; error?: string | null; children: React.ReactNode }) {
-  return (
-    <div className="field">
-      <label htmlFor={id}>{label}</label>
-      {children}
-      {error && <p id={`${id}-error`} className="field-error" role="alert">{error}</p>}
-    </div>
-  );
 }
 
 /**
