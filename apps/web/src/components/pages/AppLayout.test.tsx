@@ -236,7 +236,7 @@ describe('route components', () => {
     expect(await screen.findByText('Trip not found.')).toBeInTheDocument();
   });
 
-  it('covers itinerary, budget, documents, and booking filters in trip detail', async () => {
+  it('covers itinerary, budget, documents, and bookings in trip detail', async () => {
     window.localStorage.setItem('airtight:tab:tr-lisbon', 'itinerary');
     renderAt('/app/trip/tr-lisbon');
 
@@ -263,13 +263,7 @@ describe('route components', () => {
     expect(screen.getAllByText('Date TBD').length).toBeGreaterThan(0);
     expect(screen.getAllByText('$0').length).toBeGreaterThan(0);
 
-    fireEvent.click(screen.getByRole('button', { name: /lodging/i }));
     expect(screen.getByText('Memmo Alfama (6 nights)')).toBeInTheDocument();
-    expect(screen.queryByText('EWR → LIS')).not.toBeInTheDocument();
-
-    fireEvent.click(screen.getByRole('button', { name: /Email/i }));
-    expect(screen.getByText('Memmo Alfama (6 nights)')).toBeInTheDocument();
-    expect(screen.queryByText('Sintra Boutique')).not.toBeInTheDocument();
   });
 
   it('warns about a passport by the day the app is opened, not by a fixed day (#134)', async () => {

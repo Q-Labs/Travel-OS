@@ -1,14 +1,13 @@
 import { Link } from 'react-router-dom';
 import type { AirportIndex } from '../../lib/airports';
-import { travelersOn } from '../../lib/bookings';
 import { fmtMoneyIn } from '../../lib/currency';
 import { flightDate, flightState } from '../../lib/flights';
 import { fmtDate } from '../../lib/utils';
 import type { Booking, BookingStatus, Traveler, Trip } from '../../lib/types';
 import { Icon } from '../atoms/Icon';
-import { Avatars } from './Avatars';
 import { FlightSegments } from './FlightSegments';
 import { FlightStatus } from './FlightStatus';
+import { WhoButton } from './WhoButton';
 
 /**
  * One flight on the Bookings tab: what it is, its segments, who is on it in
@@ -16,7 +15,7 @@ import { FlightStatus } from './FlightStatus';
  * `next`. A flight with a time missing reads "Needs review" and its status
  * can't be stepped, because only adding the time settles it.
  */
-export function FlightCard({ to, open = false, flight, trip, travelers, airports, next, onStep }: {
+export function FlightCard({ to, open = false, flight, trip, travelers, airports, next, onStep, onWho }: {
   /** The flight's own address, which its title links to. */
   to: string;
   /** Whether that is the flight open beside the list. */
@@ -29,11 +28,9 @@ export function FlightCard({ to, open = false, flight, trip, travelers, airports
   /** The status a press moves to. */
   next: BookingStatus;
   onStep: () => void;
+  /** Opens the sheet that changes who is on the flight. */
+  onWho: () => void;
 }) {
-  const on = travelersOn(flight, trip.travelers);
-  const names = on.length === trip.travelers.length
-    ? 'Everyone'
-    : travelers.filter((t) => on.includes(t.id)).map((t) => t.name).join(', ');
   const timeMissing = flightState(flight) === 'time-unknown';
   const status = <FlightStatus flight={flight} />;
   const facts = [flight.vendor || 'Airline not set', flight.confirmation, fmtDate(flightDate(flight))];
@@ -51,10 +48,7 @@ export function FlightCard({ to, open = false, flight, trip, travelers, airports
       </header>
       <FlightSegments segments={flight.segments} airports={airports} />
       <footer>
-        <span className="flight-who">
-          <span aria-hidden="true"><Avatars ids={[...on]} travelers={travelers} /></span>
-          {names}
-        </span>
+        <WhoButton booking={flight} tripTravelers={trip.travelers} travelers={travelers} onPress={onWho} />
         <span className="flight-cost">{flight.cost ? fmtMoneyIn(flight.cost, trip.budget_currency) : 'No cost'}</span>
       </footer>
     </article>

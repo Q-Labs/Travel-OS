@@ -14,7 +14,7 @@ apps/web/
                    molecules/   AirportField, Avatars, BalanceRow, BudgetConversion, CategoryPips, DestinationBlurb,
                                 ExpenseRow, Field, FilterChips, SegmentFields, SplitEditor,
                                 DocumentCard, EmptyState, ErrorState, FlightCard, FlightSegments, FlightStatus, ParsedCard, PhoneTripBar, ProgressRow,
-                                NoticeRegion, TripStat
+                                NoticeRegion, TripStat, WhoButton
                    organisms/   TripCard, KanbanBoard, YearRibbon, MetricsStrip, InsightsStrip, Sidebar,
                                 Topbar, InboxRow, BookingsPanel, TripDetailContent, LedgerPanel (the Budget tab: BudgetPanel,
                                 ExpensesPanel, BalancesPanel and their sheets), ExpenseEditor, BookingTravelersSheet, FlightDetail, FlightEditor, DeleteExpenseSheet,

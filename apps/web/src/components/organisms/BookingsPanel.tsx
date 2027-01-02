@@ -1,14 +1,18 @@
 import { useState } from 'react';
-import { Badge, Button } from '@q-labs/cobalt';
+import { Avatar, Badge, Button } from '@q-labs/cobalt';
 import { useAirports } from '../../app/useAirports';
+import { travelersOn } from '../../lib/bookings';
 import { fmtMoneyIn } from '../../lib/currency';
 import { groupByLeg } from '../../lib/flights';
+import { travelerName } from '../../lib/travelers';
 import { fmtDate } from '../../lib/utils';
 import type { Booking, BookingSource, BookingStatus, Traveler, Trip } from '../../lib/types';
 import { BOOKING_ICONS, Icon } from '../atoms/Icon';
 import { EmptyState } from '../molecules/EmptyState';
 import { FilterChips } from '../molecules/FilterChips';
 import { FlightCard } from '../molecules/FlightCard';
+import { WhoButton } from '../molecules/WhoButton';
+import { BookingTravelersSheet } from './BookingTravelersSheet';
 import { FlightEditor } from './FlightEditor';
 
 const SOURCE_LABELS: Record<BookingSource | 'unknown', string> = {
@@ -21,6 +25,9 @@ const SOURCE_LABELS: Record<BookingSource | 'unknown', string> = {
   unknown: 'Unknown',
 };
 
+/** The filter's value while it shows every booking. No traveler has it for an id. */
+const EVERYONE = 'everyone';
+
 function nextBookingStatus(status: BookingStatus): BookingStatus {
   if (status === 'todo') return 'pending';
   if (status === 'pending') return 'done';
@@ -28,7 +35,7 @@ function nextBookingStatus(status: BookingStatus): BookingStatus {
 }
 
 /**
- * A trip's bookings, filterable by category and by source: flights first,
+ * A trip's bookings, filterable by who is on them: flights first,
  * grouped by leg of the trip, then everything else. Each booking has a control
  * that steps its status from to-do to pending to done and back round again.
  * Costs show in the trip's currency. Flights are added here, and each
@@ -49,22 +56,17 @@ export function BookingsPanel({
   openFlight?: string;
   onToggleStatus: (tripId: string, bookingId: string, status: BookingStatus) => void;
 }) {
-  const [categoryFilter, setCategoryFilter] = useState<'all' | Booking['category']>('all');
-  const [sourceFilter, setSourceFilter] = useState<'all' | BookingSource>('all');
+  const [who, setWho] = useState(EVERYONE);
+  // The booking whose travelers are being changed.
+  const [assigning, setAssigning] = useState<Booking | null>(null);
   const [adding, setAdding] = useState(false);
   const airports = useAirports(bookings.some((booking) => Boolean(booking.segments?.length)));
 
-  const visibleBookings = bookings.filter((booking) => {
-    if (categoryFilter !== 'all' && booking.category !== categoryFilter) return false;
-    if (sourceFilter !== 'all' && booking.source !== sourceFilter) return false;
-    return true;
-  });
-
-  const categories = Array.from(new Set(bookings.map((booking) => booking.category)));
-  const sources = Array.from(new Set(bookings.map((booking) => booking.source).filter(Boolean))) as BookingSource[];
-
-  const legs = groupByLeg(visibleBookings.filter((booking) => booking.category === 'flight'), trip, airports);
-  const others = visibleBookings.filter((booking) => booking.category !== 'flight');
+  const visible = who === EVERYONE ? bookings : bookings.filter((booking) => travelersOn(booking, trip.travelers).includes(who));
+  const flights = visible.filter((booking) => booking.category === 'flight');
+  const others = visible.filter((booking) => booking.category !== 'flight');
+  const legs = groupByLeg(flights, trip, airports);
+  const counts = `${flights.length} flight${flights.length === 1 ? '' : 's'} · ${others.length} other booking${others.length === 1 ? '' : 's'}`;
   const step = (booking: Booking) => onToggleStatus(trip.id, booking.id, nextBookingStatus(booking.status));
 
   const add = <Button type="button" onClick={() => setAdding(true)}>Add a flight</Button>;
@@ -85,25 +87,27 @@ export function BookingsPanel({
       <div className="bookings-header">
         <div className="section-heading">
           <h3>Bookings</h3>
-          <p>Toggle booking progress and filter by category or source.</p>
+          <p>{who === EVERYONE ? counts : `${counts} with ${travelerName(travelers, who)} on them`}</p>
         </div>
         {add}
       </div>
-      <div className="filter-row">
-        <FilterChips
-          label="Filter by category"
-          value={categoryFilter}
-          onChange={setCategoryFilter}
-          choices={[{ value: 'all', label: 'All categories' }, ...categories.map((c) => ({ value: c, label: c }))]}
-        />
-        <FilterChips
-          label="Filter by source"
-          value={sourceFilter}
-          onChange={setSourceFilter}
-          choices={[{ value: 'all', label: 'All sources' }, ...sources.map((s) => ({ value: s, label: SOURCE_LABELS[s] }))]}
-        />
-      </div>
-      {!visibleBookings.length && <p className="bookings-none">No bookings match these filters.</p>}
+      {trip.travelers.length > 1 && (
+        <div className="filter-row">
+          <FilterChips
+            label="Filter by traveler"
+            value={who}
+            onChange={setWho}
+            choices={[
+              { value: EVERYONE, label: 'Everyone' },
+              ...trip.travelers.map((id) => {
+                const label = travelerName(travelers, id);
+                return { value: id, label, mark: <Avatar name={label} size="sm" aria-hidden="true" /> };
+              }),
+            ]}
+          />
+        </div>
+      )}
+      {!visible.length && <p className="bookings-none">{travelerName(travelers, who)} is on no bookings yet.</p>}
       {legs.map((leg) => (
         <section key={leg.key} className="flight-leg">
           <h4>{leg.title}{leg.date && ` · ${fmtDate(leg.date, { weekday: 'short', month: 'short', day: 'numeric' })}`}</h4>
@@ -118,6 +122,7 @@ export function BookingsPanel({
               airports={airports}
               next={nextBookingStatus(flight.status)}
               onStep={() => step(flight)}
+              onWho={() => setAssigning(flight)}
             />
           ))}
         </section>
@@ -130,6 +135,7 @@ export function BookingsPanel({
               <span>Status</span>
               <span>Booking</span>
               <span>Vendor</span>
+              <span>Travelers</span>
               <span>Confirmation</span>
               <span>Cost</span>
             </div>
@@ -155,6 +161,7 @@ export function BookingsPanel({
                     <span>{booking.vendor ?? 'Unassigned'}</span>
                     <Badge>{SOURCE_LABELS[booking.source ?? 'unknown']}</Badge>
                   </div>
+                  <WhoButton booking={booking} tripTravelers={trip.travelers} travelers={travelers} onPress={() => setAssigning(booking)} />
                   <code className="booking-code">{booking.confirmation ?? '—'}</code>
                   <div className="booking-cost">{booking.cost != null ? fmtMoneyIn(booking.cost, trip.budget_currency) : '—'}</div>
                 </div>
@@ -164,6 +171,7 @@ export function BookingsPanel({
         </section>
       )}
       {editor}
+      {assigning && <BookingTravelersSheet trip={trip} booking={assigning} travelers={travelers} onClose={() => setAssigning(null)} />}
     </section>
   );
 }

@@ -9,7 +9,7 @@ const [flight] = fixtureDetail('tr-lisbon').bookings;
 const meta = {
   component: FlightCard,
   args: {
-    flight, travelers: TRAVELERS, airports: null, next: 'todo', onStep: fn(), to: '#',
+    flight, travelers: TRAVELERS, airports: null, next: 'todo', onStep: fn(), onWho: fn(), to: '#',
     trip: { travelers: ['t1', 't2', 't5'], budget_currency: 'USD' },
   },
 } satisfies Meta<typeof FlightCard>;
