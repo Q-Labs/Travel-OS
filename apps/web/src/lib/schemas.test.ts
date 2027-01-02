@@ -5,6 +5,7 @@ import {
   inboxItemRowSchema,
   inboxItemSchema,
   insightSchema,
+  segmentSchema,
   tripDetailSchema,
   tripDocumentSchema,
   tripRowSchema,
@@ -49,6 +50,33 @@ describe('what the schemas refuse', () => {
 
   it('a trip date that is not YYYY-MM-DD', () => {
     expect(tripSchema.safeParse({ ...TRIPS[0], start_date: '12 Sep' }).success).toBe(false);
+  });
+});
+
+describe('a flight segment (#76)', () => {
+  const segment = { id: 'sg-1', carrier: 'TP', number: '202', from: 'EWR', to: 'LIS' };
+  const departs = (local: string, zone: string | null = 'America/New_York') => segmentSchema.safeParse({ ...segment, departs: { local, zone } }).success;
+
+  it('takes a time as printed on the ticket, a day with no time yet, or neither', () => {
+    expect(departs('2026-09-12T18:35')).toBe(true);
+    expect(departs('2026-09-12')).toBe(true);
+    expect(departs('')).toBe(true);
+    expect(segmentSchema.parse(segment)).toEqual(segment);
+  });
+
+  it('takes an airport the list does not know, which has no zone', () => {
+    expect(segmentSchema.safeParse({ ...segment, from: 'QQQ' }).success).toBe(true);
+    expect(departs('2026-09-12T18:35', null)).toBe(true);
+  });
+
+  it('takes a segment whose airline and number are not known yet', () => {
+    expect(segmentSchema.safeParse({ id: 'sg-1', from: 'EWR', to: 'LIS' }).success).toBe(true);
+  });
+
+  it('refuses a converted time, a time that is not one, an airport that is not a code, and a segment with no id', () => {
+    for (const local of ['2026-09-12T18:35Z', '2026-09-12T18:35:00+01:00', '2026-09-12T25:10', '2026-13-12', '6pm']) expect(departs(local), local).toBe(false);
+    expect(segmentSchema.safeParse({ ...segment, to: 'Lisbon' }).success).toBe(false);
+    expect(segmentSchema.safeParse({ ...segment, id: '' }).success).toBe(false);
   });
 });
 

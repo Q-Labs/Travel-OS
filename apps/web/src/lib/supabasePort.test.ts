@@ -269,6 +269,18 @@ describe('upsertTripDetail', () => {
     );
   });
 
+  it('sends only the documents that changed, so two devices can each change a different one (#76)', async () => {
+    const chain = makeChain({ data: null, error: null });
+    mockFrom.mockReturnValue(chain);
+    const { packing, bookings } = TRIP_DETAILS['tr-lisbon'];
+    await port.upsertTripDetail('u1', 'tr-1', { packing });
+    await port.upsertTripDetail('u1', 'tr-1', { bookings });
+    expect(chain.upsert.mock.calls.map(([row]) => row)).toEqual([
+      { trip_id: 'tr-1', user_id: 'u1', packing },
+      { trip_id: 'tr-1', user_id: 'u1', bookings },
+    ]);
+  });
+
   it('never writes the old typed spent and splits, so what is stored stays as it was (#98)', async () => {
     const chain = makeChain({ data: null, error: null });
     mockFrom.mockReturnValue(chain);

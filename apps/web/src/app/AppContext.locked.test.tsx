@@ -129,14 +129,14 @@ describe('editing a trip whose stored detail had something left out', () => {
     await signIn([{ table: 'trip_details', id: 'tr-a', path: 'bookings[1].cost', message: 'bad' }]);
     await userEvent.click(screen.getByText('tr-b: false'));
     expect(await screen.findByText('tr-b: true')).toBeInTheDocument();
-    expect(db.upsertTripDetail).toHaveBeenCalledWith('u1', 'tr-b', expect.anything());
+    expect(db.upsertTripDetail).toHaveBeenCalledWith('u1', 'tr-b', { packing: [{ ...detail.packing[0], packed: true }] });
   });
 
-  it('changes the booking with that id, not one that looks the same (#76)', async () => {
+  it('changes the booking with that id, not one that looks the same, and sends the bookings alone (#76)', async () => {
     await signIn([]);
     await userEvent.click(screen.getByText('bookings: todo todo'));
     expect(await screen.findByText('bookings: todo done')).toBeInTheDocument();
-    expect(db.upsertTripDetail).toHaveBeenCalledWith('u1', 'tr-b', { ...detail, bookings: [booking('bk-1'), { ...booking('bk-2'), status: 'done' }] });
+    expect(db.upsertTripDetail).toHaveBeenCalledWith('u1', 'tr-b', { bookings: [booking('bk-1'), { ...booking('bk-2'), status: 'done' }] });
   });
 });
 

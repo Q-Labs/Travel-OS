@@ -17,6 +17,9 @@ export type MemorySeed = {
   failWith?: DataError;
 };
 
+/** A trip's detail before anything is saved in it, as the database starts one. */
+const NO_DETAIL: TripDetail = { itinerary: [], bookings: [], budget_breakdown: [], packing: [], documents: [] };
+
 /** A copy a caller can change without changing what the port holds. */
 function copy<T>(value: T): T {
   return structuredClone(value);
@@ -84,12 +87,12 @@ export function createMemoryPort(seed: MemorySeed = {}): DataPort {
       return ok(undefined);
     },
 
-    async upsertTripDetail(_userId, tripId, detail) {
+    async upsertTripDetail(_userId, tripId, changes) {
       const blocked = failure();
       if (blocked) return blocked;
-      const checked = tripDetailSchema.safeParse(detail);
+      const checked = tripDetailSchema.partial().safeParse(changes);
       if (!checked.success) return fail('invalid', describeError(checked.error));
-      details = { ...details, [tripId]: copy(detail) };
+      details = { ...details, [tripId]: { ...NO_DETAIL, ...details[tripId], ...copy(changes) } };
       return ok(undefined);
     },
 

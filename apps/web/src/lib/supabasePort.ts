@@ -12,7 +12,7 @@ import {
   readTrips,
 } from './rows';
 import { expenseSchema, inboxItemSchema, settlementSchema, tripDetailSchema, tripSchema, travelerSchema } from './schemas';
-import type { InboxItem, Traveler, Trip, TripDetail } from './types';
+import type { InboxItem, Traveler, Trip } from './types';
 
 /**
  * Turns the server's answer to a write into a result, logging a failure as
@@ -64,16 +64,6 @@ function tripRow(userId: string, trip: Trip) {
     budget_currency: trip.budget_currency, travelers: trip.travelers,
     cover_hue: trip.cover.hue, cover_label: trip.cover.label,
     notes: trip.notes, nights: trip.nights,
-  };
-}
-
-/** The `trip_details` columns for a trip's detail. The old `splits` column is left as it is. */
-function detailRow(userId: string, tripId: string, detail: TripDetail) {
-  return {
-    trip_id: tripId, user_id: userId,
-    itinerary: detail.itinerary, bookings: detail.bookings,
-    budget_breakdown: detail.budget_breakdown, packing: detail.packing,
-    documents: detail.documents,
   };
 }
 
@@ -150,12 +140,12 @@ export function createSupabasePort(client: SupabaseClient): DataPort {
       return writeResult('upsertTrip', error);
     },
 
-    async upsertTripDetail(userId, tripId, detail) {
-      const checked = tripDetailSchema.safeParse(detail);
+    async upsertTripDetail(userId, tripId, changes) {
+      const checked = tripDetailSchema.partial().safeParse(changes);
       if (!checked.success) return fail('invalid', describeError(checked.error));
       const { error } = await client
         .from('trip_details')
-        .upsert(detailRow(userId, tripId, detail), { onConflict: 'trip_id,user_id' });
+        .upsert({ trip_id: tripId, user_id: userId, ...changes }, { onConflict: 'trip_id,user_id' });
       return writeResult('upsertTripDetail', error);
     },
 

@@ -58,6 +58,32 @@ export const itineraryDaySchema = z.object({
   activities: z.array(activitySchema),
 });
 
+/**
+ * A scheduled time as the ticket prints it, never converted (decision 0008):
+ * `2026-09-12T18:35`, or `2026-09-12` when only the day is known, or empty when
+ * neither is. `zone` is the place's IANA zone, and null when that is not known,
+ * as for an airport that is not in the list.
+ */
+export const scheduledTimeSchema = z.object({
+  local: z.string().regex(
+    /^(\d{4}-(0[1-9]|1[0-2])-(0[1-9]|[12]\d|3[01])(T([01]\d|2[0-3]):[0-5]\d)?)?$/,
+    'Expected a local time as YYYY-MM-DDTHH:MM, a day, or nothing',
+  ),
+  zone: z.string().nullable(),
+});
+
+/** One flight from one airport to the next. `carrier` is the airline's code, such as `TP`, and `number` the digits after it. What the ticket did not say is left out, never guessed. */
+export const segmentSchema = z.object({
+  id: z.string().min(1),
+  carrier: z.string().optional(),
+  number: z.string().optional(),
+  /** Airport codes. One the airport list does not know is accepted (#74). */
+  from: z.string().regex(/^[A-Z]{3}$/, 'Expected an airport code such as LIS'),
+  to: z.string().regex(/^[A-Z]{3}$/, 'Expected an airport code such as LIS'),
+  departs: scheduledTimeSchema.optional(),
+  arrives: scheduledTimeSchema.optional(),
+});
+
 /** Something booked for a trip. */
 export const bookingSchema = z.object({
   /** What names this booking, whatever its place in the list. Required, unlike other later fields: the database gives one to any booking stored without (#76). */
@@ -71,8 +97,14 @@ export const bookingSchema = z.object({
   travel_date: z.string().optional(),
   source: bookingSourceSchema.optional(),
   notes: z.string().optional(),
-  /** The travelers this booking is for, by traveler id. A traveler on a booking cannot be removed (#135). */
+  /** The travelers this booking is for, by traveler id. None means everyone on the trip (`travelersOn`). A traveler on a booking cannot be removed (#135). */
   travelers: z.array(z.string()).optional(),
+  /** A flight's segments, in the order they are flown. */
+  segments: z.array(segmentSchema).optional(),
+  /** When anything but a flight starts and ends, and where it is. */
+  start: scheduledTimeSchema.optional(),
+  end: scheduledTimeSchema.optional(),
+  place: z.string().optional(),
 });
 
 /** What is planned for one category of a trip's budget. What was spent on it comes from the expenses (#98). */

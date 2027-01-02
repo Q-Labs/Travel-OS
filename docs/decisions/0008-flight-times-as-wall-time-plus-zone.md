@@ -15,7 +15,7 @@ The handbook says to store times as `timestamptz`. That is right for a moment th
 ## Decision
 
 1. A scheduled time is stored as `{ local: "2027-03-14T18:35", zone: "Europe/Lisbon" }`: the wall time and the IANA zone of the airport. The zone comes from the airport list.
-2. A time that is not known is stored as empty, never guessed.
+2. A time that is not known is stored as empty, never guessed. When the ticket gives the day but not the time, the day alone is stored (`2026-09-16`), and it counts as a time that is not known.
 3. The instant is computed when it is needed: for ordering, for the delay timer, for the calendar feed.
 4. Things that happened (a note was added, a record started) are `timestamptz`.
 5. Display follows the device's 12 or 24-hour setting through one helper (#71).
