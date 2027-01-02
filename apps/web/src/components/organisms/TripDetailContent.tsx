@@ -315,7 +315,7 @@ export function TripDetailContent({
         {tab === 'bookings' && (
           <div className="bookings-split">
             <BookingsPanel bookings={detail.bookings} trip={trip} travelers={everyone} openFlight={flightId} onToggleStatus={toggleBookingStatus} />
-            {openFlight && <FlightDetail flight={openFlight} trip={trip} travelers={everyone} />}
+            {openFlight && <FlightDetail key={openFlight.id} flight={openFlight} trip={trip} travelers={everyone} />}
             {flightId && !openFlight && (
               <div className="flight-detail">
                 <Link className="flight-back" to={`/app/trip/${trip.id}`}>All bookings</Link>
