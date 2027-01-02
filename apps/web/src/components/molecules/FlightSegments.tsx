@@ -30,12 +30,13 @@ function ConnectionLine({ landed, next, airports }: { landed: Segment; next: Seg
   const gap = connectionBetween(landed, next);
   const city = cityOf(landed.to, airports);
   const words = () => {
-    if (gap.kind === 'unknown') return `Connection in ${city} · time not known`;
-    if (gap.kind === 'stay') {
-      const days = Math.round(gap.minutes / 1440);
-      return `${days} ${days === 1 ? 'day' : 'days'} in ${city}`;
-    }
-    const length = formatDuration(gap.minutes);
+    // Leaving from somewhere else: the traveler doesn't wait, or stay, where they landed.
+    const change = landed.to === next.from ? null : `Change of airport, ${landed.to} to ${next.from}`;
+    if (gap.kind === 'unknown') return `${change ?? `Connection in ${city}`} · time not known`;
+    const days = Math.round(gap.minutes / 1440);
+    const length = gap.kind === 'stay' ? `${days} ${days === 1 ? 'day' : 'days'}` : formatDuration(gap.minutes);
+    if (change) return `${change} · ${length}${gap.kind === 'short' ? ' · short connection' : ''}`;
+    if (gap.kind === 'stay') return `${length} in ${city}`;
     return gap.kind === 'short' ? `${length} in ${city} · short connection` : `${length} connection in ${city}`;
   };
   return (

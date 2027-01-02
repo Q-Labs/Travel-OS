@@ -117,6 +117,11 @@ describe('groupByLeg', () => {
     ]);
   });
 
+  it('does not guess a direction on a one-day trip when the airports are not known', () => {
+    const day = { start_date: '2026-09-12', end_date: '2026-09-12' };
+    expect(legs([flight('a', { travel_date: '2026-09-12' }), flight('b', { travel_date: '2026-09-12' })], day)).toEqual([['During the trip', '2026-09-12', ['a', 'b']]]);
+  });
+
   it('names legs by route when the trip has no dates yet', () => {
     expect(legs([on('porto', '2026-09-16T10:00', 'LIS', 'OPO')], { start_date: null, end_date: null })).toEqual([['Lisbon to Porto', '2026-09-16', ['porto']]]);
   });
