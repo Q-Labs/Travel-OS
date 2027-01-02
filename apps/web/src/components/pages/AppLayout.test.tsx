@@ -8,6 +8,7 @@ import { AppLayout, greeting, localDateLabel } from './AppLayout';
 import { ArchivePage } from './ArchivePage';
 import { CalendarPage } from './CalendarPage';
 import { InboxPage } from './InboxPage';
+import { InboxReviewPage } from './InboxReviewPage';
 import { PipelinePage } from './PipelinePage';
 import { TripDetailPage } from './TripDetailPage';
 
@@ -46,6 +47,7 @@ const renderAt = (path: string, tripPath = 'trip/:tripId', initial?: InitialAppD
           <Route path="/app" element={<AppLayout />}>
             <Route path="pipeline" element={<PipelinePage />} />
             <Route path="inbox" element={<InboxPage />} />
+            <Route path="inbox/:itemId" element={<InboxReviewPage />} />
             <Route path="calendar" element={<CalendarPage />} />
             <Route path="archive" element={<ArchivePage />} />
             <Route path={tripPath} element={<TripDetailPage />} />
@@ -159,6 +161,14 @@ describe('route components', () => {
     expect(await screen.findByText('Travel OS')).toBeInTheDocument();
     expect(screen.getByText('Dreaming')).toBeInTheDocument();
     expect(screen.getByText('Quincy')).toBeInTheDocument();
+  });
+
+  it('gives an email opened from the inbox a title of its own (#84)', async () => {
+    renderAt('/app/inbox');
+    await userEvent.click(await screen.findByRole('button', { name: /^Review Itinerary attached/ }));
+    expect(screen.getByRole('heading', { level: 1, name: 'Review before filing.' })).toBeInTheDocument();
+    await userEvent.click(screen.getByRole('link', { name: 'Inbox' }));
+    expect(screen.getByRole('heading', { level: 1, name: 'Inbox.' })).toBeInTheDocument();
   });
 
   it('renders static sections', async () => {

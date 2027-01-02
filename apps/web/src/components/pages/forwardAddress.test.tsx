@@ -5,6 +5,7 @@ const state: Record<string, unknown> = {
   trips: [],
   inbox: [],
   inboxToken: null,
+  assignInboxItem: vi.fn(),
   dismissInboxItem: vi.fn(),
   setShowIntegrations: vi.fn(),
 };
