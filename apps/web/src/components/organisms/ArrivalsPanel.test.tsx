@@ -43,6 +43,21 @@ describe('ArrivalsPanel (#81)', () => {
     expect(await group('6:25 AM – 7:10 AM')).toHaveTextContent('One transfer can cover them. Nothing is booked yet.');
   });
 
+  it('does not call a transfer booked before it is', async () => {
+    show(early, late, { ...van, status: 'pending' });
+    const shared = await group('6:25 AM – 7:10 AM');
+    expect(shared).toHaveTextContent('Planned, not booked yet: Airport van at 7:45 AM, for Quincy, Maren.');
+    expect(shared).not.toHaveTextContent('Booked:');
+  });
+
+  it('marks a landing after midnight with its own day', async () => {
+    const night = (id: string, who: string, arrives: string) => flight(id, [who], seg(id, 'LHR', 'LIS', `${day}T20:00`, arrives));
+    show(night('8', 't1', `${day}T23:45`), night('9', 't2', '2026-09-14T00:30'));
+    const shared = await group('11:45 PM – 12:30 AM');
+    expect(shared).toHaveTextContent('Sun, Sep 13 – Mon, Sep 14');
+    expect(within(shared).getAllByRole('link')[1]).toHaveTextContent('12:30 AM+1next day');
+  });
+
   it('says when everyone lands on one flight, and when several people do', async () => {
     show(home);
     expect(await group('9:00 PM')).toHaveTextContent('Everyone lands together. No transfer is booked for this arrival.');
