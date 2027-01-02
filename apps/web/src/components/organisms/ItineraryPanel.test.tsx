@@ -44,6 +44,14 @@ describe('ItineraryPanel (#82)', () => {
     expect(apart).toHaveTextContent('Pastries');
   });
 
+  it('knows who is where: a time is not placed while travelers are in two zones', () => {
+    // At 8:00 on the 13th Quincy has landed in Lisbon, and Maren has yet to leave Toronto.
+    show({ bookings: [arrivalFlights[0], { ...arrivalFlights[1], segments: [{ ...arrivalFlights[1].segments![0], departs: { local: '2026-09-13T09:00', zone: 'America/Toronto' }, arrives: { local: '2026-09-13T21:00', zone: 'Europe/Lisbon' } }] }],
+      itinerary: [{ day: 2, date, summary: '', activities: [{ title: 'Breakfast', time: '08:00' }] }] });
+    press('Next day');
+    expect(screen.getByRole('region', { name: 'Not placed in the order' })).toHaveTextContent('Breakfast');
+  });
+
   it('opens on today during the trip', () => {
     show({}, trip, new Date(2026, 8, 13));
     expect(heading()).toHaveTextContent('Sun, Sep 13');
