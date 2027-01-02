@@ -60,7 +60,7 @@ export function BookingsPanel({
   const categories = Array.from(new Set(bookings.map((booking) => booking.category)));
   const sources = Array.from(new Set(bookings.map((booking) => booking.source).filter(Boolean))) as BookingSource[];
 
-  const legs = groupByLeg(visibleBookings.filter((booking) => booking.category === 'flight'), trip, airports);
+  const legs = groupByLeg(bookings.filter((booking) => booking.category === 'flight'), trip, airports, (flight) => visibleBookings.includes(flight));
   const others = visibleBookings.filter((booking) => booking.category !== 'flight');
   const step = (booking: Booking) => onToggleStatus(trip.id, booking.id, nextBookingStatus(booking.status));
 
