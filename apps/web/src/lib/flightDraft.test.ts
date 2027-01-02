@@ -94,6 +94,13 @@ describe('editing a flight', () => {
     expect(save(draftFlight(booking, 'USD'), booking)).toEqual([booking]);
   });
 
+  it('opens every flight an email held, and keeps what the form does not show on each (#84)', () => {
+    const trip = [booking, { ...booking, id: 'bk-back', cost: 0, source: 'email' as const, travelers: ['t2'] }];
+    const draft = draftFlight(trip, 'USD');
+    expect(draft.flights.map((f) => f.bookingId)).toEqual([booking.id, 'bk-back']);
+    expect(flightsFromDraft(draft, airports, 'USD', trip)).toEqual(trip);
+  });
+
   it('follows the route in its title, unless the title is the traveler’s own', () => {
     const toFrankfurt = (b: Booking) => save(filled({ to: 'FRA' }, draftFlight(b, 'USD')), b)[0].title;
     expect(toFrankfurt(booking)).toBe('Newark to Frankfurt');
@@ -171,12 +178,5 @@ describe('draftProblems', () => {
     expect(messages(draft)).toEqual(['This leaves before the flight before it lands. Check the dates and times.']);
     next.from = 'MUC'; // another airport: the day may differ
     expect(messages(draft)).toEqual([]);
-  });
-
-  it('opens every flight an email held, and keeps what the form does not show on each (#84)', () => {
-    const trip = [booking, { ...booking, id: 'bk-back', cost: 0, source: 'email' as const, travelers: ['t2'] }];
-    const draft = draftFlight(trip, 'USD');
-    expect(draft.flights.map((f) => f.bookingId)).toEqual([booking.id, 'bk-back']);
-    expect(flightsFromDraft(draft, airports, 'USD', trip)).toEqual(trip);
   });
 });

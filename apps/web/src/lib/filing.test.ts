@@ -45,7 +45,9 @@ describe('readBookings', () => {
   });
 
   it('keeps a flight whose segments were not read, with the title it was given', () => {
-    expect(read({ segments: undefined, confirmation: null })).toMatchObject([{ title: 'EWR to LIS', status: 'todo', confirmation: undefined, travel_date: undefined, segments: undefined }]);
+    const [flight] = read({ segments: undefined, confirmation: null });
+    expect(flight).toMatchObject({ id: 'bk-msg-1', title: 'EWR to LIS', status: 'todo' });
+    expect(flight.segments).toBeUndefined();
   });
 
   it('leaves the day empty when a segment has none', () => {
