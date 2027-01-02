@@ -9,6 +9,7 @@ import {
 } from './inboxIngest.ts';
 import { mockModelProvider } from './mockModelProvider.ts';
 import { ok, fail } from '../../../apps/web/src/lib/result.ts';
+import { parsedInboxSchema } from '../../../apps/web/src/lib/schemas.ts';
 
 const SECRET = 'test-secret';
 const NOW = new Date('2026-08-24T12:00:00Z');
@@ -20,6 +21,7 @@ const TRIP = {
 const REPLY = {
   vendor: 'American Airlines', type: 'flight', title: 'AA123 JFK→LAX', dates: '2026-05-02',
   cost: 350, confirmation: 'ABC123', suggested_trip: 'tr-oaxaca', suggested_confidence: 0.92,
+  segments: [{ carrier: 'AA', number: '123', from: 'JFK', to: 'LAX', departs: '2026-05-02T08:15', arrives: '2026-05-02T11:40' }],
 };
 
 const VALID_BODY = {
@@ -422,6 +424,66 @@ describe('what the model returned', () => {
     const { handler, items } = setup({ provider: mockModelProvider(() => { throw 'down'; }) });
     expect((await handler(post(VALID_BODY))).status).toBe(200);
     expect(lastUpdate(items)).toMatchObject({ status: 'needs_review' });
+  });
+});
+
+describe('a flight confirmation (#83)', () => {
+  const READ = {
+    ...REPLY, currency: 'USD', passengers: ['QUINCY E'],
+    segments: [
+      { carrier: 'LH', number: '411', from: 'EWR', to: 'FRA', departs: '2026-05-02T17:55', arrives: '2026-05-03T07:25' },
+      { carrier: 'LH', number: '1166', from: 'FRA', to: 'ZZX', departs: '2026-05-03T09:20', arrives: null },
+    ],
+  };
+  const stored = async (reply: unknown) => {
+    const { handler, items } = setup({ reply });
+    const { id } = (await (await handler(post(VALID_BODY))).json()) as { id: string };
+    return { id, update: lastUpdate(items) as Extract<ItemUpdate, { parsed: unknown }> };
+  };
+
+  it('stores each segment as the app holds one: the time on the ticket, and the zone from the airport list', async () => {
+    const { id, update } = await stored(READ);
+    expect(update.parsed).toMatchObject({ currency: 'USD', passengers: ['QUINCY E'] });
+    expect(update.parsed.segments).toEqual([
+      {
+        id: `${id}-1`, carrier: 'LH', number: '411', from: 'EWR', to: 'FRA',
+        departs: { local: '2026-05-02T17:55', zone: 'America/New_York' }, arrives: { local: '2026-05-03T07:25', zone: 'Europe/Berlin' },
+      },
+      {
+        id: `${id}-2`, carrier: 'LH', number: '1166', from: 'FRA', to: 'ZZX',
+        // An airport the list does not know has no zone, and a time that was not given is empty.
+        departs: { local: '2026-05-03T09:20', zone: 'Europe/Berlin' }, arrives: { local: '', zone: null },
+      },
+    ]);
+    expect(parsedInboxSchema.parse(update.parsed)).toEqual(update.parsed);
+  });
+
+  it('sends a flight with a time missing to review with the time empty and a note', async () => {
+    expect((await stored(READ)).update).toMatchObject({ status: 'needs_review', note: expect.stringMatching(/time/) });
+  });
+
+  it('leaves the note off a flight with nothing missing', async () => {
+    const { update } = await stored(REPLY);
+    expect(update.status).toBe('parsed');
+    expect(update).not.toHaveProperty('note');
+  });
+
+  it('leaves out an airline and number the email did not give, and every segment when an airport is missing', async () => {
+    const [one, two] = READ.segments;
+    const { update } = await stored({ ...READ, segments: [{ ...one, carrier: null, number: null }] });
+    expect(update.parsed.segments?.[0]).not.toHaveProperty('carrier');
+    expect(update.parsed.segments?.[0]).not.toHaveProperty('number');
+    const missing = (await stored({ ...READ, segments: [one, { ...two, to: null }] })).update;
+    expect(missing.status).toBe('needs_review');
+    expect(missing.parsed).not.toHaveProperty('segments');
+  });
+
+  it('stores a hotel as it did before, whatever the model says of flights', async () => {
+    const hotel = { vendor: 'Hotel Azul', type: 'lodging', title: 'Hotel Azul, 7 nights', dates: '2–9 May 2026', cost: 900, confirmation: 'HZ1' };
+    const { update } = await stored({ ...READ, ...hotel, currency: null });
+    const { vendor: _vendor, ...parsed } = hotel;
+    expect(update).toMatchObject({ status: 'parsed', vendor: 'Hotel Azul' });
+    expect(update.parsed).toEqual(parsed);
   });
 });
 
