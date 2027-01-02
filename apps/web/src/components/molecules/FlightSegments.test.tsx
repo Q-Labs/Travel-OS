@@ -51,6 +51,19 @@ describe('FlightSegments (#77)', () => {
     expect(screen.getByText('3 days in Frankfurt')).toBeInTheDocument();
   });
 
+  it('names a change of airport, and does not say the traveler stays where they landed', () => {
+    const fromMunich = (local: string): Segment => ({ ...toLisbon(local), from: 'MUC' });
+    const { rerender } = show([toFrankfurt, fromMunich('2026-09-13T12:25')]);
+    const words = (local: string) => {
+      rerender(<FlightSegments segments={[toFrankfurt, fromMunich(local)]} airports={airports} clock="24h" />);
+      return screen.getByText(/^Change of airport/).textContent;
+    };
+    expect(words('2026-09-13T12:25')).toBe('Change of airport, FRA to MUC · 5 h');
+    expect(words('2026-09-13T08:20')).toBe('Change of airport, FRA to MUC · 55 min · short connection');
+    expect(words('2026-09-16T08:20')).toBe('Change of airport, FRA to MUC · 3 days');
+    expect(words('2026-09-16')).toBe('Change of airport, FRA to MUC · time not known');
+  });
+
   it('says what is not known instead of guessing it', () => {
     show([{ ...toFrankfurt, carrier: undefined, number: undefined, departs: undefined }, toLisbon('2026-09-13')]);
     const [first, second] = screen.getAllByRole('listitem');
