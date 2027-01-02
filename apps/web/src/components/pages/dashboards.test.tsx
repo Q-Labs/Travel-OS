@@ -324,9 +324,9 @@ describe('dashboard components', () => {
   it('renders inbox dashboard actions and empty state', () => {
     const { unmount } = renderWithApp(<InboxPage />);
     fireEvent.click(screen.getByText('Lisbon'));
-    fireEvent.click(screen.getAllByRole('button', { name: /Attach|Dismiss/i })[0]);
+    fireEvent.click(screen.getAllByRole('button', { name: /^Review/ })[0]);
+    expect(navigateMock).toHaveBeenLastCalledWith('/app/inbox/in-1');
     fireEvent.click(screen.getAllByRole('button', { name: /Dismiss/i })[0]);
-    expect(navigateMock).toHaveBeenCalled();
 
     INBOX.splice(0, INBOX.length);
     unmount();
@@ -378,14 +378,16 @@ describe('dashboard components', () => {
     expect(screen.getByText('nothing booked')).toBeInTheDocument();
   });
 
-  it('shows the picked-trip placeholder for inbox items without a suggested trip', () => {
+  it('opens an item without a suggested trip for review too, where a trip is picked', () => {
     const itemWithoutSuggestion = INBOX.find((item) => item.id === 'in-4');
     if (!itemWithoutSuggestion) throw new Error('Expected inbox fixture in-4');
     itemWithoutSuggestion.suggested_trip = undefined;
+    itemWithoutSuggestion.note = 'Dates are unclear';
 
     renderWithApp(<InboxPage />);
     const row = screen.getByText(itemWithoutSuggestion.subject).closest('.inbox-row') as HTMLElement;
-    expect(within(row).getByRole('button', { name: /Pick trip/i })).toBeDisabled();
+    expect(within(row).getByRole('button', { name: /^Review/ })).toBeEnabled();
+    expect(within(row).getByText(/Dates are unclear/)).toBeInTheDocument();
     fireEvent.click(within(row).getByRole('button', { name: /Dismiss/i }));
   });
 
