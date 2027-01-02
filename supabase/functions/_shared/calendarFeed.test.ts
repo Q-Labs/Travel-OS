@@ -41,8 +41,8 @@ describe('createCalendarHandler', () => {
     const body = await res.text();
     expect(body).toContain('BEGIN:VCALENDAR');
     expect(body).toContain('UID:trip-tr-lisbon@travel-os');
-    // UIDs are derived from the booking, not its array index.
-    expect(body).toMatch(/UID:booking-tr-lisbon-[a-z0-9]+@travel-os/);
+    // The UID is the booking's own id, not its array index.
+    expect(body).toContain('UID:booking-tr-lisbon-bk-1@travel-os');
   });
 
   it('asks the store about the token it was given, and only then about that user', async () => {
