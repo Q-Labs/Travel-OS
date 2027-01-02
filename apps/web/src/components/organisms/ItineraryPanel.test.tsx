@@ -72,6 +72,18 @@ describe('ItineraryPanel (#82)', () => {
     expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
   });
 
+  it('opens something on the day to change or remove it, whether it has a time or not (#262)', () => {
+    show();
+    press('Next day');
+    press('Edit Castle');
+    expect(screen.getByRole('dialog', { name: 'Edit Sun, Sep 13' })).toBeInTheDocument();
+    press('Cancel');
+    press('Edit Pastries');
+    expect(screen.getByLabelText('What')).toHaveValue('Pastries');
+    press('Cancel');
+    expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
+  });
+
   it('says what would bring days when there are none', () => {
     show({ itinerary: [], bookings: [] }, { ...trip, start_date: null, end_date: null });
     expect(screen.getByText('No days yet')).toBeInTheDocument();
