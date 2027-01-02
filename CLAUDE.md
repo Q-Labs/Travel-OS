@@ -17,7 +17,7 @@ apps/web/
                                 NoticeRegion, TripStat, WhoButton
                    organisms/   TripCard, KanbanBoard, YearRibbon, MetricsStrip, InsightsStrip, Sidebar,
                                 Topbar, InboxRow, InboxReview, ArrivalsPanel, BookingsPanel, TripDetailContent, LedgerPanel (the Budget tab: BudgetPanel,
-                                ExpensesPanel, BalancesPanel and their sheets), ExpenseEditor, BookingTravelersSheet, FlightDetail, FlightEditor, ItineraryPanel, AddActivitySheet, DeleteExpenseSheet,
+                                ExpensesPanel, BalancesPanel and their sheets), ExpenseEditor, BookingTravelersSheet, FlightDetail, FlightEditor, ItineraryPanel, ActivitySheet, RemoveActivitySheet, DeleteExpenseSheet,
                                 BookingPickerSheet, AddTripModal, IntegrationsModal, TweaksPanel
                    templates/   AuthLayout (signed-out frame); the signed-in frame is Cobalt's DashboardLayout
                    pages/       one per route: Pipeline, Inbox, InboxReview, Calendar, Archive, TripDetail,

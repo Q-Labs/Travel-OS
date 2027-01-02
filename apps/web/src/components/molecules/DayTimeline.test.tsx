@@ -11,7 +11,7 @@ const date = '2026-09-13';
 /** Each row of the day, as it reads. */
 const rows = (bookings: Booking[], ...activities: Activity[]) => {
   const { timed, unplaced } = dayItems(date, [{ day: 1, date, summary: '', activities }], bookings);
-  render(<DayTimeline items={[...timed, ...unplaced]} trip={{ ...arrivalsTrip, budget_currency: 'USD' }} travelers={TRAVELERS} airports={null} />, { wrapper: MemoryRouter });
+  render(<DayTimeline items={[...timed, ...unplaced]} trip={{ ...arrivalsTrip, budget_currency: 'USD' }} travelers={TRAVELERS} airports={null} onEdit={() => {}} />, { wrapper: MemoryRouter });
   return screen.getAllByRole('listitem').map((li) => li.textContent!.replace(/\s/g, ' '));
 };
 
