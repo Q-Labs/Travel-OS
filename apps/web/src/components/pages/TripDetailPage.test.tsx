@@ -92,3 +92,12 @@ it('says so when the flight is not on the trip', () => {
   fireEvent.click(screen.getByRole('link', { name: 'All bookings' }));
   expect(screen.queryByText('This flight is not on the trip any more.')).not.toBeInTheDocument();
 });
+
+it('switches the itinerary between its days and who lands when (#81)', async () => {
+  show('tr-lisbon');
+  fireEvent.click(screen.getByRole('tab', { name: /Itinerary/ }));
+  fireEvent.click(screen.getByRole('radio', { name: 'Arrivals' }));
+  expect(await screen.findByRole('region', { name: '6:25 AM' })).toHaveTextContent('Everyone lands together.');
+  fireEvent.click(screen.getByRole('radio', { name: 'Days' }));
+  expect(screen.getByText('Day 1')).toBeInTheDocument();
+});
