@@ -1,8 +1,14 @@
 import { fireEvent, render, screen, within } from '@testing-library/react';
-import { MemoryRouter, Route, Routes } from 'react-router-dom';
+import { MemoryRouter, Route, Routes, useNavigate } from 'react-router-dom';
 import { expect, it } from 'vitest';
 import { AppProvider, type InitialAppData } from '../../app/AppContext';
 import { TripDetailPage } from './TripDetailPage';
+
+/** The browser's own back button. */
+function Back() {
+  const navigate = useNavigate();
+  return <button onClick={() => navigate(-1)}>Browser back</button>;
+}
 
 const show = (tripId: string, initial: InitialAppData = {}) => render(
   <MemoryRouter initialEntries={[`/app/trip/${tripId}`]}>
@@ -11,6 +17,7 @@ const show = (tripId: string, initial: InitialAppData = {}) => render(
         <Route path="/app/trip/:tripId" element={<TripDetailPage />} />
         <Route path="/app/trip/:tripId/flight/:flightId" element={<TripDetailPage />} />
       </Routes>
+      <Back />
     </AppProvider>
   </MemoryRouter>,
 );
@@ -59,6 +66,14 @@ it('opens a flight from its address on the Bookings tab, and closes it when anot
   fireEvent.click(screen.getByRole('tab', { name: /Packing/ }));
   expect(screen.getByRole('tab', { name: /Packing/ })).toHaveAttribute('aria-selected', 'true');
   expect(screen.queryByRole('region', { name: 'On this flight' })).not.toBeInTheDocument();
+});
+
+it('opens the flight again when the browser goes back to it from another tab', () => {
+  show('tr-lisbon/flight/bk-lisbon-1');
+  fireEvent.click(screen.getByRole('tab', { name: /Packing/ }));
+  fireEvent.click(screen.getByRole('button', { name: 'Browser back' }));
+  expect(screen.getByRole('tab', { name: /Bookings/ })).toHaveAttribute('aria-selected', 'true');
+  expect(screen.getByRole('region', { name: 'On this flight' })).toBeInTheDocument();
 });
 
 it('says so when the flight is not on the trip', () => {
