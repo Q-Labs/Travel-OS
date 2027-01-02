@@ -34,11 +34,19 @@ export type ArrivalWindow = { landings: Landing[]; travelers: string[]; spanMinu
 /** One visit to an airport: its windows in order, and the local day of the first. */
 export type ArrivalPoint = { key: string; airport: string; date: string; windows: ArrivalWindow[] };
 
+/** Whether a traveler stays between two segments. With a time missing, two calendar days apart is always a day or more; one day apart can still be a connection. */
+function staysBetween(landed: Segment, next: Segment): boolean {
+  const between = connectionBetween(landed, next);
+  if (between.kind !== 'unknown') return between.kind === 'stay';
+  const [from, to] = [landed.arrives, next.departs].map((time) => Date.parse(time?.local.slice(0, 10) ?? ''));
+  return to - from >= 2 * 86_400_000; // never true when a day is not known
+}
+
 /** A booking's segments split into journeys: a stay in the middle ends one and starts the next. */
 export function journeys(segments: readonly Segment[]): Segment[][] {
   const all: Segment[][] = [];
   segments.forEach((segment, i) => {
-    if (i === 0 || connectionBetween(segments[i - 1], segment).kind === 'stay') all.push([segment]);
+    if (i === 0 || staysBetween(segments[i - 1], segment)) all.push([segment]);
     else all[all.length - 1].push(segment);
   });
   return all;
@@ -86,14 +94,15 @@ export function arrivalsOf(bookings: readonly Booking[], tripTravelers: readonly
   return { points, untimed };
 }
 
-/** The transport already booked for a window: on the day of a landing, for someone in it, and not leaving before the first one lands. Null when there is none. */
+/** The transport already booked for a window: on the day of a landing, for someone in it, and not leaving before the first one lands. One that is booked comes before one still to do. Null when there is none. */
 export function transferFor(window: ArrivalWindow, bookings: readonly Booking[], tripTravelers: readonly string[]): Booking | null {
   const days = window.landings.map((l) => l.arrives.arrives!.local.slice(0, 10)); // known, as above
-  return bookings.find((booking) => {
+  const fits = bookings.filter((booking) => {
     const day = booking.start?.local.slice(0, 10) || booking.travel_date;
     const starts = toInstant(booking.start);
     return booking.category === 'transport' && day !== undefined && days.includes(day)
       && (starts === null || starts >= window.landings[0].at)
       && travelersOn(booking, tripTravelers).some((id) => window.travelers.includes(id));
-  }) ?? null;
+  });
+  return fits.find((booking) => booking.status === 'done') ?? fits[0] ?? null;
 }

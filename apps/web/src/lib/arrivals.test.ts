@@ -53,6 +53,15 @@ describe('arrivalsOf (#81)', () => {
     expect(arrivalsOf([both], trip).points.map((p) => p.airport)).toEqual(['LIS', 'EWR']);
   });
 
+  it('still counts both ways when the way back has a day and no time, and keeps a next-day connection one journey', () => {
+    const back = (departs?: string, arrives?: string) => seg('LIS', 'EWR', '', '', { departs: departs ? at(departs) : undefined, arrives: arrives ? at(arrives) : undefined });
+    const week = arrivalsOf([flight('week', undefined, ...early.segments!, back('2026-09-21'))], trip);
+    expect(week.points.map((p) => p.airport)).toEqual(['LIS']);
+    expect(week.untimed.map((b) => b.id)).toEqual(['week']);
+    expect(arrivalsOf([flight('next day', undefined, ...early.segments!, back('2026-09-14', '2026-09-14T15:00'))], trip).points.map((p) => p.airport)).toEqual(['EWR']);
+    expect(arrivalsOf([flight('no day', undefined, ...early.segments!, back(undefined, '2026-09-21T15:00'))], trip).points.map((p) => p.airport)).toEqual(['EWR']);
+  });
+
   it('names a traveler once in a window, and everyone for a flight that names nobody', () => {
     const again = flight('again', undefined, seg('OPO', 'LIS', `${day}T05:00`, `${day}T06:30`));
     expect(arrivalsOf([early, again], trip).points[0].windows[0].travelers).toEqual(['t1', 't2', 't3']);
@@ -78,6 +87,11 @@ describe('transferFor (#81)', () => {
     expect(transferFor(window, [van({ travelers: ['t3'] })], trip)).toBeNull();
     expect(transferFor(window, [van({ travel_date: '2026-09-14' })], trip)).toBeNull();
     expect(transferFor(window, [van({ travel_date: undefined })], trip)).toBeNull();
+  });
+
+  it('is the one that is booked before one still to do', () => {
+    expect(transferFor(window, [van({ id: 'idea', status: 'todo' }), van({})], trip)?.id).toBe('van');
+    expect(transferFor(window, [van({ id: 'idea', status: 'todo' })], trip)?.id).toBe('idea');
   });
 
   it('goes by its start when it has one, and never one that leaves before the first landing', () => {
