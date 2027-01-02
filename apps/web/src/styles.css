@@ -2242,3 +2242,4 @@ a.day-item-body:hover .day-item-words > span { text-decoration: underline; }
 .day-nav p, .day-unplaced > p { margin: 0; font-size: var(--text-sm); color: var(--ink-3); }
 .day-unplaced { margin-top: var(--space-4); padding-top: var(--space-4); border-top: 1px dashed var(--divider); }
 .day-unplaced h5 { margin: 0 0 var(--space-2); font-size: var(--text-sm); }
+.day-add { margin-top: var(--space-4); }

@@ -29,7 +29,7 @@ import { priced, spentByTrip, stillNeedsRate } from '../lib/ledger';
 import { fail, type DataError, type Result } from '../lib/result';
 import type { AccentKey } from '../lib/accents';
 import { holderFromEmail, initialsOf, removalBlock, travelerUsage, unreadableBlock, withHolder } from '../lib/travelers';
-import type { Booking, BookingStatus, Expense, InboxItem, Insight, Settlement, Traveler, Trip, TripDetail, TripStage } from '../lib/types';
+import type { Activity, Booking, BookingStatus, Expense, InboxItem, Insight, Settlement, Traveler, Trip, TripDetail, TripStage } from '../lib/types';
 import { useAccountData, type Account, type AccountPort, type Op } from './useAccountData';
 
 /**
@@ -102,6 +102,8 @@ type AppActions = {
   toggleBookingStatus: (tripId: string, bookingId: string, status: BookingStatus) => void;
   /** Adds bookings to a trip, each replacing the one with its id if there is one. The result says whether the server confirmed it; a failure is left to the form to show. */
   saveBookings: (tripId: string, bookings: Booking[]) => Promise<Result<void>>;
+  /** Adds something to one day of a trip's itinerary, and the day too if the itinerary does not have it. A failure is left to the sheet to show. */
+  addActivity: (tripId: string, date: string, activity: Activity) => Promise<Result<void>>;
   dismissInsight: (id: string) => void;
   dismissInboxItem: (id: string) => void;
   assignInboxItem: (id: string) => void;
@@ -365,11 +367,21 @@ export function AppProvider({ children, initial }: { children: React.ReactNode; 
   const put = <T extends { id: string }>(rows: T[], row: T): T[] =>
     rows.some((r) => r.id === row.id) ? rows.map((r) => (r.id === row.id ? row : r)) : [...rows, row];
 
-  const saveBookings = (tripId: string, bookings: Booking[]): Promise<Result<void>> =>
-    // Skipping the save would pass for a saved flight, so the form is told.
+  /** An edit made in a form. Skipping it would pass for a save, so the form is told when the trip can't be edited. */
+  const saveDetail = (tripId: string, edit: (detail: TripDetail) => Partial<TripDetail>): Promise<Result<void>> =>
     account.lockedDetails.includes(tripId)
       ? Promise.resolve(fail('invalid', 'Part of this trip could not be read, and saving would overwrite it.'))
-      : commit(detailOp(tripId, (d) => ({ bookings: bookings.reduce(put, d.bookings) }), NO_DETAIL), { quiet: true });
+      : commit(detailOp(tripId, edit, NO_DETAIL), { quiet: true });
+
+  const saveBookings = (tripId: string, bookings: Booking[]) =>
+    saveDetail(tripId, (d) => ({ bookings: bookings.reduce(put, d.bookings) }));
+
+  const addActivity = (tripId: string, date: string, activity: Activity) =>
+    saveDetail(tripId, ({ itinerary }) => ({
+      itinerary: itinerary.some((d) => d.date === date)
+        ? itinerary.map((d) => (d.date === date ? { ...d, activities: [...d.activities, activity] } : d))
+        : [...itinerary, { day: itinerary.length + 1, date, summary: '', activities: [activity] }],
+    }));
 
   // The ledger's actions are each one write to one row (decision 0004). The
   // screen that takes the action shows its own error, so the page does not.
@@ -446,7 +458,7 @@ export function AppProvider({ children, initial }: { children: React.ReactNode; 
         ledgerLoading: data.ledgerLoading || (initial?.ledgerLoading ?? false),
         reloadLedger: () => void data.reloadLedger(),
         saveExpense, priceExpense, removeExpense, recordPayment, removePayment, unconfirmedPayments,
-        moveStage, updateTrip, addTrip, togglePacked, toggleBookingStatus, saveBookings,
+        moveStage, updateTrip, addTrip, togglePacked, toggleBookingStatus, saveBookings, addActivity,
         dismissInsight, dismissInboxItem, assignInboxItem,
         setSearch, toggleCategoryFilter,
         setTheme, setAccent, setDensity, setShowInsights,
