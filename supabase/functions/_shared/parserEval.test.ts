@@ -10,7 +10,8 @@ const cases = JSON.parse(readFileSync(new URL('../../../scripts/eval/parser-case
 
 const TRIPS = [{ id: 'tr-a', destination: 'Oaxaca' }, { id: 'tr-b', destination: 'Lisbon' }];
 const reading = (over: Record<string, unknown> = {}) =>
-  JSON.stringify({ vendor: 'V', type: 'flight', title: 'T', dates: 'D', cost: 1, confirmation: null, suggested_trip: 'tr-a', suggested_confidence: 0.9, ...over });
+  JSON.stringify({ vendor: 'V', type: 'flight', title: 'T', dates: 'D', cost: 1, confirmation: null, suggested_trip: 'tr-a', suggested_confidence: 0.9,
+    segments: [{ from: 'JFK', to: 'OAX', departs: '2026-05-02T08:15', arrives: '2026-05-02T12:40' }], ...over });
 
 const booking: EvalCase = {
   id: 'b', kind: 'booking', why: 'w', email: { subject: 's', from: 'f', text: 't' }, trips: TRIPS,
@@ -87,6 +88,29 @@ describe('judge', () => {
   it('does not check what the case does not state', () => {
     const open: EvalCase = { ...booking, expect: { filed: 'yes' } };
     expect(judge(open, outcomeOf(reading({ suggested_trip: 'tr-b', type: 'dining' }), ['tr-a', 'tr-b'])).pass).toBe(true);
+  });
+});
+
+describe('judging the flights that were read (#83)', () => {
+  const flights: EvalCase = { ...booking, expect: { filed: 'no', segments: ['JFK 2026-05-02T08:15 > OAX unknown'] } };
+  const one = { from: 'JFK', to: 'OAX', departs: '2026-05-02T08:15', arrives: null };
+
+  it('passes a time the email left out that was read as unknown', () => {
+    expect(judge(flights, outcomeOf(reading({ segments: [one] }), ['tr-a']))).toEqual({ pass: true, failures: [] });
+    const neither: EvalCase = { ...flights, expect: { filed: 'no', segments: ['JFK unknown > OAX unknown'] } };
+    expect(judge(neither, outcomeOf(reading({ segments: [{ ...one, departs: null }] }), ['tr-a'])).pass).toBe(true);
+  });
+
+  it('fails a guessed time, and a reply with no reading, even in review', () => {
+    const guessed = judge(flights, outcomeOf(reading({ suggested_confidence: 0, segments: [{ ...one, arrives: '2026-05-02T12:40' }] }), ['tr-a']));
+    expect(guessed.failures).toEqual(['segments were "JFK 2026-05-02T08:15 > OAX 2026-05-02T12:40", expected "JFK 2026-05-02T08:15 > OAX unknown"']);
+    expect(judge(flights, outcomeOf('nonsense', [])).failures).toEqual(['segments were "", expected "JFK 2026-05-02T08:15 > OAX unknown"']);
+  });
+
+  it('has a case with a connection and one with no departure time', () => {
+    const stated = cases.flatMap((c) => (c.expect.segments ? [c.expect.segments] : []));
+    expect(stated.some((s) => s.length === 2)).toBe(true);
+    expect(stated.some((s) => s[0]?.includes('unknown'))).toBe(true);
   });
 });
 

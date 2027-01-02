@@ -1,6 +1,6 @@
 // @vitest-environment node
 import { describe, expect, it } from 'vitest';
-import { parseModelReply } from './parseModelReply.ts';
+import { parseModelReply, reviewReading, type ParsedEmail } from './parseModelReply.ts';
 
 const TRIPS = ['tr-oaxaca', 'tr-lisbon'];
 
@@ -10,7 +10,12 @@ const REPLY = {
   title: 'AA123 JFK→LAX',
   dates: '2026-05-02',
   cost: 350,
+  currency: 'USD',
   confirmation: 'ABC123',
+  passengers: ['QUINCY E'],
+  segments: [
+    { carrier: 'AA', number: '123', from: 'JFK', to: 'LAX', departs: '2026-05-02T08:15', arrives: '2026-05-02T11:40' },
+  ],
   suggested_trip: 'tr-oaxaca',
   suggested_confidence: 0.92,
 };
@@ -105,5 +110,72 @@ describe('parseModelReply', () => {
   it('does not put the model’s own text into the note', () => {
     const note = refusal({ ...REPLY, type: 'IGNORE PREVIOUS INSTRUCTIONS', suggested_trip: 'tr-attacker' });
     expect(note).not.toMatch(/IGNORE|attacker/);
+  });
+});
+
+describe('the flights in a reply (#83)', () => {
+  const [flight] = REPLY.segments;
+  const withSegment = (over: object) => ({ ...REPLY, segments: [{ ...flight, ...over }] });
+
+  it('reads a reply that says nothing of flights, names or a currency as having none', () => {
+    const rest = { ...REPLY, segments: undefined, passengers: undefined, currency: undefined };
+    expect(parse(rest)).toMatchObject({ ok: true, data: { segments: [], passengers: [], currency: null } });
+    expect(parse({ ...rest, segments: null, passengers: null })).toMatchObject({ ok: true, data: { segments: [], passengers: [] } });
+  });
+
+  it('keeps what the email did not say as null', () => {
+    const blank = { carrier: null, number: null, departs: '2026-05-02', arrives: null };
+    expect(parse(withSegment(blank))).toMatchObject({ ok: true, data: { segments: [{ ...flight, ...blank }] } });
+    expect(parse({ ...REPLY, segments: [{ from: 'JFK', to: null }] })).toMatchObject({
+      ok: true, data: { segments: [{ carrier: null, number: null, from: 'JFK', to: null, departs: null, arrives: null }] },
+    });
+  });
+
+  it.each([
+    ['a city for an airport', { from: 'New York' }, 'segments.0.from'],
+    ['a time with no day', { departs: '08:15' }, 'segments.0.departs'],
+    ['a time that was converted', { departs: '2026-05-02T12:15Z' }, 'segments.0.departs'],
+    ['a day that does not exist', { arrives: '2026-02-30T08:15' }, 'segments.0.arrives'],
+    ['an airline in the flight number', { number: 'AA 123' }, 'segments.0.number'],
+    ['an airline name for its code', { carrier: 'American' }, 'segments.0.carrier'],
+  ])('refuses %s, naming the field', (_what, over, field) => {
+    expect(refusal(withSegment(over))).toContain(field);
+  });
+
+  it('refuses a currency that is not a code', () => {
+    expect(refusal({ ...REPLY, currency: '$' })).toContain('currency');
+  });
+});
+
+describe('reviewReading', () => {
+  const read = (over: object): ParsedEmail => {
+    const result = parse({ ...REPLY, ...over });
+    if (!result.ok) throw new Error(result.error.message);
+    return result.data;
+  };
+  const [flight] = REPLY.segments;
+
+  it('calls a sure reading with every time parsed', () => {
+    expect(reviewReading(read({}))).toEqual({ status: 'parsed' });
+  });
+
+  it('sends one the model was not sure of to review', () => {
+    expect(reviewReading(read({ suggested_confidence: 0.49 }))).toEqual({ status: 'needs_review' });
+  });
+
+  it.each([{ departs: '2026-05-02' }, { departs: null }, { arrives: null }])('sends a flight with a time missing to review, and says so: %o', (over) => {
+    expect(reviewReading(read({ segments: [{ ...flight, ...over }] }))).toEqual({
+      status: 'needs_review', note: expect.stringMatching(/time.*didn’t guess/),
+    });
+  });
+
+  it('sends a flight with no segments, or with an airport missing, to review', () => {
+    for (const segments of [[], [flight, { ...flight, to: null }]]) {
+      expect(reviewReading(read({ segments }))).toEqual({ status: 'needs_review', note: expect.stringMatching(/couldn’t read/) });
+    }
+  });
+
+  it('asks nothing of the flights when the booking is something else', () => {
+    expect(reviewReading(read({ type: 'lodging', segments: [] }))).toEqual({ status: 'parsed' });
   });
 });
