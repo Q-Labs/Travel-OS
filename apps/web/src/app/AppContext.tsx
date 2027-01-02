@@ -87,7 +87,7 @@ type AppState = {
   inboxToken: string | null;
   /** Why the account's data could not be read, or null when it could. A screen shows this instead of an empty list. */
   loadError: DataError | null;
-  /** True while the account's data is being read for a signed-in user. */
+  /** True until the account's data has been read, or has failed to be: while the session is looked up, then while the data is on its way. */
   loading: boolean;
   /** Why the last save did not go through, or null. Nothing is shown as saved until the server confirms it. */
   saveError: DataError | null;
@@ -146,7 +146,7 @@ type AppActions = {
 const Ctx = createContext<(AppState & AppActions) | null>(null);
 
 /** The data `AppProvider` starts on, for the parts a caller wants to replace. */
-export type InitialAppData = Partial<Pick<AppState, 'trips' | 'tripDetails' | 'insights' | 'inbox' | 'inboxToken' | 'travelers' | 'expenses' | 'settlements' | 'ledgerError' | 'ledgerLoading' | 'unreadableLedger'>> & {
+export type InitialAppData = Partial<Pick<AppState, 'trips' | 'tripDetails' | 'insights' | 'inbox' | 'inboxToken' | 'travelers' | 'expenses' | 'settlements' | 'ledgerError' | 'ledgerLoading' | 'unreadableLedger' | 'loading'>> & {
   /** Pins "today" to this day, so a story or test can show a countdown on a chosen date. */
   today?: Date;
   /** Starts the app showing this read error, so a story or test can show that state. */
@@ -197,7 +197,10 @@ export function AppProvider({ children, initial }: { children: React.ReactNode; 
   // fixtures' dates stay in step; on an account's own data it is the device's day (#134).
   const [today] = useState<Date>(() => initial?.today ?? (DEMO || !import.meta.env['VITE_SUPABASE_URL'] ? DEMO_TODAY : startOfDay()));
   const data = useAccountData({ userId, port: dbPort, initial: startingAccount });
-  const { account, loading, commit, reload } = data;
+  const { account, commit, reload } = data;
+  // Until the session has been read there is no user yet, and nothing has loaded: a screen must not say "not found".
+  const awaitingSession = !DEMO && Boolean(import.meta.env['VITE_SUPABASE_URL']) && userId === null;
+  const loading = initial?.loading ?? (awaitingSession || data.loading);
   const [shownSaveError, setShownSaveError] = useState<DataError | null>(initial?.saveError ?? null);
   const loadError = data.loadError ?? initial?.loadError ?? null;
   const saveError = data.saveError ?? shownSaveError;

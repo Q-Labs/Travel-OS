@@ -2163,3 +2163,20 @@ body { padding-inline: env(safe-area-inset-left) env(safe-area-inset-right); }
   .leg { gap: var(--space-2); }
   .leg-time { font-size: var(--text-sm); }
 }
+
+/* The Bookings tab: flights by leg of the trip, then everything else (#77). */
+.flight-leg { display: grid; grid-template-columns: minmax(0, 1fr); gap: var(--space-2); margin-top: var(--space-5); }
+.flight-leg h4 {
+  margin: 0; font-family: var(--font-mono); font-size: var(--text-2xs); font-weight: var(--weight-medium);
+  letter-spacing: var(--tracking-widest); text-transform: uppercase; color: var(--ink-3);
+}
+/* A trip that is still loading. */
+.trip-loading { display: grid; gap: var(--space-3); }
+.trip-loading-hero { height: 376px; margin-bottom: var(--space-8); }
+.trip-loading-card { height: 158px; }
+.bookings-none { color: var(--ink-3); }
+@media (max-width: 720px) {
+  /* The cards have frames of their own; a second one would take the room their times need. */
+  .bookings-panel { padding: 0; border: 0; background: none; }
+  .booking-table-head { display: none; }
+}

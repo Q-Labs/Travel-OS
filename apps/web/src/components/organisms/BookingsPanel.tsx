@@ -1,10 +1,14 @@
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import { Badge } from '@q-labs/cobalt';
+import { loadAirports, type AirportIndex } from '../../lib/airports';
 import { fmtMoneyIn } from '../../lib/currency';
+import { groupByLeg } from '../../lib/flights';
 import { fmtDate } from '../../lib/utils';
-import type { Booking, BookingSource, BookingStatus, TripDetail } from '../../lib/types';
+import type { Booking, BookingSource, BookingStatus, Traveler, Trip } from '../../lib/types';
 import { BOOKING_ICONS, Icon } from '../atoms/Icon';
+import { EmptyState } from '../molecules/EmptyState';
 import { FilterChips } from '../molecules/FilterChips';
+import { FlightCard } from '../molecules/FlightCard';
 
 const SOURCE_LABELS: Record<BookingSource | 'unknown', string> = {
   gmail: 'Gmail',
@@ -22,25 +26,36 @@ function nextBookingStatus(status: BookingStatus): BookingStatus {
   return 'todo';
 }
 
+/** The airport list, asked for only once `wanted`. Null until it has loaded; if it can't be, codes stand in for cities. */
+function useAirports(wanted: boolean): AirportIndex | null {
+  const [airports, setAirports] = useState<AirportIndex | null>(null);
+  useEffect(() => {
+    if (wanted) loadAirports().then(setAirports, () => {});
+  }, [wanted]);
+  return airports;
+}
+
 /**
- * A trip's bookings, filterable by category and by source. Each booking has a
- * control that steps its status from to-do to pending to done and back round
- * again. Costs show in the trip's currency.
+ * A trip's bookings, filterable by category and by source: flights first,
+ * grouped by leg of the trip, then everything else. Each booking has a control
+ * that steps its status from to-do to pending to done and back round again.
+ * Costs show in the trip's currency.
  */
 export function BookingsPanel({
-  detail,
-  tripId,
-  currency,
+  bookings,
+  trip,
+  travelers,
   onToggleStatus,
 }: {
-  detail: TripDetail;
-  tripId: string;
-  currency: string;
+  bookings: Booking[];
+  trip: Trip;
+  /** The people on the account, to name the ones on each flight. */
+  travelers: readonly Traveler[];
   onToggleStatus: (tripId: string, bookingId: string, status: BookingStatus) => void;
 }) {
   const [categoryFilter, setCategoryFilter] = useState<'all' | Booking['category']>('all');
   const [sourceFilter, setSourceFilter] = useState<'all' | BookingSource>('all');
-  const { bookings } = detail;
+  const airports = useAirports(bookings.some((booking) => Boolean(booking.segments?.length)));
 
   const visibleBookings = bookings.filter((booking) => {
     if (categoryFilter !== 'all' && booking.category !== categoryFilter) return false;
@@ -51,8 +66,21 @@ export function BookingsPanel({
   const categories = Array.from(new Set(bookings.map((booking) => booking.category)));
   const sources = Array.from(new Set(bookings.map((booking) => booking.source).filter(Boolean))) as BookingSource[];
 
+  const legs = groupByLeg(bookings.filter((booking) => booking.category === 'flight'), trip, airports, (flight) => visibleBookings.includes(flight));
+  const others = visibleBookings.filter((booking) => booking.category !== 'flight');
+  const step = (booking: Booking) => onToggleStatus(trip.id, booking.id, nextBookingStatus(booking.status));
+
+  if (!bookings.length) {
+    return (
+      <section className="trip-card bookings-panel">
+        <h3 className="sr-only">Bookings</h3>
+        <EmptyState title="No bookings yet" body="Flights, stays and everything else you book for this trip show here." />
+      </section>
+    );
+  }
+
   return (
-    <section className="trip-card">
+    <section className="trip-card bookings-panel">
       <div className="section-heading">
         <h3>Bookings</h3>
         <p>Toggle booking progress and filter by category or source.</p>
@@ -71,42 +99,64 @@ export function BookingsPanel({
           choices={[{ value: 'all', label: 'All sources' }, ...sources.map((s) => ({ value: s, label: SOURCE_LABELS[s] }))]}
         />
       </div>
-      <div className="booking-table">
-        <div className="booking-table-head">
-          <span>Status</span>
-          <span>Booking</span>
-          <span>Vendor</span>
-          <span>Confirmation</span>
-          <span>Cost</span>
-        </div>
-        {visibleBookings.map((booking) => {
-          const BookingIcon = BOOKING_ICONS[booking.category];
-          const next = nextBookingStatus(booking.status);
-          return (
-            <div className="booking-row" key={booking.id}>
-              <button
-                className={`booking-status booking-status-${booking.status}`}
-                onClick={() => onToggleStatus(tripId, booking.id, next)}
-                aria-label={`Set ${booking.title} to ${next}`}
-              >
-                {booking.status === 'done' ? <Icon.Check /> : booking.status === 'pending' ? <Icon.Clock /> : null}
-              </button>
-              <div className="booking-primary">
-                <div className="booking-title"><BookingIcon /> {booking.title}</div>
-                <div className="booking-subtitle">
-                  {booking.travel_date ? fmtDate(booking.travel_date, { month: 'short', day: 'numeric', year: 'numeric' }) : 'Date TBD'}
-                </div>
-              </div>
-              <div className="booking-secondary">
-                <span>{booking.vendor ?? 'Unassigned'}</span>
-                <Badge>{SOURCE_LABELS[booking.source ?? 'unknown']}</Badge>
-              </div>
-              <code className="booking-code">{booking.confirmation ?? '—'}</code>
-              <div className="booking-cost">{booking.cost != null ? fmtMoneyIn(booking.cost, currency) : '—'}</div>
+      {!visibleBookings.length && <p className="bookings-none">No bookings match these filters.</p>}
+      {legs.map((leg) => (
+        <section key={leg.key} className="flight-leg">
+          <h4>{leg.title}{leg.date && ` · ${fmtDate(leg.date, { weekday: 'short', month: 'short', day: 'numeric' })}`}</h4>
+          {leg.flights.map((flight) => (
+            <FlightCard
+              key={flight.id}
+              flight={flight}
+              trip={trip}
+              travelers={travelers}
+              airports={airports}
+              next={nextBookingStatus(flight.status)}
+              onStep={() => step(flight)}
+            />
+          ))}
+        </section>
+      ))}
+      {others.length > 0 && (
+        <section className="flight-leg">
+          <h4>Other bookings ({others.length})</h4>
+          <div className="booking-table">
+            <div className="booking-table-head">
+              <span>Status</span>
+              <span>Booking</span>
+              <span>Vendor</span>
+              <span>Confirmation</span>
+              <span>Cost</span>
             </div>
-          );
-        })}
-      </div>
+            {others.map((booking) => {
+              const BookingIcon = BOOKING_ICONS[booking.category];
+              const next = nextBookingStatus(booking.status);
+              return (
+                <div className="booking-row" key={booking.id}>
+                  <button
+                    className={`booking-status booking-status-${booking.status}`}
+                    onClick={() => step(booking)}
+                    aria-label={`Set ${booking.title} to ${next}`}
+                  >
+                    {booking.status === 'done' ? <Icon.Check /> : booking.status === 'pending' ? <Icon.Clock /> : null}
+                  </button>
+                  <div className="booking-primary">
+                    <div className="booking-title"><BookingIcon /> {booking.title}</div>
+                    <div className="booking-subtitle">
+                      {booking.travel_date ? fmtDate(booking.travel_date, { month: 'short', day: 'numeric', year: 'numeric' }) : 'Date TBD'}
+                    </div>
+                  </div>
+                  <div className="booking-secondary">
+                    <span>{booking.vendor ?? 'Unassigned'}</span>
+                    <Badge>{SOURCE_LABELS[booking.source ?? 'unknown']}</Badge>
+                  </div>
+                  <code className="booking-code">{booking.confirmation ?? '—'}</code>
+                  <div className="booking-cost">{booking.cost != null ? fmtMoneyIn(booking.cost, trip.budget_currency) : '—'}</div>
+                </div>
+              );
+            })}
+          </div>
+        </section>
+      )}
     </section>
   );
 }

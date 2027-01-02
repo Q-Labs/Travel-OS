@@ -71,9 +71,13 @@ export type FlightLeg = { key: string; title: string; date: string | null; fligh
  * there (leaving by the first day), getting home (leaving on the last day or
  * after), and in between one leg for each route and day. Worked out from the
  * dates, not stored, so it follows when a flight or the trip moves. Flights
- * with no date come last, in their own group.
+ * with no date come last, in their own group. `shown` leaves flights out of the
+ * legs; pass it rather than a filtered list, since every flight helps tell the
+ * way there from the way home.
  */
-export function groupByLeg(flights: Booking[], trip: Pick<Trip, 'start_date' | 'end_date'>, airports: AirportIndex | null): FlightLeg[] {
+export function groupByLeg(
+  flights: Booking[], trip: Pick<Trip, 'start_date' | 'end_date'>, airports: AirportIndex | null, shown: (flight: Booking) => boolean = () => true,
+): FlightLeg[] {
   const { start_date: start, end_date: end } = trip;
   const sorted = flights
     .map((flight) => {
@@ -88,7 +92,7 @@ export function groupByLeg(flights: Booking[], trip: Pick<Trip, 'start_date' | '
   const origin = sorted[0]?.flight.segments?.[0]?.from;
 
   const legs = new Map<string, FlightLeg>();
-  for (const { flight, date } of sorted) {
+  for (const { flight, date } of sorted.filter((s) => shown(s.flight))) {
     const from = flight.segments?.[0]?.from;
     const to = flight.segments?.slice(-1)[0]?.to;
     const place = (): [key: string, title: string] => {
