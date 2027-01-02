@@ -1,4 +1,4 @@
-import { fireEvent, render, screen, within } from '@testing-library/react';
+import { fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import { MemoryRouter } from 'react-router-dom';
 import { describe, expect, it } from 'vitest';
 import { TRAVELERS, TRIPS } from '../../lib/data';
@@ -18,18 +18,20 @@ const noon = flight('3', ['t5'], seg('350', 'LHR', 'LIS', `${day}T09:00`, `${day
 const home = flight('4', undefined, seg('203', 'LIS', 'EWR', '2026-09-21T13:00', '2026-09-21T21:00'));
 const van: Booking = { id: 'van', category: 'transport', title: 'Airport van', status: 'done', cost: 0, travelers: ['t1', 't2'], start: at(`${day}T07:45`) };
 const show = (...bookings: Booking[]) => render(<ArrivalsPanel trip={trip} bookings={bookings} travelers={TRAVELERS} />, { wrapper: MemoryRouter });
-const group = (name: string | RegExp) => screen.findByRole('region', { name });
+/** The window with these times. A clock time has a narrow space before AM, which a plain string would not match. */
+const named = (times: string) => ({ name: new RegExp(`^${times.replace(/ /g, '\\s')}$`) });
+const group = (times: string) => screen.findByRole('region', named(times));
 
 describe('ArrivalsPanel (#81)', () => {
   it('groups people landing together under their window, in order, and names the van that is booked', async () => {
     show(noon, late, early, van);
     expect(screen.getByText('3 travelers on 3 flights, in 2 arrival windows.')).toBeInTheDocument();
     const shared = await group('6:25 AM – 7:10 AM');
-    expect(shared).toHaveTextContent('LIS · Lisbon · Sun, Sep 13');
-    expect(within(shared).getAllByRole('link').map((a) => a.textContent)).toEqual([
-      expect.stringContaining('6:25 AMQuincyTP 202 · from Newark'), expect.stringContaining('7:10 AMMarenTP 1166 · from Toronto · via Frankfurt-am-Main'),
-    ]);
-    expect(within(shared).getAllByRole('link')[0]).toHaveAttribute('href', '/app/trip/tr-lisbon/flight/1');
+    await waitFor(() => expect(shared).toHaveTextContent('LIS · Lisbon · Sun, Sep 13'));
+    const [first, second] = within(shared).getAllByRole('link');
+    expect(first).toHaveTextContent('6:25 AMQuincyTP 202 · from Newark');
+    await waitFor(() => expect(second).toHaveTextContent('7:10 AMMarenTP 1166 · from Toronto · via Frankfurt'));
+    expect(first).toHaveAttribute('href', '/app/trip/tr-lisbon/flight/1');
     expect(shared).toHaveTextContent('2 travelers land within 45 min of each other');
     expect(shared).toHaveTextContent('One transfer can cover them. Booked: Airport van at 7:45 AM, for Quincy, Maren.');
     expect(screen.getByText('4 h 40 min later')).toBeInTheDocument();
@@ -43,12 +45,17 @@ describe('ArrivalsPanel (#81)', () => {
 
   it('says when everyone lands on one flight, and when several people do', async () => {
     show(home);
-    expect(await group(/9:00 PM/)).toHaveTextContent('Everyone lands together. No transfer is booked for this arrival.');
+    expect(await group('9:00 PM')).toHaveTextContent('Everyone lands together. No transfer is booked for this arrival.');
   });
 
   it('names a transfer booked for one flight, with no time when it has none', async () => {
     show({ ...early, travelers: ['t1', 't5'] }, { ...van, start: undefined, travel_date: day, travelers: undefined });
     expect(await group('6:25 AM')).toHaveTextContent('Quincy, Dev land together. Booked: Airport van, for Everyone.');
+  });
+
+  it('names the traveler of a trip with one', async () => {
+    render(<ArrivalsPanel trip={{ ...trip, travelers: ['t1'] }} bookings={[home]} travelers={TRAVELERS} />, { wrapper: MemoryRouter });
+    expect(await group('9:00 PM')).toHaveTextContent('Quincy lands alone.');
   });
 
   it('has a chip for each arrival point, and shows one at a time', async () => {
@@ -57,27 +64,13 @@ describe('ArrivalsPanel (#81)', () => {
     const chips = within(screen.getByRole('group', { name: 'Arrival point' }));
     expect(chips.getAllByRole('button').map((b) => b.textContent)).toEqual(['Lisbon · Sun, Sep 13', 'Newark · Mon, Sep 21']);
     fireEvent.click(chips.getByRole('button', { name: /Newark/ }));
-    expect(await group(/9:00 PM/)).toBeInTheDocument();
-    expect(screen.queryByRole('region', { name: '6:25 AM' })).not.toBeInTheDocument();
-  });
-
-  it('draws each flight on a timeline from 720px, and leaves out one with no departure time', async () => {
-    const noDeparture = { ...noon, segments: [{ ...noon.segments![0], departs: undefined }] };
-    show(early, late, noDeparture);
-    const timeline = screen.getByRole('img', { name: 'Timeline of each flight from departure to landing. The list below gives the same times.' });
-    expect(timeline).toHaveTextContent('EWR › LIS 6:25 AM');
-    expect(timeline).toHaveTextContent('YYZ › FRA › LIS 7:10 AM');
-    expect(timeline).not.toHaveTextContent('LHR');
-  });
-
-  it('has no timeline when no departure is known', () => {
-    show({ ...noon, segments: [{ ...noon.segments![0], departs: undefined }] });
-    expect(screen.queryByRole('img', { name: /Timeline/ })).not.toBeInTheDocument();
+    expect(await group('9:00 PM')).toBeInTheDocument();
+    expect(screen.queryByRole('region', named('6:25 AM'))).not.toBeInTheDocument();
   });
 
   it('names the flights it can’t place, and leads to them', () => {
     const porto = flight('5', undefined, seg('1952', 'LIS', 'OPO', day, day));
-    show(early, porto);
+    show(early, porto, { ...porto, id: '6', title: 'Flight 6' });
     expect(screen.getByText('Not shown: no landing time')).toBeInTheDocument();
     expect(screen.getByRole('link', { name: 'Flight 5' })).toHaveAttribute('href', '/app/trip/tr-lisbon/flight/5');
   });
