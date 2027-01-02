@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from 'react';
-import { Link } from 'react-router-dom';
+import { Link, useNavigate } from 'react-router-dom';
 import { fmtMoneyIn, fromMinor } from '../../lib/currency';
 import type { Ledger } from '../../lib/ledger';
 import { CAT_MAP, coverStyle, daysBetween, fmtDate, fmtDateRange } from '../../lib/utils';
@@ -13,6 +13,7 @@ import { PhoneTripBar } from '../molecules/PhoneTripBar';
 import { ProgressRow } from '../molecules/ProgressRow';
 import { TripStat } from '../molecules/TripStat';
 import { BookingsPanel } from './BookingsPanel';
+import { FlightDetail } from './FlightDetail';
 import { LedgerPanel } from './LedgerPanel';
 import { Badge, Button, ProgressMini } from '@q-labs/cobalt';
 
@@ -57,6 +58,7 @@ function getStoredTripTab(tripId: string): TripDetailTab {
 export function TripDetailContent({
   trip,
   tripId,
+  flightId,
   detail,
   ledger,
   today,
@@ -67,6 +69,8 @@ export function TripDetailContent({
 }: {
   trip: Trip;
   tripId: string;
+  /** The flight that is open, from the URL. It shows beside the bookings, or alone below 1100px. */
+  flightId?: string;
   detail: TripDetail;
   /** What was spent on the trip and who owes whom, or null when the expenses did not load. */
   ledger: Ledger | null;
@@ -78,7 +82,8 @@ export function TripDetailContent({
   togglePacked: ReturnType<typeof useApp>['togglePacked'];
   toggleBookingStatus: ReturnType<typeof useApp>['toggleBookingStatus'];
 }) {
-  const [tab, setTab] = useState<TripDetailTab>(() => getStoredTripTab(tripId));
+  const [tab, setTab] = useState<TripDetailTab>(() => (flightId ? 'bookings' : getStoredTripTab(tripId)));
+  const navigate = useNavigate();
   const [overviewNotes, setOverviewNotes] = useState(trip.notes);
   const [fullNotes, setFullNotes] = useState(trip.notes);
 
@@ -87,6 +92,14 @@ export function TripDetailContent({
     if (!tripId || typeof window === 'undefined') return;
     window.localStorage.setItem(tabKey(tripId), tab);
   }, [tab, tripId]);
+
+  // Closing a flight puts focus, and the page, back on the card it was opened from.
+  const lastFlight = useRef(flightId);
+  useEffect(() => {
+    if (!flightId && lastFlight.current) document.getElementById(`flight-${lastFlight.current}`)?.focus();
+    lastFlight.current = flightId;
+  }, [flightId]);
+  const openFlight = detail.bookings.find((b) => b.id === flightId && b.category === 'flight');
 
   const travelers = trip.travelers
     .map((travelerId) => everyone.find((traveler) => traveler.id === travelerId))
@@ -116,6 +129,7 @@ export function TripDetailContent({
   /** Selects a tab and brings it fully into view: on a phone the strip is wider than the screen. */
   const selectTab = (key: TripDetailTab) => {
     setTab(key);
+    if (flightId) navigate(`/app/trip/${trip.id}`);
     document.getElementById(`trip-tab-${key}`)?.scrollIntoView({ block: 'nearest', inline: 'nearest' });
   };
 
@@ -134,7 +148,7 @@ export function TripDetailContent({
   };
 
   return (
-    <section className="trip-detail">
+    <section className={`trip-detail${flightId ? ' flight-open' : ''}`}>
       <PhoneTripBar name={trip.destination} travelers={travelers} />
       <div className="trip-hero">
         <div className="trip-hero-bg" style={coverStyle(trip.cover)} />
@@ -292,7 +306,18 @@ export function TripDetailContent({
           </section>
         )}
 
-        {tab === 'bookings' && <BookingsPanel bookings={detail.bookings} trip={trip} travelers={everyone} onToggleStatus={toggleBookingStatus} />}
+        {tab === 'bookings' && (
+          <div className="bookings-split">
+            <BookingsPanel bookings={detail.bookings} trip={trip} travelers={everyone} openFlight={flightId} onToggleStatus={toggleBookingStatus} />
+            {openFlight && <FlightDetail flight={openFlight} trip={trip} travelers={everyone} />}
+            {flightId && !openFlight && (
+              <div className="flight-detail">
+                <Link className="flight-back" to={`/app/trip/${trip.id}`}>All bookings</Link>
+                <p>This flight is not on the trip any more.</p>
+              </div>
+            )}
+          </div>
+        )}
 
         {tab === 'budget' && <LedgerPanel trip={trip} lines={detail.budget_breakdown} bookings={detail.bookings} ledger={ledger} travelers={everyone} />}
 

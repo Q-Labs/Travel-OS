@@ -31,24 +31,27 @@ function nextBookingStatus(status: BookingStatus): BookingStatus {
  * A trip's bookings, filterable by category and by source: flights first,
  * grouped by leg of the trip, then everything else. Each booking has a control
  * that steps its status from to-do to pending to done and back round again.
- * Costs show in the trip's currency. Flights are added and edited here.
+ * Costs show in the trip's currency. Flights are added here, and each
+ * links to its own view.
  */
 export function BookingsPanel({
   bookings,
   trip,
   travelers,
+  openFlight,
   onToggleStatus,
 }: {
   bookings: Booking[];
   trip: Trip;
   /** The people on the account, to name the ones on each flight. */
   travelers: readonly Traveler[];
+  /** The id of the flight that is open beside the list. */
+  openFlight?: string;
   onToggleStatus: (tripId: string, bookingId: string, status: BookingStatus) => void;
 }) {
   const [categoryFilter, setCategoryFilter] = useState<'all' | Booking['category']>('all');
   const [sourceFilter, setSourceFilter] = useState<'all' | BookingSource>('all');
-  // The flight the editor is open on: 'new' while one is being added, null while it is closed.
-  const [editing, setEditing] = useState<Booking | 'new' | null>(null);
+  const [adding, setAdding] = useState(false);
   const airports = useAirports(bookings.some((booking) => Boolean(booking.segments?.length)));
 
   const visibleBookings = bookings.filter((booking) => {
@@ -64,8 +67,8 @@ export function BookingsPanel({
   const others = visibleBookings.filter((booking) => booking.category !== 'flight');
   const step = (booking: Booking) => onToggleStatus(trip.id, booking.id, nextBookingStatus(booking.status));
 
-  const add = <Button type="button" onClick={() => setEditing('new')}>Add a flight</Button>;
-  const editor = editing && <FlightEditor trip={trip} flight={editing === 'new' ? undefined : editing} onClose={() => setEditing(null)} />;
+  const add = <Button type="button" onClick={() => setAdding(true)}>Add a flight</Button>;
+  const editor = adding && <FlightEditor trip={trip} onClose={() => setAdding(false)} />;
 
   if (!bookings.length) {
     return (
@@ -107,13 +110,14 @@ export function BookingsPanel({
           {leg.flights.map((flight) => (
             <FlightCard
               key={flight.id}
+              to={`/app/trip/${trip.id}/flight/${flight.id}`}
+              open={flight.id === openFlight}
               flight={flight}
               trip={trip}
               travelers={travelers}
               airports={airports}
               next={nextBookingStatus(flight.status)}
               onStep={() => step(flight)}
-              onEdit={() => setEditing(flight)}
             />
           ))}
         </section>

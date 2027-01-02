@@ -80,7 +80,7 @@ export function FlightDetail({ flight, trip, travelers }: { flight: Booking; tri
         </dl>
       </Block>
       <Block title="On this flight" foot={on.length === trip.travelers.length ? 'Everyone on the trip.' : `${on.length} of ${trip.travelers.length} travelers.`}>
-        <ul>
+        <ul className="flight-people">
           {travelers.filter((t) => on.includes(t.id)).map((t) => (
             <li key={t.id}><span aria-hidden="true"><Avatar name={t.name} size="sm" /></span>{t.name}</li>
           ))}
