@@ -12,7 +12,7 @@ apps/web/
                    Anything Cobalt (@q-labs/cobalt) already provides is imported, not rebuilt.
                    atoms/       Icon, CatPip, SourceChip, StageDot, VendorMark
                    molecules/   AirportField, ArrivalGroup, ArrivalTimeline, Avatars, BalanceRow, BudgetConversion, CategoryPips, DayTimeline, DestinationBlurb,
-                                ExpenseRow, Field, FilterChips, SegmentFields, SplitEditor,
+                                ExpenseRow, Block, Field, FilterChips, SegmentFields, SplitEditor,
                                 DocumentCard, EmptyState, ErrorState, FlightCard, FlightSegments, FlightStatus, ParsedCard, PhoneTripBar, ProgressRow,
                                 NoticeRegion, TripStat, WhoButton
                    organisms/   TripCard, KanbanBoard, YearRibbon, MetricsStrip, InsightsStrip, Sidebar,

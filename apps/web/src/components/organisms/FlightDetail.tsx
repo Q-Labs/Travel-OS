@@ -1,4 +1,4 @@
-import { useEffect, useId, useRef, useState, type ReactNode } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { Link } from 'react-router-dom';
 import { Avatar, Banner, Button } from '@q-labs/cobalt';
 import { useAirports } from '../../app/useAirports';
@@ -8,22 +8,11 @@ import { flightDate, flightState, formatDuration, journeyMinutes } from '../../l
 import { fmtDate } from '../../lib/utils';
 import type { Booking, Traveler, Trip } from '../../lib/types';
 import { Icon } from '../atoms/Icon';
+import { Block } from '../molecules/Block';
 import { FlightSegments } from '../molecules/FlightSegments';
 import { FlightStatus } from '../molecules/FlightStatus';
 import { BookingTravelersSheet } from './BookingTravelersSheet';
 import { FlightEditor } from './FlightEditor';
-
-/** One titled block of the page, with a button beside the title and a line under the content. */
-function Block({ title, action, foot, children }: { title: string; action?: ReactNode; foot?: string | null; children: ReactNode }) {
-  const id = useId();
-  return (
-    <section className="flight-block" aria-labelledby={id}>
-      <header><h4 id={id}>{title}</h4>{action}</header>
-      {children}
-      {foot && <p className="flight-foot">{foot}</p>}
-    </section>
-  );
-}
 
 /**
  * Everything about one flight (#79): each segment with its local times, the

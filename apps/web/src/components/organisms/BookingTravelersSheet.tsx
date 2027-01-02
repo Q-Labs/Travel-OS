@@ -9,13 +9,15 @@ import type { Booking, Traveler, Trip } from '../../lib/types';
 /**
  * The sheet that says who a booking is for, whatever kind it is (#78). It opens
  * with the current travelers ticked. Closing it changes nothing, and a save that
- * does not go through leaves the ticks as they are.
+ * does not go through leaves the ticks as they are. With `onApply`, for a booking
+ * that is not on the trip yet (#84), it hands the travelers over and saves nothing.
  */
-export function BookingTravelersSheet({ trip, booking, travelers, onClose }: {
+export function BookingTravelersSheet({ trip, booking, travelers, onApply, onClose }: {
   trip: Trip;
   booking: Booking;
   /** The people on the account, to name the ones who can be picked. */
   travelers: readonly Traveler[];
+  onApply?: (travelers: string[] | undefined) => void;
   onClose: () => void;
 }) {
   const { saveBookings, notify } = useApp();
@@ -39,6 +41,10 @@ export function BookingTravelersSheet({ trip, booking, travelers, onClose }: {
   const save = (e: React.FormEvent) => {
     e.preventDefault();
     if (picked.length === 0) setNobody(true);
+    else if (onApply) {
+      onApply(travelersToStore(picked, trip.travelers));
+      onClose();
+    }
     else void saving.submit();
   };
 
@@ -51,7 +57,7 @@ export function BookingTravelersSheet({ trip, booking, travelers, onClose }: {
       footer={
         <>
           <Button type="button" variant="ghost" onClick={onClose}>Cancel</Button>
-          <Button type="submit" form={formId} disabled={saving.pending}>{saving.pending ? 'Saving…' : 'Save'}</Button>
+          <Button type="submit" form={formId} disabled={saving.pending}>{saving.pending ? 'Saving…' : onApply ? 'Done' : 'Save'}</Button>
         </>
       }
     >

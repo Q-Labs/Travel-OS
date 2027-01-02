@@ -5,7 +5,7 @@ import { useApp } from '../../app/AppContext';
 import { notSavedMessage, useSubmit } from '../../app/useSubmit';
 import { loadAirports, type AirportIndex } from '../../lib/airports';
 import { addConnection, addReturn, draftFlight, draftProblems, flightsFromDraft, removeSegment, type DraftProblem, type FlightDraft, type SegmentDraft } from '../../lib/flightDraft';
-import type { DataError } from '../../lib/result';
+import { ok, type DataError } from '../../lib/result';
 import type { Booking, Trip } from '../../lib/types';
 import { Field } from '../molecules/Field';
 import { SegmentFields } from '../molecules/SegmentFields';
@@ -17,14 +17,19 @@ const NO_AIRPORTS: DataError = { code: 'offline', message: 'The airport list did
  * and for a new flight the way back. A save with problems lists them all and
  * moves focus to the list; one that does not go through keeps everything typed,
  * and pressing Save again sends the same ids (#80). Saving waits for the airport
- * list, because without it every time would lose its zone.
+ * list, because without it every time would lose its zone. With `read`, the
+ * flights an email held (#84), it hands them to `onApply` and saves nothing.
  */
-export function FlightEditor({ trip, flight, onClose }: { trip: Trip; flight?: Booking; onClose: () => void }) {
+export function FlightEditor({ trip, flight, read, onApply, onClose }: {
+  trip: Trip;
+  flight?: Booking;
+  onClose: () => void;
+} & ({ read: readonly Booking[]; onApply: (flights: Booking[]) => void } | { read?: undefined; onApply?: undefined })) {
   const { saveBookings, notify } = useApp();
   const currency = trip.budget_currency;
   const formId = useId();
   const airports = useAirports(true);
-  const [draft, setDraft] = useState(() => draftFlight(flight, currency));
+  const [draft, setDraft] = useState(() => draftFlight(read ?? flight, currency));
   // The airport list a save was last tried with. Problems show only after that, and go as they are fixed.
   const [checked, setChecked] = useState<AirportIndex | null>(null);
   const [listFailed, setListFailed] = useState(false);
@@ -56,10 +61,15 @@ export function FlightEditor({ trip, flight, onClose }: { trip: Trip; flight?: B
   }));
 
   const saving = useSubmit(
-    async () => saveBookings(trip.id, flightsFromDraft(latest.current, await loadAirports(), currency, flight && [flight])),
+    async () => {
+      const flights = flightsFromDraft(latest.current, await loadAirports(), currency, read ?? (flight && [flight]));
+      if (!onApply) return saveBookings(trip.id, flights);
+      onApply(flights);
+      return ok(undefined);
+    },
     () => {
       onClose();
-      notify('Saved.');
+      if (!onApply) notify('Saved.');
     },
   );
   const save = async (e: React.FormEvent) => {
@@ -82,12 +92,12 @@ export function FlightEditor({ trip, flight, onClose }: { trip: Trip; flight?: B
       open
       variant="responsive"
       className="long-sheet"
-      title={flight ? 'Edit flight' : 'Add a flight'}
+      title={read ? 'Edit details' : flight ? 'Edit flight' : 'Add a flight'}
       onClose={onClose}
       footer={
         <>
           <Button type="button" variant="ghost" onClick={onClose}>Cancel</Button>
-          <Button type="submit" form={formId} disabled={busy}>{busy ? 'Saving…' : 'Save flight'}</Button>
+          <Button type="submit" form={formId} disabled={busy}>{busy ? 'Saving…' : read ? 'Done' : 'Save flight'}</Button>
         </>
       }
     >
