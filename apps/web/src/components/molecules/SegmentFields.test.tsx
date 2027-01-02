@@ -42,6 +42,12 @@ describe('SegmentFields (#80)', () => {
     expect(screen.getByLabelText('Departure time')).toHaveAccessibleDescription(/Lisbon \((GMT|WET)\)/);
   });
 
+  it('names the day’s clock before a time is typed, and none for text that is not a code yet', () => {
+    show({ departTime: '', to: 'Porto' });
+    expect(screen.getByLabelText('Departure time')).toHaveAccessibleDescription('Local time in Lisbon (GMT+1)');
+    expect(screen.getByLabelText('Arrival time')).not.toHaveAccessibleDescription();
+  });
+
   it('reports each change as its own field', () => {
     show();
     for (const [label, field, value] of [
