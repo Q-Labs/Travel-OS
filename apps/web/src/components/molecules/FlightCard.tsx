@@ -1,4 +1,4 @@
-import { Badge, type BadgeProps } from '@q-labs/cobalt';
+import { Badge, Button, type BadgeProps } from '@q-labs/cobalt';
 import type { AirportIndex } from '../../lib/airports';
 import { travelersOn } from '../../lib/bookings';
 import { fmtMoneyIn } from '../../lib/currency';
@@ -23,7 +23,7 @@ const STATUS: Record<BookingStatus, { label: string; variant: BadgeProps['varian
  * `next`. A flight with a time missing reads "Needs review" and its status
  * can't be stepped, because only adding the time settles it.
  */
-export function FlightCard({ flight, trip, travelers, airports, next, onStep }: {
+export function FlightCard({ flight, trip, travelers, airports, next, onStep, onEdit }: {
   flight: Booking;
   trip: Pick<Trip, 'travelers' | 'budget_currency'>;
   /** The people on the account, to name the ones on this flight. */
@@ -32,6 +32,8 @@ export function FlightCard({ flight, trip, travelers, airports, next, onStep }: 
   /** The status a press moves to. */
   next: BookingStatus;
   onStep: () => void;
+  /** Opens the flight's editor. */
+  onEdit: () => void;
 }) {
   const on = travelersOn(flight, trip.travelers);
   const names = on.length === trip.travelers.length
@@ -60,6 +62,7 @@ export function FlightCard({ flight, trip, travelers, airports, next, onStep }: 
           {names}
         </span>
         <span className="flight-cost">{flight.cost ? fmtMoneyIn(flight.cost, trip.budget_currency) : 'No cost'}</span>
+        <Button type="button" variant="ghost" size="sm" aria-label={`Edit ${flight.title}`} onClick={onEdit}>Edit</Button>
       </footer>
     </article>
   );

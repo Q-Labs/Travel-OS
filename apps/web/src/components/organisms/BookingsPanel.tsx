@@ -1,6 +1,6 @@
-import { useEffect, useState } from 'react';
-import { Badge } from '@q-labs/cobalt';
-import { loadAirports, type AirportIndex } from '../../lib/airports';
+import { useState } from 'react';
+import { Badge, Button } from '@q-labs/cobalt';
+import { useAirports } from '../../app/useAirports';
 import { fmtMoneyIn } from '../../lib/currency';
 import { groupByLeg } from '../../lib/flights';
 import { fmtDate } from '../../lib/utils';
@@ -9,6 +9,7 @@ import { BOOKING_ICONS, Icon } from '../atoms/Icon';
 import { EmptyState } from '../molecules/EmptyState';
 import { FilterChips } from '../molecules/FilterChips';
 import { FlightCard } from '../molecules/FlightCard';
+import { FlightEditor } from './FlightEditor';
 
 const SOURCE_LABELS: Record<BookingSource | 'unknown', string> = {
   gmail: 'Gmail',
@@ -26,20 +27,11 @@ function nextBookingStatus(status: BookingStatus): BookingStatus {
   return 'todo';
 }
 
-/** The airport list, asked for only once `wanted`. Null until it has loaded; if it can't be, codes stand in for cities. */
-function useAirports(wanted: boolean): AirportIndex | null {
-  const [airports, setAirports] = useState<AirportIndex | null>(null);
-  useEffect(() => {
-    if (wanted) loadAirports().then(setAirports, () => {});
-  }, [wanted]);
-  return airports;
-}
-
 /**
  * A trip's bookings, filterable by category and by source: flights first,
  * grouped by leg of the trip, then everything else. Each booking has a control
  * that steps its status from to-do to pending to done and back round again.
- * Costs show in the trip's currency.
+ * Costs show in the trip's currency. Flights are added and edited here.
  */
 export function BookingsPanel({
   bookings,
@@ -55,6 +47,8 @@ export function BookingsPanel({
 }) {
   const [categoryFilter, setCategoryFilter] = useState<'all' | Booking['category']>('all');
   const [sourceFilter, setSourceFilter] = useState<'all' | BookingSource>('all');
+  // The flight the editor is open on: 'new' while one is being added, null while it is closed.
+  const [editing, setEditing] = useState<Booking | 'new' | null>(null);
   const airports = useAirports(bookings.some((booking) => Boolean(booking.segments?.length)));
 
   const visibleBookings = bookings.filter((booking) => {
@@ -70,20 +64,27 @@ export function BookingsPanel({
   const others = visibleBookings.filter((booking) => booking.category !== 'flight');
   const step = (booking: Booking) => onToggleStatus(trip.id, booking.id, nextBookingStatus(booking.status));
 
+  const add = <Button type="button" onClick={() => setEditing('new')}>Add a flight</Button>;
+  const editor = editing && <FlightEditor trip={trip} flight={editing === 'new' ? undefined : editing} onClose={() => setEditing(null)} />;
+
   if (!bookings.length) {
     return (
       <section className="trip-card bookings-panel">
         <h3 className="sr-only">Bookings</h3>
-        <EmptyState title="No bookings yet" body="Flights, stays and everything else you book for this trip show here." />
+        <EmptyState title="No bookings yet" body="Flights, stays and everything else you book for this trip show here.">{add}</EmptyState>
+        {editor}
       </section>
     );
   }
 
   return (
     <section className="trip-card bookings-panel">
-      <div className="section-heading">
-        <h3>Bookings</h3>
-        <p>Toggle booking progress and filter by category or source.</p>
+      <div className="bookings-header">
+        <div className="section-heading">
+          <h3>Bookings</h3>
+          <p>Toggle booking progress and filter by category or source.</p>
+        </div>
+        {add}
       </div>
       <div className="filter-row">
         <FilterChips
@@ -112,6 +113,7 @@ export function BookingsPanel({
               airports={airports}
               next={nextBookingStatus(flight.status)}
               onStep={() => step(flight)}
+              onEdit={() => setEditing(flight)}
             />
           ))}
         </section>
@@ -157,6 +159,7 @@ export function BookingsPanel({
           </div>
         </section>
       )}
+      {editor}
     </section>
   );
 }
