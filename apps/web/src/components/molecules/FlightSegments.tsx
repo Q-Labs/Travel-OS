@@ -59,7 +59,7 @@ export function FlightSegments({ segments, airports, clock }: {
   /** 12 or 24-hour; the device's setting when left out. */
   clock?: ClockSetting;
 }) {
-  if (!segments?.length) return <p className="no-segments">No flight details yet. Edit this flight to add its segments.</p>;
+  if (!segments?.length) return <p className="no-segments">No flight details yet. Add segments to see times and who lands when.</p>;
   return (
     <ol className="flight-segments">
       {segments.map((segment, i) => {

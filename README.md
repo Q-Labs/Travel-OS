@@ -5,7 +5,7 @@ A personal trip-management app — pipeline, inbox, calendar, budget, packing, a
 ## Features
 
 - **Pipeline** — Kanban board moving trips through Dreaming → Planning → Booked → Upcoming → Archived
-- **Trip detail tabs** — Overview, Itinerary, Bookings, Budget, Packing, Documents, Notes per trip. Bookings lists flights by leg of the trip, with each airport's local times, connections and who is on them; a flight is added or edited there by hand, with its connections and the way back
+- **Trip detail tabs** — Overview, Itinerary, Bookings, Budget, Packing, Documents, Notes per trip. Bookings lists flights by leg of the trip, with each airport's local times, connections and who is on them; a flight is added or edited there by hand, with its connections and the way back, and opens to everything about it: beside the list on a wide screen, in its place on a narrower one
 - **Expense ledger** — every expense as its own line on the trip's Budget tab: who paid, an equal, by-share or by-amount split, any currency at the rate for its day, who owes whom, and payments recorded as made (the app never moves money)
 - **Inbox** — forward a booking confirmation to your personal address and it is parsed, matched to a trip, and filed automatically
 - **Insights** — live weather, packing, passport-expiry and stale-trip nudges, regenerated daily

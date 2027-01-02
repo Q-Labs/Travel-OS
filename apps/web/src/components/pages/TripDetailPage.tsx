@@ -27,12 +27,12 @@ function TripSkeleton() {
 }
 
 /**
- * The page for one trip, found by the id in the URL. While the account loads it
+ * The page for one trip, found by the id in the URL, with one of its flights open when the URL names it. While the account loads it
  * shows a skeleton. An unknown id shows "Trip not found", and a trip with no detail row yet gets an empty one.
  */
 export function TripDetailPage() {
   const { trips, tripDetails, loading, today, travelers, expenses, settlements, ledgerError, updateTrip, togglePacked, toggleBookingStatus } = useApp();
-  const { tripId } = useParams() as { tripId: string };
+  const { tripId, flightId } = useParams() as { tripId: string; flightId?: string };
   const trip = findTripById(trips, tripId);
   const ledger = useMemo(
     () => (trip && !ledgerError ? ledgerFor(trip, expenses, settlements) : null),
@@ -49,6 +49,7 @@ export function TripDetailPage() {
       key={trip.id}
       trip={trip}
       tripId={tripId}
+      flightId={flightId}
       detail={tripDetails[tripId] ?? EMPTY_DETAIL}
       ledger={ledger}
       today={today}

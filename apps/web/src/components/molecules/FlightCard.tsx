@@ -1,4 +1,4 @@
-import { Button } from '@q-labs/cobalt';
+import { Link } from 'react-router-dom';
 import type { AirportIndex } from '../../lib/airports';
 import { travelersOn } from '../../lib/bookings';
 import { fmtMoneyIn } from '../../lib/currency';
@@ -16,7 +16,11 @@ import { FlightStatus } from './FlightStatus';
  * `next`. A flight with a time missing reads "Needs review" and its status
  * can't be stepped, because only adding the time settles it.
  */
-export function FlightCard({ flight, trip, travelers, airports, next, onStep, onEdit }: {
+export function FlightCard({ to, open = false, flight, trip, travelers, airports, next, onStep }: {
+  /** The flight's own address, which its title links to. */
+  to: string;
+  /** Whether that is the flight open beside the list. */
+  open?: boolean;
   flight: Booking;
   trip: Pick<Trip, 'travelers' | 'budget_currency'>;
   /** The people on the account, to name the ones on this flight. */
@@ -25,8 +29,6 @@ export function FlightCard({ flight, trip, travelers, airports, next, onStep, on
   /** The status a press moves to. */
   next: BookingStatus;
   onStep: () => void;
-  /** Opens the flight's editor. */
-  onEdit: () => void;
 }) {
   const on = travelersOn(flight, trip.travelers);
   const names = on.length === trip.travelers.length
@@ -40,7 +42,7 @@ export function FlightCard({ flight, trip, travelers, airports, next, onStep, on
       <header>
         <span className="flight-mark" aria-hidden="true">{flight.segments?.[0]?.carrier || <Icon.Plane />}</span>
         <div className="flight-name">
-          <h5>{flight.title}</h5>
+          <h5><Link id={`flight-${flight.id}`} to={to} aria-current={open || undefined}>{flight.title}</Link></h5>
           <p>{facts.filter(Boolean).join(' · ')}</p>
         </div>
         {timeMissing ? status : (
@@ -54,7 +56,6 @@ export function FlightCard({ flight, trip, travelers, airports, next, onStep, on
           {names}
         </span>
         <span className="flight-cost">{flight.cost ? fmtMoneyIn(flight.cost, trip.budget_currency) : 'No cost'}</span>
-        <Button type="button" variant="ghost" size="sm" aria-label={`Edit ${flight.title}`} onClick={onEdit}>Edit</Button>
       </footer>
     </article>
   );

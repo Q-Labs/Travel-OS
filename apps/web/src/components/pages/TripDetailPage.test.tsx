@@ -1,13 +1,23 @@
 import { fireEvent, render, screen, within } from '@testing-library/react';
-import { MemoryRouter, Route, Routes } from 'react-router-dom';
+import { MemoryRouter, Route, Routes, useNavigate } from 'react-router-dom';
 import { expect, it } from 'vitest';
 import { AppProvider, type InitialAppData } from '../../app/AppContext';
 import { TripDetailPage } from './TripDetailPage';
 
+/** The browser's own back button. */
+function Back() {
+  const navigate = useNavigate();
+  return <button onClick={() => navigate(-1)}>Browser back</button>;
+}
+
 const show = (tripId: string, initial: InitialAppData = {}) => render(
   <MemoryRouter initialEntries={[`/app/trip/${tripId}`]}>
     <AppProvider initial={initial}>
-      <Routes><Route path="/app/trip/:tripId" element={<TripDetailPage />} /></Routes>
+      <Routes>
+        <Route path="/app/trip/:tripId" element={<TripDetailPage />} />
+        <Route path="/app/trip/:tripId/flight/:flightId" element={<TripDetailPage />} />
+      </Routes>
+      <Back />
     </AppProvider>
   </MemoryRouter>,
 );
@@ -31,9 +41,54 @@ it('adds the first flight of a trip with nothing stored yet, then edits it (#80)
   expect(card).toHaveTextContent('NH 9');
   expect(card).toHaveTextContent('Needs review');
 
-  fireEvent.click(within(card).getByRole('button', { name: /^Edit / }));
+  fireEvent.click(within(card).getByRole('link', { name: 'New York to Tokyo' }));
+  fireEvent.click(screen.getByRole('button', { name: 'Edit' }));
   type('Flight number', 'NH 10');
   fireEvent.click(screen.getByRole('button', { name: 'Save flight' }));
-  expect(await screen.findByText('NH 10')).toBeInTheDocument();
-  expect(screen.getAllByRole('article')).toHaveLength(1);
+  expect(await screen.findAllByText('NH 10')).toHaveLength(2); // in the list and in the flight's own view
+});
+
+it('opens a flight beside the list, and goes back to the card it was opened from (#79)', () => {
+  show('tr-lisbon');
+  fireEvent.click(screen.getByRole('tab', { name: /Bookings/ }));
+  fireEvent.click(screen.getByRole('link', { name: 'EWR → LIS' }));
+  expect(screen.getByRole('heading', { level: 3, name: 'EWR → LIS' })).toHaveFocus();
+  expect(screen.getByRole('link', { name: 'EWR → LIS' })).toHaveAttribute('aria-current', 'true');
+  fireEvent.click(screen.getByRole('link', { name: 'All bookings' }));
+  expect(screen.queryByRole('region', { name: 'On this flight' })).not.toBeInTheDocument();
+  expect(screen.getByRole('link', { name: 'EWR → LIS' })).toHaveFocus();
+});
+
+it('opens a flight from its address on the Bookings tab, and closes it when another tab is picked', () => {
+  show('tr-lisbon/flight/bk-lisbon-1');
+  expect(screen.getByRole('tab', { name: /Bookings/ })).toHaveAttribute('aria-selected', 'true');
+  expect(screen.getByRole('region', { name: 'On this flight' })).toBeInTheDocument();
+  fireEvent.click(screen.getByRole('tab', { name: /Packing/ }));
+  expect(screen.getByRole('tab', { name: /Packing/ })).toHaveAttribute('aria-selected', 'true');
+  expect(screen.queryByRole('region', { name: 'On this flight' })).not.toBeInTheDocument();
+});
+
+it('opens the flight again when the browser goes back to it from another tab', () => {
+  show('tr-lisbon/flight/bk-lisbon-1');
+  fireEvent.click(screen.getByRole('tab', { name: /Packing/ }));
+  fireEvent.click(screen.getByRole('button', { name: 'Browser back' }));
+  expect(screen.getByRole('tab', { name: /Bookings/ })).toHaveAttribute('aria-selected', 'true');
+  expect(screen.getByRole('region', { name: 'On this flight' })).toBeInTheDocument();
+});
+
+it('closes an editor left open when the browser goes back to another flight, so neither can overwrite the other', () => {
+  show('tr-lisbon/flight/bk-lisbon-1');
+  fireEvent.click(screen.getByRole('link', { name: 'LIS → EWR' }));
+  fireEvent.click(screen.getByRole('button', { name: 'Edit' }));
+  expect(screen.getByRole('dialog', { name: 'Edit flight' })).toBeInTheDocument();
+  fireEvent.click(screen.getByRole('button', { name: 'Browser back', hidden: true }));
+  expect(screen.getByRole('heading', { level: 3, name: 'EWR → LIS' })).toBeInTheDocument();
+  expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
+});
+
+it('says so when the flight is not on the trip', () => {
+  show('tr-lisbon/flight/bk-gone');
+  expect(screen.getByText('This flight is not on the trip any more.')).toBeInTheDocument();
+  fireEvent.click(screen.getByRole('link', { name: 'All bookings' }));
+  expect(screen.queryByText('This flight is not on the trip any more.')).not.toBeInTheDocument();
 });

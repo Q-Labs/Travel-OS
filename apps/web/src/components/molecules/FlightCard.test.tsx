@@ -1,4 +1,5 @@
 import { fireEvent, render, screen, within } from '@testing-library/react';
+import { MemoryRouter } from 'react-router-dom';
 import { describe, expect, it, vi } from 'vitest';
 import { TRAVELERS } from '../../lib/data';
 import type { Booking } from '../../lib/types';
@@ -12,9 +13,8 @@ const flight: Booking = {
   }],
 };
 const onStep = vi.fn();
-const onEdit = vi.fn();
 const show = (over: Partial<Booking> = {}) => {
-  render(<FlightCard flight={{ ...flight, ...over }} trip={{ travelers: ['t1', 't2', 't5'], budget_currency: 'USD' }} travelers={TRAVELERS} airports={null} next="todo" onStep={onStep} onEdit={onEdit} />);
+  render(<FlightCard to="/flight/bk-1" flight={{ ...flight, ...over }} trip={{ travelers: ['t1', 't2', 't5'], budget_currency: 'USD' }} travelers={TRAVELERS} airports={null} next="todo" onStep={onStep} />, { wrapper: MemoryRouter });
   return screen.getByRole('article', { name: 'Lisbon to Porto' });
 };
 
@@ -45,9 +45,8 @@ describe('FlightCard (#77)', () => {
     expect(within(card).queryByRole('button', { name: /^Set/ })).not.toBeInTheDocument();
   });
 
-  it('can be edited', () => {
-    fireEvent.click(within(show()).getByRole('button', { name: 'Edit Lisbon to Porto' }));
-    expect(onEdit).toHaveBeenCalledOnce();
+  it('leads to everything about the flight', () => {
+    expect(within(show()).getByRole('link', { name: 'Lisbon to Porto' })).toHaveAttribute('href', '/flight/bk-1');
   });
 
   it('says what a flight added by hand still lacks', () => {

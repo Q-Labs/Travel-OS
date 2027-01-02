@@ -80,7 +80,7 @@ describe('FlightSegments (#77)', () => {
 
   it('holds the place of a flight with no segments', () => {
     show(undefined);
-    expect(screen.getByText('No flight details yet. Edit this flight to add its segments.')).toBeInTheDocument();
+    expect(screen.getByText('No flight details yet. Add segments to see times and who lands when.')).toBeInTheDocument();
     expect(screen.queryByRole('list')).not.toBeInTheDocument();
   });
 });
