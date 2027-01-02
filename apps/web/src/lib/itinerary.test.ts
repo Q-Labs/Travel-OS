@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { dayItems, tripDays } from './itinerary';
+import { changeActivity, dayItems, tripDays } from './itinerary';
 import type { Activity, Booking, ItineraryDay, Segment } from './types';
 
 const LIS = 'Europe/Lisbon';
@@ -119,5 +119,27 @@ describe('tripDays (#82)', () => {
     const undated = { start_date: null, end_date: null };
     expect(tripDays(undated, [], [])).toEqual([]);
     expect(tripDays(undated, [plan(day)], [out])).toEqual([{ date: '2026-09-12', number: null }, { date: day, number: null }]);
+  });
+});
+
+describe('changeActivity (#262)', () => {
+  const walk = { title: 'Walk', time: '10:00' };
+  const swim = { title: 'Swim' };
+  const day = (on: string, activities: Activity[], summary = '') => ({ day: 1, date: on, summary, activities });
+
+  it('changes one of them on that day alone, and leaves a second just like it', () => {
+    const days = [day('2026-09-13', [walk]), day('2026-09-14', [swim, walk, walk])];
+    expect(changeActivity(days, '2026-09-14', { time: '10:00', title: 'Walk' }, swim)).toEqual([days[0], day('2026-09-14', [swim, swim, walk])]);
+  });
+
+  it('removes it, and the day too once nothing is left to say about it', () => {
+    expect(changeActivity([day('2026-09-14', [walk, swim])], '2026-09-14', walk, null)).toEqual([day('2026-09-14', [swim])]);
+    expect(changeActivity([day('2026-09-14', [walk])], '2026-09-14', walk, null)).toEqual([]);
+    expect(changeActivity([day('2026-09-14', [walk], 'Beach day')], '2026-09-14', walk, null)).toEqual([day('2026-09-14', [], 'Beach day')]);
+  });
+
+  it('is null when it is not there as it was', () => {
+    expect(changeActivity([day('2026-09-14', [walk])], '2026-09-14', { ...walk, time: '11:00' }, null)).toBeNull();
+    expect(changeActivity([day('2026-09-14', [walk])], '2026-09-15', walk, null)).toBeNull();
   });
 });

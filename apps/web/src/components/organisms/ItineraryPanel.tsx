@@ -3,12 +3,12 @@ import { Button, SegmentedControl } from '@q-labs/cobalt';
 import { useAirports } from '../../app/useAirports';
 import { isoDate } from '../../lib/clock';
 import { dayItems, tripDays } from '../../lib/itinerary';
-import type { Traveler, Trip, TripDetail } from '../../lib/types';
+import type { Activity, Traveler, Trip, TripDetail } from '../../lib/types';
 import { fmtDate } from '../../lib/utils';
 import { Icon } from '../atoms/Icon';
 import { DayTimeline } from '../molecules/DayTimeline';
 import { EmptyState } from '../molecules/EmptyState';
-import { AddActivitySheet } from './AddActivitySheet';
+import { ActivitySheet } from './ActivitySheet';
 import { ArrivalsPanel } from './ArrivalsPanel';
 
 type View = 'days' | 'arrivals';
@@ -28,7 +28,8 @@ export function ItineraryPanel({ trip, detail, travelers, today }: {
 }) {
   const [view, setView] = useState<View>('days');
   const [picked, setPicked] = useState(() => isoDate(today));
-  const [adding, setAdding] = useState(false);
+  /** The sheet that is open: empty to add, or holding what is being changed. */
+  const [sheet, setSheet] = useState<{ activity?: Activity } | null>(null);
   const { itinerary, bookings } = detail;
   const airports = useAirports(bookings.some((booking) => Boolean(booking.segments?.length)));
   const days = tripDays(trip, itinerary, bookings);
@@ -39,8 +40,8 @@ export function ItineraryPanel({ trip, detail, travelers, today }: {
     const { date, number } = days[index];
     const { timed, unplaced } = dayItems(date, itinerary, bookings, trip.travelers);
     const summary = itinerary.find((d) => d.date === date)?.summary;
-    const add = <Button type="button" onClick={() => setAdding(true)}>Add to this day</Button>;
-    const lines = { trip, travelers, airports };
+    const add = <Button type="button" onClick={() => setSheet({})}>Add to this day</Button>;
+    const lines = { trip, travelers, airports, onEdit: (activity: Activity) => setSheet({ activity }) };
     return (
       <>
         <div className="day-nav">
@@ -62,7 +63,7 @@ export function ItineraryPanel({ trip, detail, travelers, today }: {
         {timed.length || unplaced.length
           ? <div className="day-add">{add}</div>
           : <EmptyState title="Nothing planned for this day" body="Flights and bookings show here on their own. Add anything else by hand.">{add}</EmptyState>}
-        {adding && <AddActivitySheet tripId={trip.id} date={date} onClose={() => setAdding(false)} />}
+        {sheet && <ActivitySheet tripId={trip.id} date={date} activity={sheet.activity} onClose={() => setSheet(null)} />}
       </>
     );
   };

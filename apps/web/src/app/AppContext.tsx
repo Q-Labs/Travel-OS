@@ -29,6 +29,7 @@ import { priced, spentByTrip, stillNeedsRate } from '../lib/ledger';
 import { fail, type DataError, type Result } from '../lib/result';
 import type { AccentKey } from '../lib/accents';
 import { holderFromEmail, initialsOf, removalBlock, travelerUsage, unreadableBlock, withHolder } from '../lib/travelers';
+import { changeActivity as changedItinerary } from '../lib/itinerary';
 import type { Activity, Booking, BookingStatus, Expense, InboxItem, Insight, Settlement, Traveler, Trip, TripDetail, TripStage } from '../lib/types';
 import { useAccountData, type Account, type AccountPort, type Op } from './useAccountData';
 
@@ -104,6 +105,8 @@ type AppActions = {
   saveBookings: (tripId: string, bookings: Booking[]) => Promise<Result<void>>;
   /** Adds something to one day of a trip's itinerary, and the day too if the itinerary does not have it. A failure is left to the sheet to show. */
   addActivity: (tripId: string, date: string, activity: Activity) => Promise<Result<void>>;
+  /** Changes one thing on a day from what it was to `now`, or removes it when that is null. Refused when it no longer reads as it was, so a change made elsewhere is never overwritten. */
+  changeActivity: (tripId: string, date: string, was: Activity, now: Activity | null) => Promise<Result<void>>;
   dismissInsight: (id: string) => void;
   dismissInboxItem: (id: string) => void;
   /** Takes a reviewed email out of the inbox. A failure is left to the screen to show. */
@@ -384,6 +387,11 @@ export function AppProvider({ children, initial }: { children: React.ReactNode; 
         : [...itinerary, { day: itinerary.length + 1, date, summary: '', activities: [activity] }],
     }));
 
+  const changeActivity = (tripId: string, date: string, was: Activity, now: Activity | null) =>
+    changedItinerary(tripDetails[tripId]?.itinerary ?? [], date, was, now)
+      ? saveDetail(tripId, ({ itinerary }) => ({ itinerary: changedItinerary(itinerary, date, was, now) ?? itinerary }))
+      : Promise.resolve(fail('invalid', 'It has changed since you opened it. Close this and open it again.'));
+
   // The ledger's actions are each one write to one row (decision 0004). The
   // screen that takes the action shows its own error, so the page does not.
   const saveExpense = (expense: Expense) =>
@@ -458,7 +466,7 @@ export function AppProvider({ children, initial }: { children: React.ReactNode; 
         ledgerLoading: data.ledgerLoading || (initial?.ledgerLoading ?? false),
         reloadLedger: () => void data.reloadLedger(),
         saveExpense, priceExpense, removeExpense, recordPayment, removePayment, unconfirmedPayments,
-        moveStage, updateTrip, addTrip, togglePacked, toggleBookingStatus, saveBookings, addActivity,
+        moveStage, updateTrip, addTrip, togglePacked, toggleBookingStatus, saveBookings, addActivity, changeActivity,
         dismissInsight, dismissInboxItem, removeInboxItem,
         setSearch, toggleCategoryFilter,
         setTheme, setAccent, setDensity, setShowInsights,

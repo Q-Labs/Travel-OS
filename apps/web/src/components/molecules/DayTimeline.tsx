@@ -5,7 +5,7 @@ import { fmtMoneyIn } from '../../lib/currency';
 import { cityOf, formatDuration } from '../../lib/flights';
 import type { DayItem } from '../../lib/itinerary';
 import { describeTime } from '../../lib/time';
-import type { Traveler, Trip } from '../../lib/types';
+import type { Activity, Traveler, Trip } from '../../lib/types';
 import { BOOKING_ICONS, Icon } from '../atoms/Icon';
 import { Avatars } from './Avatars';
 
@@ -22,13 +22,14 @@ function wordsFor(item: DayItem, airports: AirportIndex | null, currency: string
   return [`${number} ${does}`, `${segment.from} › ${segment.to}`];
 }
 
-/** A day's flights, bookings and activities down one line, in the order given (#82). Each shows its local time and zone, or a dash when it has none. A flight leads to its own view. */
-export function DayTimeline({ items, trip, travelers, airports }: {
+/** A day's flights, bookings and activities down one line, in the order given (#82). Each shows its local time and zone, or a dash when it has none. A flight leads to its own view, and an activity opens to be changed (#262). */
+export function DayTimeline({ items, trip, travelers, airports, onEdit }: {
   items: readonly DayItem[];
   trip: Pick<Trip, 'id' | 'travelers' | 'budget_currency'>;
   /** The people on the account, to name the ones on each booking. */
   travelers: readonly Traveler[];
   airports: AirportIndex | null;
+  onEdit: (activity: Activity) => void;
 }) {
   return (
     <ol className="day-timeline">
@@ -51,7 +52,9 @@ export function DayTimeline({ items, trip, travelers, airports }: {
               {written ?? <><span className="sr-only">No time set</span><span aria-hidden="true">–</span></>}
               {time.zone && <small>{time.zone}</small>}
             </span>
-            {flight ? <Link className="day-item-body" to={`/app/trip/${trip.id}/flight/${item.booking!.id}`}>{body}</Link> : <div className="day-item-body">{body}</div>}
+            {flight && <Link className="day-item-body" to={`/app/trip/${trip.id}/flight/${item.booking!.id}`}>{body}</Link>}
+            {item.booking && !flight && <div className="day-item-body">{body}</div>}
+            {item.activity && <button type="button" className="day-item-body" aria-label={`Edit ${title}`} onClick={() => onEdit(item.activity)}>{body}<Icon.ChevronRight aria-hidden="true" /></button>}
           </li>
         );
       })}

@@ -90,6 +90,25 @@ export function dayItems(date: string, itinerary: readonly ItineraryDay[], booki
   };
 }
 
+const sameActivity = (a: Activity, b: Activity) =>
+  a.title === b.title && a.time === b.time && a.location === b.location && a.cost === b.cost && a.duration === b.duration;
+
+/**
+ * The itinerary with one activity changed to `now`, or removed when that is
+ * null. Activities have no id, so the one meant is the first on that day that
+ * still reads as it did (`was`); two that read the same are interchangeable.
+ * Null when there is none, because it was changed or removed elsewhere. A day
+ * with nothing left on it and no summary goes too.
+ */
+export function changeActivity(itinerary: readonly ItineraryDay[], date: string, was: Activity, now: Activity | null): ItineraryDay[] | null {
+  const at = itinerary.findIndex((d) => d.date === date && d.activities.some((a) => sameActivity(a, was)));
+  if (at < 0) return null;
+  const day = itinerary[at];
+  const activities = [...day.activities];
+  activities.splice(activities.findIndex((a) => sameActivity(a, was)), 1, ...(now ? [now] : []));
+  return itinerary.flatMap((d, i) => (i !== at ? [d] : activities.length || d.summary ? [{ ...d, activities }] : []));
+}
+
 /** A day to show, and its number counted from the trip's first, or null outside the trip's dates. */
 export type TripDay = { date: string; number: number | null };
 

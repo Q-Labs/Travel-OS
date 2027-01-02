@@ -75,6 +75,13 @@ function AddToDay({ tripId, date }: { tripId: string; date: string }) {
   return <button onClick={() => void addActivity(tripId, date, { title: 'Walk' }).then((r) => setMessage(r.ok ? 'planned' : r.error.message))}>{message}</button>;
 }
 
+function MoveWalk() {
+  const { tripDetails, changeActivity } = useApp();
+  const [message, setMessage] = useState('');
+  const change = (title: string) => void changeActivity('tr-b', '2027-03-02', { title }, { title: 'Walk', time: '10:00' }).then((r) => setMessage(r.ok ? 'changed' : r.error.message));
+  return <><button onClick={() => change('Walk')}>time the walk</button><button onClick={() => change('Swim')}>time the swim</button>{message} {JSON.stringify(tripDetails['tr-b']?.itinerary)}</>;
+}
+
 function RemoveTv9() {
   const { removeTraveler } = useApp();
   const [message, setMessage] = useState('not tried');
@@ -113,6 +120,7 @@ async function signIn(unreadable: Unreadable[], opts: { tripsFail?: boolean; tra
       <AddFlight tripId="tr-b" />
       <AddToDay tripId="tr-a" date="2027-03-02" />
       <AddToDay tripId="tr-b" date="2027-03-02" />
+      <MoveWalk />
       <LoadError />
       <RemoveTv9 />
     </AppProvider>,
@@ -157,6 +165,18 @@ describe('editing a trip whose stored detail had something left out', () => {
     await userEvent.click(screen.getByText('plan 2027-03-02 of tr-b'));
     expect(await screen.findByText('planned')).toBeInTheDocument();
     expect(db.upsertTripDetail).toHaveBeenCalledWith('u1', 'tr-b', { itinerary: [{ day: 1, date: '2027-03-02', summary: '', activities: [{ title: 'Walk' }] }] });
+  });
+
+  it('changes what is on a day, and never saves over something that is no longer there (#262)', async () => {
+    await signIn([]);
+    await userEvent.click(screen.getByText('plan 2027-03-02 of tr-b'));
+    await screen.findByText('planned');
+    await userEvent.click(screen.getByText('time the swim'));
+    expect(await screen.findByText(/It has changed since you opened it/)).toBeInTheDocument();
+    expect(db.upsertTripDetail).toHaveBeenCalledTimes(1);
+    await userEvent.click(screen.getByText('time the walk'));
+    expect(await screen.findByText(/^changed/)).toBeInTheDocument();
+    expect(db.upsertTripDetail).toHaveBeenLastCalledWith('u1', 'tr-b', { itinerary: [{ day: 1, date: '2027-03-02', summary: '', activities: [{ title: 'Walk', time: '10:00' }] }] });
   });
 
   it('changes the booking with that id, not one that looks the same, and sends the bookings alone (#76)', async () => {

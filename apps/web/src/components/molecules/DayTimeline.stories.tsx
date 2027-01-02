@@ -1,4 +1,5 @@
 import type { Meta, StoryObj } from '@storybook/react-vite';
+import { fn } from 'storybook/test';
 import { TRAVELERS } from '../../lib/data';
 import { dayItems } from '../../lib/itinerary';
 import { arrivalFlights, arrivalsTrip, arrivalVan } from '../../storybook/arrivals';
@@ -12,7 +13,7 @@ const day = dayItems(date, [{ day: 2, date, summary: '', activities: [
 
 const meta = {
   component: DayTimeline,
-  args: { items: day.timed, trip: { ...arrivalsTrip, budget_currency: 'USD' }, travelers: TRAVELERS, airports: null },
+  args: { items: day.timed, trip: { ...arrivalsTrip, budget_currency: 'USD' }, travelers: TRAVELERS, airports: null, onEdit: fn() },
 } satisfies Meta<typeof DayTimeline>;
 export default meta;
 type Story = StoryObj<typeof meta>;
