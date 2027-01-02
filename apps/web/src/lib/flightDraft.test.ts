@@ -17,7 +17,7 @@ const filled = (over: Partial<SegmentDraft> = {}, draft: FlightDraft = draftFlig
   }] }] };
 };
 const messages = (draft: FlightDraft) => draftProblems(draft, airports, 'USD').map((p) => p.message);
-const save = (draft: FlightDraft, editing?: Booking) => flightsFromDraft(draft, airports, 'USD', editing);
+const save = (draft: FlightDraft, editing?: Booking) => flightsFromDraft(draft, airports, 'USD', editing && [editing]);
 
 describe('a new flight', () => {
   it('becomes one booking, named by its cities, with local times and zones', () => {
@@ -171,5 +171,12 @@ describe('draftProblems', () => {
     expect(messages(draft)).toEqual(['This leaves before the flight before it lands. Check the dates and times.']);
     next.from = 'MUC'; // another airport: the day may differ
     expect(messages(draft)).toEqual([]);
+  });
+
+  it('opens every flight an email held, and keeps what the form does not show on each (#84)', () => {
+    const trip = [booking, { ...booking, id: 'bk-back', cost: 0, source: 'email' as const, travelers: ['t2'] }];
+    const draft = draftFlight(trip, 'USD');
+    expect(draft.flights.map((f) => f.bookingId)).toEqual([booking.id, 'bk-back']);
+    expect(flightsFromDraft(draft, airports, 'USD', trip)).toEqual(trip);
   });
 });
