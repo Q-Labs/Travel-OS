@@ -10,6 +10,7 @@ import type { Booking, Traveler, Trip } from '../../lib/types';
 import { Icon } from '../atoms/Icon';
 import { FlightSegments } from '../molecules/FlightSegments';
 import { FlightStatus } from '../molecules/FlightStatus';
+import { BookingTravelersSheet } from './BookingTravelersSheet';
 import { FlightEditor } from './FlightEditor';
 
 /** One titled block of the page, with a button beside the title and a line under the content. */
@@ -31,6 +32,7 @@ function Block({ title, action, foot, children }: { title: string; action?: Reac
  */
 export function FlightDetail({ flight, trip, travelers }: { flight: Booking; trip: Trip; travelers: readonly Traveler[] }) {
   const [editing, setEditing] = useState(false);
+  const [assigning, setAssigning] = useState(false);
   const airports = useAirports(Boolean(flight.segments?.length));
   // Opening a flight is a change of page: focus goes to its title, so a screen reader starts there.
   const title = useRef<HTMLHeadingElement>(null);
@@ -79,13 +81,18 @@ export function FlightDetail({ flight, trip, travelers }: { flight: Booking; tri
           <div><dt>Cost</dt><dd>{flight.cost ? fmtMoneyIn(flight.cost, trip.budget_currency) : 'No cost'}</dd></div>
         </dl>
       </Block>
-      <Block title="On this flight" foot={on.length === trip.travelers.length ? 'Everyone on the trip.' : `${on.length} of ${trip.travelers.length} travelers.`}>
+      <Block
+        title="On this flight"
+        foot={on.length === trip.travelers.length ? 'Everyone on the trip.' : `${on.length} of ${trip.travelers.length} travelers.`}
+        action={<Button type="button" variant="ghost" size="sm" aria-label="Change who is on this flight" onClick={() => setAssigning(true)}>Change</Button>}
+      >
         <ul className="flight-people">
           {travelers.filter((t) => on.includes(t.id)).map((t) => (
             <li key={t.id}><span aria-hidden="true"><Avatar name={t.name} size="sm" /></span>{t.name}</li>
           ))}
         </ul>
       </Block>
+      {assigning && <BookingTravelersSheet trip={trip} booking={flight} travelers={travelers} onClose={() => setAssigning(false)} />}
       {editing && <FlightEditor trip={trip} flight={flight} onClose={() => setEditing(false)} />}
     </article>
   );
