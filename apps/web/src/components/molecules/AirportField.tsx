@@ -18,12 +18,15 @@ export function AirportField({
   label,
   value,
   onChange,
+  error,
   load = loadAirports,
 }: {
   label: string;
   /** What is in the field: a code once one is picked, or whatever was typed. */
   value: string;
   onChange: (value: string) => void;
+  /** What is wrong with the field, shown under it. */
+  error?: string;
   load?: () => Promise<AirportIndex>;
 }) {
   const id = useId();
@@ -79,6 +82,8 @@ export function AirportField({
         aria-autocomplete="list"
         aria-activedescendant={showList ? `${id}-${active}` : undefined}
         autoComplete="off"
+        aria-invalid={error !== undefined}
+        aria-describedby={error ? `${id}-error` : undefined}
         value={value}
         placeholder="Code, city or airport name"
         onFocus={ensureLoaded}
@@ -110,8 +115,9 @@ export function AirportField({
           </li>
         ))}
       </ul>
+      {error && <p id={`${id}-error`} className="field-error" role="alert">{error}</p>}
       {failed && <p className="airport-note" role="status">The airport list could not be loaded. What you typed is kept.</p>}
-      {lookup && !lookup.known && <p className="airport-note" role="status">Unknown airport. {lookup.reason}</p>}
+      {lookup && !lookup.known && !error && <p className="airport-note" role="status">Unknown airport. {lookup.reason}</p>}
     </div>
   );
 }
