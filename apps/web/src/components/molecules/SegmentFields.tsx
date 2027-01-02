@@ -1,16 +1,16 @@
 import type { HTMLInputTypeAttribute } from 'react';
 import { Button, Input } from '@q-labs/cobalt';
-import type { AirportIndex } from '../../lib/airports';
+import { normalizeCode, type AirportIndex } from '../../lib/airports';
 import type { DraftProblem, SegmentDraft } from '../../lib/flightDraft';
 import { zoneLabel } from '../../lib/time';
 import { AirportField } from './AirportField';
 import { Field } from './Field';
 
-/** Whose clock a time is on, such as "Local time in Lisbon (GMT+1)". The zone's name depends on the day, so it waits for one. */
-function zoneHint(code: string, date: string, airports: AirportIndex | null): string | null {
-  const airport = airports?.byCode.get(code);
+/** Whose clock a time is on, such as "Local time in Lisbon (GMT+1)". The zone's name depends on the day, and around a clock change on the time, so it waits for a day. */
+function zoneHint(code: string, date: string, clock: string, airports: AirportIndex | null): string | null {
+  const airport = airports?.byCode.get(normalizeCode(code) ?? '');
   if (!airport) return null;
-  const zone = zoneLabel({ local: `${date}T12:00`, zone: airport.zone });
+  const zone = zoneLabel({ local: `${date}T${clock || '12:00'}`, zone: airport.zone });
   return `Local time in ${airport.city}${zone ? ` (${zone})` : ''}`;
 }
 
@@ -62,11 +62,11 @@ export function SegmentFields({ legend, segment, problems, airports, onChange, o
       <AirportField label="To" value={segment.to} error={problemOf('to')} onChange={(to) => onChange({ to })} />
       <div className="field-pair field-pair-even">
         {input('departDate', 'Departure date', 'date')}
-        {input('departTime', 'Departure time', 'time', zoneHint(segment.from, segment.departDate, airports))}
+        {input('departTime', 'Departure time', 'time', zoneHint(segment.from, segment.departDate, segment.departTime, airports))}
       </div>
       <div className="field-pair field-pair-even">
         {input('arriveDate', 'Arrival date', 'date')}
-        {input('arriveTime', 'Arrival time', 'time', zoneHint(segment.to, segment.arriveDate, airports))}
+        {input('arriveTime', 'Arrival time', 'time', zoneHint(segment.to, segment.arriveDate, segment.arriveTime, airports))}
       </div>
     </fieldset>
   );
