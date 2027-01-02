@@ -149,7 +149,7 @@ describe('InboxReview (#84)', () => {
       const before = booked.travelers;
       booked.travelers = ['t2'];
       open({ ...repeat, passengers });
-      expect(block('Travelers').queryAllByText(/its travelers stay as they are/)).toHaveLength(travelers[0] === 't2' ? 1 : 0);
+      expect(screen.queryAllByText(/its travelers stay as they are/)).toHaveLength(travelers[0] === 't2' ? 1 : 0);
       press('Replace the existing one');
       await waitFor(() => expect(onFiled).toHaveBeenCalled());
       booked.travelers = before;
