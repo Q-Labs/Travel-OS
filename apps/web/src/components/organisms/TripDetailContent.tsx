@@ -93,6 +93,12 @@ export function TripDetailContent({
     window.localStorage.setItem(tabKey(tripId), tab);
   }, [tab, tripId]);
 
+  // A flight is on the Bookings tab, also when the browser goes back to it from another tab.
+  const [shownFlight, setShownFlight] = useState(flightId);
+  if (flightId !== shownFlight) {
+    setShownFlight(flightId);
+    if (flightId) setTab('bookings');
+  }
   // Closing a flight puts focus, and the page, back on the card it was opened from.
   const lastFlight = useRef(flightId);
   useEffect(() => {
