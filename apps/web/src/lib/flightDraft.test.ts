@@ -17,7 +17,7 @@ const filled = (over: Partial<SegmentDraft> = {}, draft: FlightDraft = draftFlig
   }] }] };
 };
 const messages = (draft: FlightDraft) => draftProblems(draft, airports, 'USD').map((p) => p.message);
-const save = (draft: FlightDraft, editing?: Booking) => flightsFromDraft(draft, airports, 'USD', editing);
+const save = (draft: FlightDraft, editing?: Booking) => flightsFromDraft(draft, airports, 'USD', editing && [editing]);
 
 describe('a new flight', () => {
   it('becomes one booking, named by its cities, with local times and zones', () => {
@@ -94,6 +94,13 @@ describe('editing a flight', () => {
     expect(save(draftFlight(booking, 'USD'), booking)).toEqual([booking]);
   });
 
+  it('opens every flight an email held, and keeps what the form does not show on each (#84)', () => {
+    const trip = [booking, { ...booking, id: 'bk-back', cost: 0, source: 'email' as const, travelers: ['t2'] }];
+    const draft = draftFlight(trip, 'USD');
+    expect(draft.flights.map((f) => f.bookingId)).toEqual([booking.id, 'bk-back']);
+    expect(flightsFromDraft(draft, airports, 'USD', trip)).toEqual(trip);
+  });
+
   it('follows the route in its title, unless the title is the traveler’s own', () => {
     const toFrankfurt = (b: Booking) => save(filled({ to: 'FRA' }, draftFlight(b, 'USD')), b)[0].title;
     expect(toFrankfurt(booking)).toBe('Newark to Frankfurt');
@@ -105,6 +112,7 @@ describe('editing a flight', () => {
     const draft = draftFlight(bare, 'USD');
     expect(draft).toMatchObject({ airline: '', confirmation: '', cost: '' });
     expect(draft.flights[0].segments).toMatchObject([{ number: '', departDate: '2026-09-16' }]);
+    expect(draftFlight({ ...bare, travel_date: undefined }).flights[0].segments).toMatchObject([{ departDate: '' }]);
     expect(save(filled({}, draft), bare)[0]).toMatchObject({ id: 'bk-1', title: 'Porto hop', status: 'pending' });
   });
 

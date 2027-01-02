@@ -56,7 +56,7 @@ export function FlightEditor({ trip, flight, onClose }: { trip: Trip; flight?: B
   }));
 
   const saving = useSubmit(
-    async () => saveBookings(trip.id, flightsFromDraft(latest.current, await loadAirports(), currency, flight)),
+    async () => saveBookings(trip.id, flightsFromDraft(latest.current, await loadAirports(), currency, flight && [flight])),
     () => {
       onClose();
       notify('Saved.');

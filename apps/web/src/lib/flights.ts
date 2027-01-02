@@ -65,6 +65,11 @@ export function cityOf(code: string, airports: AirportIndex | null): string {
   return airports?.byCode.get(code)?.city ?? code;
 }
 
+/** A flight's route in words, such as `Newark to Lisbon`. */
+export function routeOf(segments: readonly Segment[], airports: AirportIndex | null): string {
+  return `${cityOf(segments[0].from, airports)} to ${cityOf(segments[segments.length - 1].to, airports)}`;
+}
+
 /** The day a flight leaves, on the departure airport's calendar, or the booking's own date before it has segments. Null when neither is known. */
 export function flightDate({ segments, travel_date }: Pick<Booking, 'segments' | 'travel_date'>): string | null {
   return segments?.[0]?.departs?.local.slice(0, 10) || travel_date || null;

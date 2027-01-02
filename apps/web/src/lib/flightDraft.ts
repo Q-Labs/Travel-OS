@@ -5,7 +5,7 @@
  */
 import { normalizeCode, type AirportIndex } from './airports.ts';
 import { minorDigits, parseAmount } from './currency.ts';
-import { cityOf } from './flights.ts';
+import { routeOf } from './flights.ts';
 import { newId } from './ids.ts';
 import { toInstant } from './time.ts';
 import type { Booking, Segment } from './types.ts';
@@ -43,16 +43,20 @@ function draftSegment({ id, carrier, number, from, to, departs, arrives }: Segme
   return { id, number: [carrier, number].filter(Boolean).join(' '), from, to, departDate, departTime, arriveDate, arriveTime };
 }
 
-/** Starts the form empty, or from a flight that is being edited. Ids are made here, once, so pressing Save twice never adds a flight twice. */
-export function draftFlight(booking?: Booking, currency = 'USD'): FlightDraft {
+/** Starts the form empty, or from a flight that is being edited, or from every flight an email held (#84). Ids are made here, once, so pressing Save twice never adds a flight twice. */
+export function draftFlight(from: Booking | readonly Booking[] = [], currency = 'USD'): FlightDraft {
+  const bookings = [from].flat();
+  const booking: Booking | undefined = bookings[0];
   return {
     airline: booking?.vendor ?? '',
     confirmation: booking?.confirmation ?? '',
     cost: booking?.cost ? booking.cost.toFixed(minorDigits(currency)) : '',
-    flights: [{
-      bookingId: booking?.id ?? newId('bk'),
-      segments: booking?.segments?.length ? booking.segments.map(draftSegment) : [blankSegment({ departDate: booking?.travel_date ?? '' })],
-    }],
+    flights: booking
+      ? bookings.map(({ id, segments, travel_date }) => ({
+        bookingId: id,
+        segments: segments?.length ? segments.map(draftSegment) : [blankSegment({ departDate: travel_date ?? '' })],
+      }))
+      : [{ bookingId: newId('bk'), segments: [blankSegment()] }],
   };
 }
 
@@ -135,22 +139,21 @@ export function draftProblems(draft: FlightDraft, airports: AirportIndex, curren
 }
 
 /**
- * The bookings the form becomes, for a form with no problems. `editing` is the
- * flight it started from: everything the form doesn't show, such as who is on
- * it, is kept. The cost goes on the first flight alone, so a return doesn't
+ * The bookings the form becomes, for a form with no problems. `editing` holds the
+ * flights it started from: everything the form doesn't show, such as who is on
+ * one, is kept. The cost goes on the first flight alone, so a return doesn't
  * count it twice. A new flight without a confirmation code is still to book.
  */
-export function flightsFromDraft(draft: FlightDraft, airports: AirportIndex, currency: string, editing?: Booking): Booking[] {
-  const route = (segments: Segment[]) => `${cityOf(segments[0].from, airports)} to ${cityOf(segments[segments.length - 1].to, airports)}`;
+export function flightsFromDraft(draft: FlightDraft, airports: AirportIndex, currency: string, editing: readonly Booking[] = []): Booking[] {
   const confirmation = draft.confirmation.trim() || undefined;
   return draft.flights.map(({ bookingId, segments: typed }, i) => {
     const segments = typed.map((s) => segmentFrom(s, airports));
-    const before = i === 0 ? editing : undefined;
-    const ownTitle = before && !(before.segments?.length && before.title === route(before.segments));
+    const before = editing.find((b) => b.id === bookingId);
+    const ownTitle = before && !(before.segments?.length && before.title === routeOf(before.segments, airports));
     return {
       ...(before ?? { category: 'flight', status: confirmation ? 'done' : 'todo', source: 'manual' }),
       id: bookingId,
-      title: ownTitle ? before.title : route(segments),
+      title: ownTitle ? before.title : routeOf(segments, airports),
       vendor: draft.airline.trim() || undefined,
       confirmation,
       cost: i === 0 ? parseAmount(draft.cost, currency) ?? 0 : 0,
