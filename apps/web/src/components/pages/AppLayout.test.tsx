@@ -309,8 +309,6 @@ describe('route components', () => {
     fireEvent.click(screen.getByRole('button', { name: /Review bookings/i }));
     expect(screen.getByRole('tab', { name: /Bookings/i })).toHaveAttribute('aria-selected', 'true');
 
-    fireEvent.click(screen.getByRole('button', { name: /All categories/i }));
-    fireEvent.click(screen.getByRole('button', { name: /All sources/i }));
     fireEvent.click(screen.getByRole('button', { name: /Set EWR → LIS to todo/i }));
 
     fireEvent.click(screen.getByRole('tab', { name: /Overview/i }));
