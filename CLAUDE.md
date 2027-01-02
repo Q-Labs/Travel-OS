@@ -16,7 +16,7 @@ apps/web/
                                 DocumentCard, EmptyState, ErrorState, FlightCard, FlightSegments, FlightStatus, ParsedCard, PhoneTripBar, ProgressRow,
                                 NoticeRegion, TripStat, WhoButton
                    organisms/   TripCard, KanbanBoard, YearRibbon, MetricsStrip, InsightsStrip, Sidebar,
-                                Topbar, InboxRow, ArrivalsPanel, BookingsPanel, TripDetailContent, LedgerPanel (the Budget tab: BudgetPanel,
+                                Topbar, InboxRow, InboxReview, ArrivalsPanel, BookingsPanel, TripDetailContent, LedgerPanel (the Budget tab: BudgetPanel,
                                 ExpensesPanel, BalancesPanel and their sheets), ExpenseEditor, BookingTravelersSheet, FlightDetail, FlightEditor, ItineraryPanel, AddActivitySheet, DeleteExpenseSheet,
                                 BookingPickerSheet, AddTripModal, IntegrationsModal, TweaksPanel
                    templates/   AuthLayout (signed-out frame); the signed-in frame is Cobalt's DashboardLayout
