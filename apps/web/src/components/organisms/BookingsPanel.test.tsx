@@ -1,4 +1,5 @@
 import { fireEvent, render, screen, within } from '@testing-library/react';
+import { MemoryRouter } from 'react-router-dom';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { loadAirports } from '../../lib/airports';
 import { TRAVELERS, TRIPS, TRIP_DETAILS } from '../../lib/data';
@@ -17,7 +18,7 @@ const toPorto: Booking = {
 };
 const onToggleStatus = vi.fn();
 const show = (bookings: Booking[]) =>
-  render(<BookingsPanel bookings={bookings} trip={trip} travelers={TRAVELERS} onToggleStatus={onToggleStatus} />);
+  render(<BookingsPanel bookings={bookings} trip={trip} travelers={TRAVELERS} onToggleStatus={onToggleStatus} />, { wrapper: MemoryRouter });
 const card = (name: string) => screen.getByRole('article', { name });
 
 beforeEach(() => onToggleStatus.mockReset());
