@@ -92,6 +92,7 @@ export function groupByLeg(flights: Booking[], trip: Pick<Trip, 'start_date' | '
     const place = (): [key: string, title: string] => {
       if (!date) return ['undated', 'Date not known'];
       // On a one-day trip both ways leave on the same day; the one that goes back to where the day began is the way home.
+      if (start && start === end && (!origin || !to)) return [date, 'During the trip'];
       if (end && date >= end && (start !== end || to === origin)) return ['home', 'Getting home'];
       if (start && date <= start) return ['there', 'Getting there'];
       if (!from || !to) return [date, 'During the trip'];

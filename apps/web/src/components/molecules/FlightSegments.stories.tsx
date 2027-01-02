@@ -23,6 +23,8 @@ export const OneSegment: Story = {};
 export const Connection: Story = { args: { segments: [first, second] } };
 /** Under 90 minutes between flights. */
 export const ShortConnection: Story = { args: { segments: [first, { ...second, departs: berlin('2026-09-13T08:20') }] } };
+/** Lands at one airport and leaves from another. */
+export const ChangeOfAirport: Story = { args: { segments: [first, { ...second, from: 'MUC' }] } };
 /** The day is known but neither time is. */
 export const TimesNotKnown: Story = { args: { segments: [porto] } };
 /** The same on a 320px phone, where nothing may overlap. */
