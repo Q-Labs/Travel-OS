@@ -107,6 +107,8 @@ type AppActions = {
   dismissInsight: (id: string) => void;
   dismissInboxItem: (id: string) => void;
   assignInboxItem: (id: string) => void;
+  /** Takes a reviewed email out of the inbox. A failure is left to the screen to show. */
+  removeInboxItem: (id: string) => Promise<Result<void>>;
   setSearch: (q: string) => void;
   toggleCategoryFilter: (key: string) => void;
   setTheme: (v: 'light' | 'dark') => void;
@@ -427,13 +429,13 @@ export function AppProvider({ children, initial }: { children: React.ReactNode; 
       apply: (acct) => ({ ...acct, insights: acct.insights.filter((i) => i.id !== id) }),
     }));
 
-  const removeInboxItem = (id: string) =>
-    void commit(() => ({
-      run: (uid) => deleteInboxItem(uid, id),
-      apply: (acct) => ({ ...acct, inbox: acct.inbox.filter((i) => i.id !== id) }),
-    }));
-  const dismissInboxItem = removeInboxItem;
-  const assignInboxItem = removeInboxItem;
+  const inboxItemGone = (id: string) => () => ({
+    run: (uid: string) => deleteInboxItem(uid, id),
+    apply: (acct: Account) => ({ ...acct, inbox: acct.inbox.filter((i) => i.id !== id) }),
+  });
+  const removeInboxItem = (id: string) => commit(inboxItemGone(id), { quiet: true });
+  const dismissInboxItem = (id: string) => void commit(inboxItemGone(id));
+  const assignInboxItem = dismissInboxItem;
 
   const toggleCategoryFilter = (key: string) =>
     setCategoryFilter((f) => (f.includes(key) ? f.filter((x) => x !== key) : [...f, key]));
@@ -459,7 +461,7 @@ export function AppProvider({ children, initial }: { children: React.ReactNode; 
         reloadLedger: () => void data.reloadLedger(),
         saveExpense, priceExpense, removeExpense, recordPayment, removePayment, unconfirmedPayments,
         moveStage, updateTrip, addTrip, togglePacked, toggleBookingStatus, saveBookings, addActivity,
-        dismissInsight, dismissInboxItem, assignInboxItem,
+        dismissInsight, dismissInboxItem, removeInboxItem, assignInboxItem,
         setSearch, toggleCategoryFilter,
         setTheme, setAccent, setDensity, setShowInsights,
         setTweaksOpen, setShowModal, setShowIntegrations,

@@ -1,4 +1,4 @@
-import { fmtMoney } from '../../lib/utils';
+import { fmtMoneyIn, HOME_CURRENCY } from '../../lib/currency';
 import type { ParsedInbox } from '../../lib/types';
 import { BOOKING_ICONS, Icon } from '../atoms/Icon';
 
@@ -12,7 +12,7 @@ export function ParsedCard({ parsed }: { parsed: ParsedInbox }) {
         <strong style={{ fontSize: 13.5 }}>{parsed.title}</strong>
         {parsed.cost > 0 && (
           <span style={{ marginLeft: 'auto', fontSize: 13, color: 'var(--ink-2)' }}>
-            {fmtMoney(parsed.cost)}
+            {fmtMoneyIn(parsed.cost, parsed.currency ?? HOME_CURRENCY)}
           </span>
         )}
       </div>
