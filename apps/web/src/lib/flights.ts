@@ -83,6 +83,7 @@ export function groupByLeg(flights: Booking[], trip: Pick<Trip, 'start_date' | '
       if (dayA !== dayB) return dayA < dayB ? -1 : 1;
       return a.at === b.at ? 0 : a.at - b.at;
     });
+  const oneDay = Boolean(start) && start === end;
   const origin = sorted[0]?.flight.segments?.[0]?.from;
 
   const legs = new Map<string, FlightLeg>();
@@ -92,8 +93,8 @@ export function groupByLeg(flights: Booking[], trip: Pick<Trip, 'start_date' | '
     const place = (): [key: string, title: string] => {
       if (!date) return ['undated', 'Date not known'];
       // On a one-day trip both ways leave on the same day; the one that goes back to where the day began is the way home.
-      if (start && start === end && (!origin || !to)) return [date, 'During the trip'];
-      if (end && date >= end && (start !== end || to === origin)) return ['home', 'Getting home'];
+      if (oneDay && date === start && (!origin || !to)) return [date, 'During the trip'];
+      if (end && date >= end && (!oneDay || date > end || to === origin)) return ['home', 'Getting home'];
       if (start && date <= start) return ['there', 'Getting there'];
       if (!from || !to) return [date, 'During the trip'];
       return [`${date} ${from} ${to}`, `${cityOf(from, airports)} to ${cityOf(to, airports)}`];
