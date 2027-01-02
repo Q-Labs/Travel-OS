@@ -76,6 +76,16 @@ it('opens the flight again when the browser goes back to it from another tab', (
   expect(screen.getByRole('region', { name: 'On this flight' })).toBeInTheDocument();
 });
 
+it('closes an editor left open when the browser goes back to another flight, so neither can overwrite the other', () => {
+  show('tr-lisbon/flight/bk-lisbon-1');
+  fireEvent.click(screen.getByRole('link', { name: 'LIS → EWR' }));
+  fireEvent.click(screen.getByRole('button', { name: 'Edit' }));
+  expect(screen.getByRole('dialog', { name: 'Edit flight' })).toBeInTheDocument();
+  fireEvent.click(screen.getByRole('button', { name: 'Browser back', hidden: true }));
+  expect(screen.getByRole('heading', { level: 3, name: 'EWR → LIS' })).toBeInTheDocument();
+  expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
+});
+
 it('says so when the flight is not on the trip', () => {
   show('tr-lisbon/flight/bk-gone');
   expect(screen.getByText('This flight is not on the trip any more.')).toBeInTheDocument();
