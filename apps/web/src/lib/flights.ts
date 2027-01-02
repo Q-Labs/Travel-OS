@@ -53,6 +53,12 @@ export function flightState({ segments }: Pick<Booking, 'segments'>): FlightStat
   return segments.every((s) => known(s.departs) && known(s.arrives)) ? 'complete' : 'time-unknown';
 }
 
+/** From the first departure to the last arrival, or null when it can't be known or there is a stay in the middle, which makes it two journeys. */
+export function journeyMinutes(segments: readonly Segment[]): number | null {
+  if (!segments.length || segments.some((s, i) => i > 0 && connectionBetween(segments[i - 1], s).kind === 'stay')) return null;
+  return minutesBetween(segments[0].departs, segments[segments.length - 1].arrives);
+}
+
 /** The city of an airport code, or the code itself while the list is loading or when it does not have it. */
 export function cityOf(code: string, airports: AirportIndex | null): string {
   return airports?.byCode.get(code)?.city ?? code;

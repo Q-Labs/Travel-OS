@@ -388,11 +388,11 @@ apps/web/
                    atoms/       Icon, CatPip, SourceChip, StageDot, VendorMark
                    molecules/   AirportField, Avatars, BalanceRow, BudgetConversion, CategoryPips, DestinationBlurb,
                                 ExpenseRow, Field, FilterChips, SegmentFields, SplitEditor,
-                                DocumentCard, EmptyState, ErrorState, FlightCard, FlightSegments, ParsedCard, PhoneTripBar, ProgressRow,
+                                DocumentCard, EmptyState, ErrorState, FlightCard, FlightSegments, FlightStatus, ParsedCard, PhoneTripBar, ProgressRow,
                                 NoticeRegion, TripStat
                    organisms/   TripCard, KanbanBoard, YearRibbon, MetricsStrip, InsightsStrip, Sidebar,
                                 Topbar, InboxRow, BookingsPanel, TripDetailContent, LedgerPanel (the Budget tab: BudgetPanel,
-                                ExpensesPanel, BalancesPanel and their sheets), ExpenseEditor, FlightEditor, DeleteExpenseSheet,
+                                ExpensesPanel, BalancesPanel and their sheets), ExpenseEditor, FlightDetail, FlightEditor, DeleteExpenseSheet,
                                 BookingPickerSheet, AddTripModal, IntegrationsModal, TweaksPanel
                    templates/   AuthLayout (signed-out frame); the signed-in frame is Cobalt's DashboardLayout
                    pages/       one per route: Pipeline, Inbox, Calendar, Archive, TripDetail,

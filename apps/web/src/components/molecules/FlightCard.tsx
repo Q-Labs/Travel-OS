@@ -1,4 +1,4 @@
-import { Badge, Button, type BadgeProps } from '@q-labs/cobalt';
+import { Button } from '@q-labs/cobalt';
 import type { AirportIndex } from '../../lib/airports';
 import { travelersOn } from '../../lib/bookings';
 import { fmtMoneyIn } from '../../lib/currency';
@@ -8,14 +8,7 @@ import type { Booking, BookingStatus, Traveler, Trip } from '../../lib/types';
 import { Icon } from '../atoms/Icon';
 import { Avatars } from './Avatars';
 import { FlightSegments } from './FlightSegments';
-
-const STATUS: Record<BookingStatus, { label: string; variant: BadgeProps['variant'] }> = {
-  done: { label: 'Confirmed', variant: 'active' },
-  pending: { label: 'Pending', variant: 'info' },
-  todo: { label: 'To book', variant: 'default' },
-  parsing: { label: 'Reading', variant: 'default' },
-  needs_review: { label: 'Needs review', variant: 'warning' },
-};
+import { FlightStatus } from './FlightStatus';
 
 /**
  * One flight on the Bookings tab: what it is, its segments, who is on it in
@@ -40,8 +33,7 @@ export function FlightCard({ flight, trip, travelers, airports, next, onStep, on
     ? 'Everyone'
     : travelers.filter((t) => on.includes(t.id)).map((t) => t.name).join(', ');
   const timeMissing = flightState(flight) === 'time-unknown';
-  const { label, variant } = STATUS[timeMissing ? 'needs_review' : flight.status];
-  const status = <Badge variant={variant}>{label}</Badge>;
+  const status = <FlightStatus flight={flight} />;
   const facts = [flight.vendor || 'Airline not set', flight.confirmation, fmtDate(flightDate(flight))];
   return (
     <article className="flight-card" aria-label={flight.title}>
