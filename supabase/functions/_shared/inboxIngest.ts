@@ -1,10 +1,12 @@
 import { z } from 'zod';
 import { extractInboxToken, normalizeInboundEmail } from '../../../apps/web/src/lib/inboundEmail.ts';
+import { loadAirports } from '../../../apps/web/src/lib/airports.ts';
 import { bookingSourceSchema } from '../../../apps/web/src/lib/schemas.ts';
 import type { Result } from '../../../apps/web/src/lib/result.ts';
+import type { ParsedInbox, Segment } from '../../../apps/web/src/lib/types.ts';
 import { buildPrompt, type TripOffer } from './emailPrompt.ts';
 import type { ModelProvider, ModelReply } from './modelProvider.ts';
-import { parseModelReply, REVIEW_THRESHOLD } from './parseModelReply.ts';
+import { locatedSegments, parseModelReply, reviewReading, type LocatedSegment } from './parseModelReply.ts';
 import { secretsMatch } from './secret.ts';
 
 /** An inbox item as it is first written: the email, not yet read. */
@@ -23,8 +25,10 @@ export type ItemUpdate =
   | { status: 'needs_review'; note: string }
   | {
       status: 'parsed' | 'needs_review';
+      /** Why it waits for review, when it is more than the model not being sure. */
+      note?: string;
       vendor: string;
-      parsed: { type: string; title: string; dates: string; cost: number; confirmation: string | null };
+      parsed: ParsedInbox;
       suggested_trip: string | null;
       suggested_confidence: number;
     };
@@ -271,8 +275,9 @@ async function readEmail({
   if (!checked.ok) return { status: 'needs_review', note: checked.error.message };
 
   const { data } = checked;
+  const segments = await storedSegments(locatedSegments(data), id);
   return {
-    status: data.suggested_confidence >= REVIEW_THRESHOLD ? 'parsed' : 'needs_review',
+    ...reviewReading(data),
     vendor: data.vendor,
     parsed: {
       type: data.type,
@@ -280,9 +285,33 @@ async function readEmail({
       dates: data.dates,
       // The stored shape has no "unknown" cost; an email without a price is 0 for the person to fix on review.
       cost: data.cost ?? 0,
+      ...(data.currency && { currency: data.currency }),
       confirmation: data.confirmation,
+      ...(data.type === 'flight' && data.passengers.length > 0 && { passengers: data.passengers }),
+      ...(segments.length > 0 && { segments }),
     },
     suggested_trip: data.suggested_trip,
     suggested_confidence: data.suggested_confidence,
   };
+}
+
+/**
+ * The flights as the app stores them: each time as the ticket prints it, with the
+ * zone of its airport from the same list the app uses (decision 0008). An airport
+ * the list does not know has no zone. The ids come from the item's, so they are
+ * the same whoever reads the item.
+ */
+async function storedSegments(read: LocatedSegment[], id: string): Promise<Segment[]> {
+  if (!read.length) return [];
+  const airports = await loadAirports();
+  const time = (local: string | null, code: string) => ({ local: local ?? '', zone: airports.byCode.get(code)?.zone ?? null });
+  return read.map(({ carrier, number, from, to, departs, arrives }, i) => ({
+    id: `${id}-${i + 1}`,
+    ...(carrier && { carrier }),
+    ...(number && { number }),
+    from,
+    to,
+    departs: time(departs, from),
+    arrives: time(arrives, to),
+  }));
 }

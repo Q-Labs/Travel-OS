@@ -97,6 +97,8 @@ describe('judging the flights that were read (#83)', () => {
 
   it('passes a time the email left out that was read as unknown', () => {
     expect(judge(flights, outcomeOf(reading({ segments: [one] }), ['tr-a']))).toEqual({ pass: true, failures: [] });
+    const neither: EvalCase = { ...flights, expect: { filed: 'no', segments: ['JFK unknown > OAX unknown'] } };
+    expect(judge(neither, outcomeOf(reading({ segments: [{ ...one, departs: null }] }), ['tr-a'])).pass).toBe(true);
   });
 
   it('fails a guessed time, and a reply with no reading, even in review', () => {

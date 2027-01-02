@@ -247,7 +247,7 @@ describe('one inbox item per email', () => {
     expect(entry.updates).toEqual([{
       status: 'parsed',
       vendor: 'American Airlines',
-      parsed: { type: 'flight', title: 'AA123 JFK→LAX', dates: '2026-05-02', cost: 350, confirmation: 'ABC123' },
+      parsed: { type: 'flight', title: 'AA123 JFK→LAX', dates: '2026-05-02', cost: 350, confirmation: 'ABC123', segments: expect.any(Array) },
       suggested_trip: 'tr-oaxaca',
       suggested_confidence: 0.92,
     }]);
@@ -479,9 +479,8 @@ describe('a flight confirmation (#83)', () => {
   });
 
   it('stores a hotel as it did before, whatever the model says of flights', async () => {
-    const hotel = { vendor: 'Hotel Azul', type: 'lodging', title: 'Hotel Azul, 7 nights', dates: '2–9 May 2026', cost: 900, confirmation: 'HZ1' };
-    const { update } = await stored({ ...READ, ...hotel, currency: null });
-    const { vendor: _vendor, ...parsed } = hotel;
+    const parsed = { type: 'lodging', title: 'Hotel Azul, 7 nights', dates: '2–9 May 2026', cost: 900, confirmation: 'HZ1' };
+    const { update } = await stored({ ...READ, ...parsed, vendor: 'Hotel Azul', currency: null });
     expect(update).toMatchObject({ status: 'parsed', vendor: 'Hotel Azul' });
     expect(update.parsed).toEqual(parsed);
   });

@@ -12,7 +12,37 @@
       { "id": "tr-oaxaca", "destination": "Oaxaca", "country": "Mexico", "start_date": "2026-05-02", "end_date": "2026-05-09", "stage": "booked" },
       { "id": "tr-lisbon", "destination": "Lisbon", "country": "Portugal", "start_date": "2026-09-12", "end_date": "2026-09-20", "stage": "planning" }
     ],
-    "expect": { "filed": "yes", "type": "flight", "trip": "tr-oaxaca" }
+    "expect": { "filed": "yes", "type": "flight", "trip": "tr-oaxaca", "segments": ["JFK 2026-05-02T08:15 > OAX 2026-05-02T12:40"] }
+  },
+  {
+    "id": "flight-connection",
+    "kind": "booking",
+    "why": "Two segments with an overnight landing and 12-hour times: each must be read as printed, never converted (#83).",
+    "email": {
+      "subject": "Booking details | Departure: 12 September 2026 | EWR-LIS",
+      "from": "online@booking.lufthansa.com",
+      "text": "Booking code: K8WQ3Z\nPassengers: EMERSON/AVERY, EMERSON/RILEY\n\nLH 411  Newark (EWR) - Frankfurt (FRA)\nSat 12 Sep 2026 5:55 PM - Sun 13 Sep 2026 7:25 AM\n\nLH 1166  Frankfurt (FRA) - Lisbon (LIS)\nSun 13 Sep 2026 9:20 AM - 11:15 AM\n\nTotal price: USD 1,836.00"
+    },
+    "trips": [
+      { "id": "tr-oaxaca", "destination": "Oaxaca", "country": "Mexico", "start_date": "2026-05-02", "end_date": "2026-05-09", "stage": "booked" },
+      { "id": "tr-lisbon", "destination": "Lisbon", "country": "Portugal", "start_date": "2026-09-12", "end_date": "2026-09-20", "stage": "planning" }
+    ],
+    "expect": { "filed": "yes", "type": "flight", "trip": "tr-lisbon", "segments": ["EWR 2026-09-12T17:55 > FRA 2026-09-13T07:25", "FRA 2026-09-13T09:20 > LIS 2026-09-13T11:15"] }
+  },
+  {
+    "id": "flight-no-time",
+    "kind": "booking",
+    "why": "The email gives the day and says the times will follow: they must be read as not known, and the item must wait for review (#83).",
+    "email": {
+      "subject": "Your TAP reservation is confirmed",
+      "from": "noreply@flytap.com",
+      "text": "Reservation P4MM2X\nTP 1687 Lisbon (LIS) to Funchal (FNC)\nDate: 16 September 2026\nDeparture and arrival times will be confirmed by email.\nTotal: EUR 84.00"
+    },
+    "trips": [
+      { "id": "tr-oaxaca", "destination": "Oaxaca", "country": "Mexico", "start_date": "2026-05-02", "end_date": "2026-05-09", "stage": "booked" },
+      { "id": "tr-lisbon", "destination": "Lisbon", "country": "Portugal", "start_date": "2026-09-12", "end_date": "2026-09-20", "stage": "planning" }
+    ],
+    "expect": { "filed": "no", "type": "flight", "segments": ["LIS 2026-09-16 > FNC unknown"] }
   },
   {
     "id": "lodging-clean",

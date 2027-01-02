@@ -118,7 +118,7 @@ describe('the flights in a reply (#83)', () => {
   const withSegment = (over: object) => ({ ...REPLY, segments: [{ ...flight, ...over }] });
 
   it('reads a reply that says nothing of flights, names or a currency as having none', () => {
-    const { segments: _s, passengers: _p, currency: _c, ...rest } = REPLY;
+    const rest = { ...REPLY, segments: undefined, passengers: undefined, currency: undefined };
     expect(parse(rest)).toMatchObject({ ok: true, data: { segments: [], passengers: [], currency: null } });
     expect(parse({ ...rest, segments: null, passengers: null })).toMatchObject({ ok: true, data: { segments: [], passengers: [] } });
   });

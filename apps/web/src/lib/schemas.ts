@@ -219,8 +219,14 @@ export const parsedInboxSchema = z.object({
   title: z.string(),
   dates: z.string(),
   cost: z.number(),
+  /** The currency `cost` is in, when the email said. It need not be the trip's. */
+  currency: currencyCode.optional(),
   confirmation: z.string().nullable(),
   note: z.string().optional(),
+  /** The names on the ticket, as printed. */
+  passengers: z.array(z.string()).optional(),
+  /** A flight's segments (#83). A time the email did not give is empty. */
+  segments: z.array(segmentSchema).optional(),
 });
 
 // ── Domain objects, as the app holds and saves them ──────────────────────────

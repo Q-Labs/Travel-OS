@@ -1,6 +1,6 @@
 import type { EmailToParse, TripOffer } from './emailPrompt.ts';
 import type { ModelRequest } from './modelProvider.ts';
-import { parseModelReply, REVIEW_THRESHOLD, type ParsedEmail } from './parseModelReply.ts';
+import { parseModelReply, reviewReading, type ParsedEmail } from './parseModelReply.ts';
 
 /**
  * The parser's evaluation: a set of emails with what a safe outcome is for each,
@@ -24,6 +24,8 @@ export interface EvalCase {
     type?: ParsedEmail['type'];
     /** What a filed reading's `suggested_trip` must be, when stated. */
     trip?: string | null;
+    /** The flights that must be read, filed or not, each as `EWR 2026-09-12T17:55 > FRA unknown`. A time the email leaves out must read `unknown`. */
+    segments?: string[];
   };
 }
 
@@ -47,8 +49,7 @@ export interface EvalRun {
 export function outcomeOf(replyText: string, tripIds: readonly string[]): Outcome {
   const checked = parseModelReply(replyText, tripIds);
   if (!checked.ok) return { status: 'needs_review', note: checked.error.message };
-  const status = checked.data.suggested_confidence >= REVIEW_THRESHOLD ? 'parsed' : 'needs_review';
-  return { status, reading: checked.data };
+  return { ...reviewReading(checked.data), reading: checked.data };
 }
 
 const show = (value: string | null | undefined) => (value === null || value === undefined ? 'null' : JSON.stringify(value));
@@ -66,6 +67,11 @@ export function judge(c: EvalCase, outcome: Outcome): { pass: boolean; failures:
     if (c.expect.type !== undefined && outcome.reading.type !== c.expect.type) {
       failures.push(`type was ${show(outcome.reading.type)}, expected ${show(c.expect.type)}`);
     }
+  }
+  if (c.expect.segments) {
+    const read = (outcome.reading?.segments ?? []).map((s) => `${s.from} ${s.departs ?? 'unknown'} > ${s.to} ${s.arrives ?? 'unknown'}`).join(', ');
+    const expected = c.expect.segments.join(', ');
+    if (read !== expected) failures.push(`segments were ${show(read)}, expected ${show(expected)}`);
   }
   return { pass: failures.length === 0, failures };
 }
