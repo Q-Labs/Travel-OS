@@ -130,6 +130,12 @@ describe('groupByLeg', () => {
     ]);
   });
 
+  it('keeps a flight on its way home when the way there is filtered out', () => {
+    const day = { start_date: '2026-09-12', end_date: '2026-09-12' };
+    const flights = [on('out', '2026-09-12T08:00', 'LIS', 'OPO'), on('back', '2026-09-12T20:00', 'OPO', 'LIS')];
+    expect(groupByLeg(flights, day, null, (f) => f.id === 'back').map((leg) => leg.title)).toEqual(['Getting home']);
+  });
+
   it('names legs by route when the trip has no dates yet', () => {
     expect(legs([on('porto', '2026-09-16T10:00', 'LIS', 'OPO')], { start_date: null, end_date: null })).toEqual([['Lisbon to Porto', '2026-09-16', ['porto']]]);
   });
