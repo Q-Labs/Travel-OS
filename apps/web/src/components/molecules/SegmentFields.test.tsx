@@ -36,6 +36,12 @@ describe('SegmentFields (#80)', () => {
     expect(screen.getByLabelText('Arrival time')).not.toHaveAccessibleDescription();
   });
 
+  it('names the clock in force at the time typed, for a code typed in any case', () => {
+    // Lisbon's clocks go forward at 01:00 on this day, so 00:30 is still winter time.
+    show({ from: ' lis', departDate: '2026-03-29', departTime: '00:30' });
+    expect(screen.getByLabelText('Departure time')).toHaveAccessibleDescription(/Lisbon \((GMT|WET)\)/);
+  });
+
   it('reports each change as its own field', () => {
     show();
     for (const [label, field, value] of [
