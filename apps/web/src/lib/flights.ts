@@ -76,13 +76,14 @@ export type FlightLeg = { key: string; title: string; date: string | null; fligh
 export function groupByLeg(flights: Booking[], trip: Pick<Trip, 'start_date' | 'end_date'>, airports: AirportIndex | null): FlightLeg[] {
   const { start_date: start, end_date: end } = trip;
   const sorted = flights
-    // '~' sorts after every digit, so a flight with no date comes last; one with no time comes after the timed ones that day.
-    .map((flight) => ({ flight, date: flightDate(flight), at: toInstant(flight.segments?.[0]?.departs) ?? Infinity }))
-    .sort((a, b) => {
-      const [dayA, dayB] = [a.date ?? '~', b.date ?? '~'];
-      if (dayA !== dayB) return dayA < dayB ? -1 : 1;
-      return a.at === b.at ? 0 : a.at - b.at;
-    });
+    .map((flight) => {
+      const date = flightDate(flight);
+      const departs = flight.segments?.[0]?.departs;
+      // By the moment it leaves. With no time it counts as the end of its day, and with no day it comes last.
+      const at = toInstant(departs) ?? toInstant({ local: `${date}T23:59`, zone: departs?.zone ?? 'UTC' }) ?? Infinity;
+      return { flight, date, at };
+    })
+    .sort((a, b) => (a.at === b.at ? 0 : a.at - b.at));
   const oneDay = Boolean(start) && start === end;
   const origin = sorted[0]?.flight.segments?.[0]?.from;
 
