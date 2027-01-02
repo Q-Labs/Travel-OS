@@ -109,6 +109,13 @@ describe('groupByLeg', () => {
     ]);
   });
 
+  it('goes by the moment a flight leaves, not by its local day, and puts one with no time last that day', () => {
+    const fromNewYork = flight('nyc', { segments: [{ id: 's', from: 'JFK', to: 'LIS', departs: { local: '2026-09-15T23:00', zone: 'America/New_York' } }] });
+    const untimed = flight('untimed', { segments: [{ id: 'u', from: 'LIS', to: 'OPO', departs: { local: '2026-09-16', zone: 'Europe/Lisbon' } }] });
+    const ids = groupByLeg([fromNewYork, untimed, on('lisbon', '2026-09-16T00:30', 'LIS', 'OPO')], trip, null).flatMap((leg) => leg.flights.map((f) => f.id));
+    expect(ids).toEqual(['lisbon', 'untimed', 'nyc']);
+  });
+
   it('tells the way there from the way home on a one-day trip', () => {
     const day = { start_date: '2026-09-12', end_date: '2026-09-12' };
     expect(legs([on('back', '2026-09-12T20:00', 'OPO', 'LIS'), on('out', '2026-09-12T08:00', 'LIS', 'OPO')], day)).toEqual([
