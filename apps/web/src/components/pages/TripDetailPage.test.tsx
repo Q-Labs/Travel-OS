@@ -99,5 +99,5 @@ it('switches the itinerary between its days and who lands when (#81)', async () 
   fireEvent.click(screen.getByRole('radio', { name: 'Arrivals' }));
   expect(await screen.findByRole('region', { name: /^6:25\sAM$/ })).toHaveTextContent('Everyone lands together.');
   fireEvent.click(screen.getByRole('radio', { name: 'Days' }));
-  expect(screen.getByText('Day 1')).toBeInTheDocument();
+  expect(screen.getByText('Day 1 of 10 · Fly to Lisbon')).toBeInTheDocument();
 });

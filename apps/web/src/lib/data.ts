@@ -131,15 +131,15 @@ export const TRIPS: Trip[] = [
 export const TRIP_DETAILS: Record<string, TripDetail> = {
   'tr-lisbon': {
     itinerary: [
-      { day: 1, date: '2026-09-12', summary: 'Arrive Lisbon', activities: [
-        { time: '14:30', title: 'Land at LIS', location: 'Lisbon Airport', cost: 0 },
-        { time: '16:00', title: 'Check in to Memmo Alfama', location: 'Alfama', cost: 0 },
-        { time: '20:00', title: 'Dinner at Taberna da Rua das Flores', location: 'Chiado', cost: 110 },
+      { day: 1, date: '2026-09-12', summary: 'Fly to Lisbon', activities: [
+        { time: '15:00', title: 'Leave for the airport' },
       ]},
-      { day: 2, date: '2026-09-13', summary: 'Alfama walking day', activities: [
+      { day: 2, date: '2026-09-13', summary: 'Arrive Lisbon', activities: [
         { time: '09:00', title: 'Coffee at Dear Breakfast', cost: 18 },
-        { time: '10:30', title: 'Walk Alfama · São Jorge Castle', duration: 180 },
-        { time: '19:00', title: 'Fado night at Mesa de Frades', cost: 140 },
+        { time: '10:30', title: 'Walk Alfama · São Jorge Castle', location: 'Alfama', duration: 180 },
+        { time: '15:00', title: 'Check in to Memmo Alfama', location: 'Alfama' },
+        { time: '20:00', title: 'Dinner at Taberna da Rua das Flores', location: 'Chiado', cost: 110 },
+        { title: 'Pick up pastéis de nata for the morning' },
       ]},
       { day: 3, date: '2026-09-14', summary: 'Sintra day trip', activities: [
         { time: '08:15', title: 'Train to Sintra from Rossio' },
@@ -164,7 +164,7 @@ export const TRIP_DETAILS: Record<string, TripDetail> = {
         { time: '21:00', title: 'Cervejaria Ramiro', cost: 160 },
       ]},
       { day: 10, date: '2026-09-21', summary: 'Fly home', activities: [
-        { time: '11:45', title: 'LIS → EWR' },
+        { time: '09:30', title: 'Check out of Memmo Alfama' },
       ]},
     ],
     bookings: [

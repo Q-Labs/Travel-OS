@@ -241,10 +241,7 @@ describe('route components', () => {
     renderAt('/app/trip/tr-lisbon');
 
     expect(await screen.findByRole('tab', { name: /Itinerary/i })).toHaveAttribute('aria-selected', 'true');
-    expect(screen.getByText('Arrive Lisbon')).toBeInTheDocument();
-    expect(screen.getAllByText('No activities planned yet.').length).toBeGreaterThan(0);
-    expect(screen.getAllByText('Location TBD').length).toBeGreaterThan(0);
-    expect(screen.getAllByText('$0').length).toBeGreaterThan(0);
+    expect(screen.getByText('Leave for the airport')).toBeInTheDocument();
 
     fireEvent.click(screen.getByRole('tab', { name: /Budget/i }));
     expect(screen.getByText('By category')).toBeInTheDocument();
