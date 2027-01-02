@@ -57,8 +57,9 @@ export function BookingsPanel({
   onToggleStatus: (tripId: string, bookingId: string, status: BookingStatus) => void;
 }) {
   const [who, setWho] = useState(EVERYONE);
-  // The booking whose travelers are being changed.
-  const [assigning, setAssigning] = useState<Booking | null>(null);
+  // The booking whose travelers are being changed. Only its id is kept, so the sheet saves over the booking as it is now.
+  const [assigningId, setAssigning] = useState<string | null>(null);
+  const assigning = bookings.find((booking) => booking.id === assigningId);
   const [adding, setAdding] = useState(false);
   const airports = useAirports(bookings.some((booking) => Boolean(booking.segments?.length)));
 
@@ -122,7 +123,7 @@ export function BookingsPanel({
               airports={airports}
               next={nextBookingStatus(flight.status)}
               onStep={() => step(flight)}
-              onWho={() => setAssigning(flight)}
+              onWho={() => setAssigning(flight.id)}
             />
           ))}
         </section>
@@ -161,7 +162,7 @@ export function BookingsPanel({
                     <span>{booking.vendor ?? 'Unassigned'}</span>
                     <Badge>{SOURCE_LABELS[booking.source ?? 'unknown']}</Badge>
                   </div>
-                  <WhoButton booking={booking} tripTravelers={trip.travelers} travelers={travelers} onPress={() => setAssigning(booking)} />
+                  <WhoButton booking={booking} tripTravelers={trip.travelers} travelers={travelers} onPress={() => setAssigning(booking.id)} />
                   <code className="booking-code">{booking.confirmation ?? '—'}</code>
                   <div className="booking-cost">{booking.cost != null ? fmtMoneyIn(booking.cost, trip.budget_currency) : '—'}</div>
                 </div>
