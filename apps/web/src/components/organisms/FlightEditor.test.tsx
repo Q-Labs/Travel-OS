@@ -144,4 +144,17 @@ describe('FlightEditor (#80)', () => {
     expect(onClose).toHaveBeenCalled();
     expect(saveBookings).not.toHaveBeenCalled();
   });
+
+  it('hands the flights of an email back instead of saving them (#84)', async () => {
+    const onApply = vi.fn();
+    const back = TRIP_DETAILS['tr-lisbon'].bookings[1];
+    render(<FlightEditor trip={trip} read={[flight, back]} onApply={onApply} onClose={onClose} />);
+    expect(screen.getByRole('dialog', { name: 'Edit details' })).toBeInTheDocument();
+    type('Return segment 1', { 'Departure time': '14:10' });
+    press('Done');
+    await waitFor(() => expect(onClose).toHaveBeenCalled());
+    expect(onApply).toHaveBeenCalledWith([flight, { ...back, segments: [{ ...back.segments![0], departs: { local: '2026-09-21T14:10', zone: 'Europe/Lisbon' } }] }]);
+    expect(saveBookings).not.toHaveBeenCalled();
+    expect(notify).not.toHaveBeenCalled();
+  });
 });

@@ -76,4 +76,15 @@ describe('BookingTravelersSheet (#78)', () => {
     expect(screen.getAllByRole('checkbox')).toHaveLength(TRAVELERS.length + 1);
     expect(ticked()).toHaveLength(0);
   });
+
+  it('hands the travelers back instead of saving them, for a booking that is not on the trip yet (#84)', async () => {
+    const onApply = vi.fn();
+    render(<BookingTravelersSheet trip={trip} booking={van} travelers={TRAVELERS} onApply={onApply} onClose={onClose} />);
+    tick(/Dev/);
+    fireEvent.click(screen.getByRole('button', { name: 'Done' }));
+    await waitFor(() => expect(onClose).toHaveBeenCalled());
+    expect(onApply).toHaveBeenCalledWith(['t1']);
+    expect(saveBookings).not.toHaveBeenCalled();
+    expect(notify).not.toHaveBeenCalled();
+  });
 });
