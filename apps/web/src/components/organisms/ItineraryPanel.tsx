@@ -37,7 +37,7 @@ export function ItineraryPanel({ trip, detail, travelers, today }: {
   const dayView = () => {
     if (!days.length) return <EmptyState title="No days yet" body="Give the trip its dates, or add a flight, and its days show here." />;
     const { date, number } = days[index];
-    const { timed, unplaced } = dayItems(date, itinerary, bookings);
+    const { timed, unplaced } = dayItems(date, itinerary, bookings, trip.travelers);
     const summary = itinerary.find((d) => d.date === date)?.summary;
     const add = <Button type="button" onClick={() => setAdding(true)}>Add to this day</Button>;
     const lines = { trip, travelers, airports };
