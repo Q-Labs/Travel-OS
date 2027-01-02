@@ -69,6 +69,12 @@ function AddFlight({ tripId }: { tripId: string }) {
   return <button onClick={() => void saveBookings(tripId, [booking('bk-2'), booking('bk-3')]).then((r) => setMessage(r.ok ? 'added' : r.error.message))}>{message}</button>;
 }
 
+function AddToDay({ tripId, date }: { tripId: string; date: string }) {
+  const { addActivity } = useApp();
+  const [message, setMessage] = useState(`plan ${date} of ${tripId}`);
+  return <button onClick={() => void addActivity(tripId, date, { title: 'Walk' }).then((r) => setMessage(r.ok ? 'planned' : r.error.message))}>{message}</button>;
+}
+
 function RemoveTv9() {
   const { removeTraveler } = useApp();
   const [message, setMessage] = useState('not tried');
@@ -105,6 +111,8 @@ async function signIn(unreadable: Unreadable[], opts: { tripsFail?: boolean; tra
       <FinishSecondBooking />
       <AddFlight tripId="tr-a" />
       <AddFlight tripId="tr-b" />
+      <AddToDay tripId="tr-a" date="2027-03-02" />
+      <AddToDay tripId="tr-b" date="2027-03-02" />
       <LoadError />
       <RemoveTv9 />
     </AppProvider>,
@@ -138,6 +146,17 @@ describe('editing a trip whose stored detail had something left out', () => {
     await userEvent.click(screen.getByText('tr-b: false'));
     expect(await screen.findByText('tr-b: true')).toBeInTheDocument();
     expect(db.upsertTripDetail).toHaveBeenCalledWith('u1', 'tr-b', { packing: [{ ...detail.packing[0], packed: true }] });
+  });
+
+  it('adds to a day the itinerary does not have yet, and never to a trip that could not be read in full (#82)', async () => {
+    vi.spyOn(console, 'warn').mockImplementation(() => {});
+    await signIn([{ table: 'trip_details', id: 'tr-a', path: 'bookings[1].cost', message: 'bad' }]);
+    await userEvent.click(screen.getByText('plan 2027-03-02 of tr-a'));
+    expect(await screen.findByText(/could not be read/)).toBeInTheDocument();
+    expect(db.upsertTripDetail).not.toHaveBeenCalled();
+    await userEvent.click(screen.getByText('plan 2027-03-02 of tr-b'));
+    expect(await screen.findByText('planned')).toBeInTheDocument();
+    expect(db.upsertTripDetail).toHaveBeenCalledWith('u1', 'tr-b', { itinerary: [{ day: 1, date: '2027-03-02', summary: '', activities: [{ title: 'Walk' }] }] });
   });
 
   it('changes the booking with that id, not one that looks the same, and sends the bookings alone (#76)', async () => {

@@ -101,3 +101,23 @@ it('switches the itinerary between its days and who lands when (#81)', async () 
   fireEvent.click(screen.getByRole('radio', { name: 'Days' }));
   expect(screen.getByText('Day 1 of 10 · Fly to Lisbon')).toBeInTheDocument();
 });
+
+it('adds to a planned day and to an empty one, and shows it in its place (#82)', async () => {
+  show('tr-lisbon');
+  fireEvent.click(screen.getByRole('tab', { name: /Itinerary/ }));
+  const add = async (title: string, time: string) => {
+    fireEvent.click(screen.getByRole('button', { name: 'Add to this day' }));
+    fireEvent.change(screen.getByLabelText('What'), { target: { value: title } });
+    fireEvent.change(screen.getByLabelText('Time'), { target: { value: time } });
+    fireEvent.click(screen.getByRole('button', { name: 'Save' }));
+    expect(await screen.findByText(title)).toBeInTheDocument();
+  };
+  await add('Lunch', '12:30');
+  const rows = screen.getAllByRole('listitem').map((li) => li.textContent);
+  expect(rows[0]).toContain('Lunch');
+  expect(rows[1]).toContain('Leave for the airport');
+  for (let i = 0; i < 4; i += 1) fireEvent.click(screen.getByRole('button', { name: 'Next day' }));
+  expect(screen.getByText('Nothing planned for this day')).toBeInTheDocument();
+  await add('Beach', '');
+  expect(screen.getByRole('region', { name: 'Not placed in the order' })).toHaveTextContent('Beach');
+});
