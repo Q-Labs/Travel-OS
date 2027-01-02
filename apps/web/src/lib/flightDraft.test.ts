@@ -155,6 +155,14 @@ describe('draftProblems', () => {
     expect(messages(draft)).toEqual(['This leaves before the flight before it lands. Check the dates and times.']);
   });
 
+  it('finds a return that leaves before the way out lands', () => {
+    const draft = addReturn(filled());
+    Object.assign(draft.flights[1].segments[0], { number: '203', departDate: '2026-09-11' });
+    expect(messages(draft)).toEqual(['This leaves before the flight before it lands. Check the dates and times.']);
+    draft.flights[1].segments[0].departDate = '2026-09-21';
+    expect(messages(draft)).toEqual([]);
+  });
+
   it('allows no day of grace at one airport, where no date line is crossed', () => {
     const draft = addConnection(filled({ to: 'FRA', arriveTime: '' }));
     const [landed, next] = draft.flights[0].segments;
