@@ -115,6 +115,11 @@ jobs:
       - name: Old splits and typed totals carry over into the ledger
         run: psql "$DIRECT_URL" -v ON_ERROR_STOP=1 -f scripts/ci/expenses-migration-test.sql
 
+      # Seeds bookings saved before they had ids, runs the migration over them twice,
+      # and checks that an id is all that was added. Rolled back (#76).
+      - name: Stored bookings get ids
+        run: psql "$DIRECT_URL" -v ON_ERROR_STOP=1 -f scripts/ci/booking-ids-migration-test.sql
+
       # The migrations have now run twice over (once by db:migrate, once by the loop
       # above). The daily insights job must still exist exactly once (#122).
       - name: The daily insights job is scheduled once

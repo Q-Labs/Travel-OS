@@ -16,10 +16,10 @@ export function BookingPickerSheet({ bookings, expenses, currency, onPick, onClo
   return (
     <Modal open variant="responsive" title="Start from a booking" onClose={onClose}>
       <ul className="ledger-list picker-list">
-        {bookings.map((booking, i) => {
+        {bookings.map((booking) => {
           const BookingIcon = BOOKING_ICONS[booking.category];
           return (
-            <li key={`${booking.title}-${i}`}>
+            <li key={booking.id}>
               <button type="button" className="expense-row" onClick={() => onPick(booking)}>
                 <span aria-hidden="true"><BookingIcon /></span>
                 <span className="expense-title">{booking.title}</span>

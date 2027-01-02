@@ -36,11 +36,11 @@ export function BookingsPanel({
   detail: TripDetail;
   tripId: string;
   currency: string;
-  onToggleStatus: (tripId: string, idx: number, status: string) => void;
+  onToggleStatus: (tripId: string, bookingId: string, status: BookingStatus) => void;
 }) {
   const [categoryFilter, setCategoryFilter] = useState<'all' | Booking['category']>('all');
   const [sourceFilter, setSourceFilter] = useState<'all' | BookingSource>('all');
-  const bookings = detail.bookings.map((booking, index) => ({ ...booking, index }));
+  const { bookings } = detail;
 
   const visibleBookings = bookings.filter((booking) => {
     if (categoryFilter !== 'all' && booking.category !== categoryFilter) return false;
@@ -83,10 +83,10 @@ export function BookingsPanel({
           const BookingIcon = BOOKING_ICONS[booking.category];
           const next = nextBookingStatus(booking.status);
           return (
-            <div className="booking-row" key={`${booking.title}-${booking.index}`}>
+            <div className="booking-row" key={booking.id}>
               <button
                 className={`booking-status booking-status-${booking.status}`}
-                onClick={() => onToggleStatus(tripId, booking.index, next)}
+                onClick={() => onToggleStatus(tripId, booking.id, next)}
                 aria-label={`Set ${booking.title} to ${next}`}
               >
                 {booking.status === 'done' ? <Icon.Check /> : booking.status === 'pending' ? <Icon.Clock /> : null}

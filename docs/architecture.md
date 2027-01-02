@@ -209,7 +209,7 @@ erDiagram
 | Keys | Every table is keyed on `(id, user_id)`. Ids are text, because the first rows come from shared fixtures. Expenses and settlements use UUIDs made in the browser |
 | Row-level security | On for all eight tables. One policy each: the owner may do everything, `to authenticated`, keyed on `auth.uid()` |
 | Realtime | `inbox_items` is in the Realtime publication, so a parsed email appears without a reload |
-| JSON documents | `trip_details` holds six. A booking, a packing item and a document have **no id**: the app addresses them by position in the array |
+| JSON documents | `trip_details` holds six. Every booking has an `id`, and the app addresses it by that (#76). A database trigger gives one to any booking written without, which a tab still open on an older release does. A packing item and a document have **no id**: the app addresses them by position in the array |
 | `trips.travelers` | An array of traveler ids with no foreign key |
 | First sign-in | A new account is empty. Nothing is written into an account that the user did not put there, and with a Supabase project configured the app starts empty, so no sample trip shows while the account loads (#136). The sample data exists only in demo mode and, with no Supabase project configured, as the app's starting data. Accounts seeded by an earlier version keep their trips; nothing removes them |
 | Types | `lib/types.ts` is inferred from the zod schemas in `lib/schemas.ts`. One definition is both the type and the check (decision 0006) |

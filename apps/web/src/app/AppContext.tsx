@@ -29,7 +29,7 @@ import { priced, spentByTrip, stillNeedsRate } from '../lib/ledger';
 import { fail, type DataError, type Result } from '../lib/result';
 import type { AccentKey } from '../lib/accents';
 import { holderFromEmail, initialsOf, removalBlock, travelerUsage, unreadableBlock, withHolder } from '../lib/travelers';
-import type { Expense, InboxItem, Insight, Settlement, Traveler, Trip, TripDetail, TripStage } from '../lib/types';
+import type { BookingStatus, Expense, InboxItem, Insight, Settlement, Traveler, Trip, TripDetail, TripStage } from '../lib/types';
 import { useAccountData, type Account, type AccountPort, type Op } from './useAccountData';
 
 /**
@@ -99,7 +99,7 @@ type AppActions = {
   /** Saves a new trip. The result says whether the server confirmed it; the trip shows only when it did, and a failure is left to the form to show. */
   addTrip: (trip: Trip) => Promise<Result<void>>;
   togglePacked: (tripId: string, idx: number) => void;
-  toggleBookingStatus: (tripId: string, idx: number, status: string) => void;
+  toggleBookingStatus: (tripId: string, bookingId: string, status: BookingStatus) => void;
   dismissInsight: (id: string) => void;
   dismissInboxItem: (id: string) => void;
   assignInboxItem: (id: string) => void;
@@ -305,12 +305,10 @@ export function AppProvider({ children, initial }: { children: React.ReactNode; 
       packing: d.packing.map((p, i) => (i === idx ? { ...p, packed: !p.packed } : p)),
     })));
 
-  const toggleBookingStatus = (tripId: string, idx: number, status: string) =>
+  const toggleBookingStatus = (tripId: string, bookingId: string, status: BookingStatus) =>
     void commit(detailOp(tripId, (d) => ({
       ...d,
-      bookings: d.bookings.map((b, i) =>
-        i === idx ? { ...b, status: status as import('../lib/types').BookingStatus } : b,
-      ),
+      bookings: d.bookings.map((b) => (b.id === bookingId ? { ...b, status } : b)),
     })));
 
   // Saved under the traveler's own id, so a second try after a lost reply changes the same row.

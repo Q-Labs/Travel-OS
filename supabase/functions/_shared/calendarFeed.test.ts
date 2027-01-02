@@ -15,7 +15,7 @@ const TRIP_ROW = {
 
 const DETAIL_ROW = {
   trip_id: 'tr-lisbon', user_id: 'u1', itinerary: [],
-  bookings: [{ category: 'flight', title: 'TAP 204', status: 'done', cost: 1, travel_date: '2026-09-12' }],
+  bookings: [{ id: 'bk-1', category: 'flight', title: 'TAP 204', status: 'done', cost: 1, travel_date: '2026-09-12' }],
   budget_breakdown: [], packing: [], documents: [], splits: null,
 };
 

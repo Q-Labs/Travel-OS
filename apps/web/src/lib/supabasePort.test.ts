@@ -102,7 +102,7 @@ describe('fetchTripDetails', () => {
   });
 
   it('loads the trip when one booking is the wrong type, and reports that booking', async () => {
-    const good = { category: 'flight', title: 'LIS', status: 'done', cost: 100 };
+    const good = { id: 'bk-1', category: 'flight', title: 'LIS', status: 'done', cost: 100 };
     const row = {
       trip_id: 'tr-1', itinerary: [], bookings: [good, { ...good, cost: 'lots' }],
       budget_breakdown: [], packing: [], documents: [], splits: null,
@@ -298,7 +298,7 @@ describe('upsertTripDetail', () => {
   });
 
   it('refuses a booking with a missing required field before any network call', async () => {
-    const badBooking = { category: 'flight', status: 'done', cost: 10 } as unknown as TripDetail['bookings'][number];
+    const badBooking = { id: 'bk-1', category: 'flight', status: 'done', cost: 10 } as unknown as TripDetail['bookings'][number];
     const detail: TripDetail = { itinerary: [], bookings: [badBooking], budget_breakdown: [], packing: [], documents: [] };
     expect(await port.upsertTripDetail('u1', 'tr-1', detail)).toMatchObject({
       ok: false,

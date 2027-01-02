@@ -27,12 +27,13 @@ vi.mock('../lib/db', () => ({
 }));
 
 import * as db from '../lib/db';
-import type { Traveler, Trip, TripDetail } from '../lib/types';
+import type { Booking, Traveler, Trip, TripDetail } from '../lib/types';
 import { TRIPS } from '../lib/data';
 import { AppProvider, useApp } from './AppContext';
 
+const booking = (id: string): Booking => ({ id, category: 'flight', title: 'EWR to LIS', status: 'todo', cost: 0 });
 const detail: TripDetail = {
-  itinerary: [], bookings: [], budget_breakdown: [], documents: [],
+  itinerary: [], bookings: [booking('bk-1'), booking('bk-2')], budget_breakdown: [], documents: [],
   packing: [{ category: 'clothing', item: 'Boots', qty: 1, packed: false }],
 };
 const trip = (id: string): Trip => ({ ...TRIPS[0], id });
@@ -49,6 +50,15 @@ function PackedToggle({ tripId }: { tripId: string }) {
   return (
     <button onClick={() => togglePacked(tripId, 0)}>
       {tripId}: {String(tripDetails[tripId]?.packing[0]?.packed)}
+    </button>
+  );
+}
+
+function FinishSecondBooking() {
+  const { tripDetails, toggleBookingStatus } = useApp();
+  return (
+    <button onClick={() => toggleBookingStatus('tr-b', 'bk-2', 'done')}>
+      bookings: {tripDetails['tr-b']?.bookings.map((b) => b.status).join(' ')}
     </button>
   );
 }
@@ -86,6 +96,7 @@ async function signIn(unreadable: Unreadable[], opts: { tripsFail?: boolean; tra
     <AppProvider initial={{ trips: [], tripDetails: {} }}>
       <PackedToggle tripId="tr-a" />
       <PackedToggle tripId="tr-b" />
+      <FinishSecondBooking />
       <LoadError />
       <RemoveTv9 />
     </AppProvider>,
@@ -119,6 +130,13 @@ describe('editing a trip whose stored detail had something left out', () => {
     await userEvent.click(screen.getByText('tr-b: false'));
     expect(await screen.findByText('tr-b: true')).toBeInTheDocument();
     expect(db.upsertTripDetail).toHaveBeenCalledWith('u1', 'tr-b', expect.anything());
+  });
+
+  it('changes the booking with that id, not one that looks the same (#76)', async () => {
+    await signIn([]);
+    await userEvent.click(screen.getByText('bookings: todo todo'));
+    expect(await screen.findByText('bookings: todo done')).toBeInTheDocument();
+    expect(db.upsertTripDetail).toHaveBeenCalledWith('u1', 'tr-b', { ...detail, bookings: [booking('bk-1'), { ...booking('bk-2'), status: 'done' }] });
   });
 });
 

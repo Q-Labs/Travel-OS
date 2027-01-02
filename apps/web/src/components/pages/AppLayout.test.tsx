@@ -363,6 +363,7 @@ describe('route components', () => {
       itinerary: [],
       bookings: [
         {
+          id: 'bk-mystery',
           category: 'other',
           title: 'Mystery booking',
           status: 'todo',
