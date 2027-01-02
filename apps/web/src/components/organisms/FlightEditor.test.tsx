@@ -1,4 +1,4 @@
-import { fireEvent, render, screen, waitFor, within } from '@testing-library/react';
+import { act, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { TRIPS, TRIP_DETAILS } from '../../lib/data';
 import { fail, ok, type Result } from '../../lib/result';
@@ -94,6 +94,18 @@ describe('FlightEditor (#80)', () => {
     expect(saveBookings).not.toHaveBeenCalled();
     press('Save flight');
     await waitFor(() => expect(sent()).toEqual([flight]));
+  });
+
+  it('saves nothing when it is closed while the airport list is still on its way', async () => {
+    const list = await loadAirports();
+    let arrive: (index: typeof list) => void = () => {};
+    vi.mocked(loadAirports).mockReturnValue(new Promise((done) => { arrive = done; }));
+    const { unmount } = open(flight);
+    press('Save flight');
+    unmount();
+    await act(async () => arrive(list));
+    vi.mocked(loadAirports).mockResolvedValue(list);
+    expect(saveBookings).not.toHaveBeenCalled();
   });
 
   it('asks for a cost that can be read', async () => {
