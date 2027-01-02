@@ -72,7 +72,8 @@ export function InboxReview({ item, onFiled, onDiscarded }: {
     : [];
   const matches = matchesIn(bookings, tripDetails[tripId]?.bookings ?? []);
   const [match] = matches.values();
-  const { unmatched } = matchNames(parsed?.passengers ?? [], onTrip, travelers);
+  const { matched, unmatched } = matchNames(parsed?.passengers ?? [], onTrip, travelers);
+  const saysWho = matched.length > 0 || who?.tripId === tripId;
   const cost = bookings.reduce((sum, b) => sum + b.cost, 0);
   const foreign = !cost && parsed?.currency && parsed.currency !== currency && parsed.cost > 0 ? fmtMoneyIn(parsed.cost, parsed.currency) : null;
 
@@ -132,12 +133,12 @@ export function InboxReview({ item, onFiled, onDiscarded }: {
           title={`This matches a ${isFlight ? 'flight' : 'booking'} already on the trip`}
           action={
             <div className="review-choices">
-              <Button type="button" size="sm" disabled={blocked} onClick={() => file(replaceMatches(bookings, matches))}>Replace the existing one</Button>
+              <Button type="button" size="sm" disabled={blocked} onClick={() => file(replaceMatches(bookings, matches, saysWho))}>Replace the existing one</Button>
               <Button type="button" size="sm" variant="ghost" disabled={blocked} onClick={() => file(bookings)}>Keep both</Button>
             </div>
           }
         >
-          {[match.title, match.confirmation && `confirmation ${match.confirmation}`].filter(Boolean).join(', ')}. Choose what to do with this email.
+          {[match.title, match.confirmation && `confirmation ${match.confirmation}`].filter(Boolean).join(', ')}. {!saysWho && 'If you replace it, its travelers stay as they are. '}Choose what to do with this email.
         </Banner>
       )}
 
