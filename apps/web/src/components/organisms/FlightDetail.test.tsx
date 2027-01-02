@@ -48,6 +48,12 @@ describe('FlightDetail (#79)', () => {
     expect(screen.getByText('2 segments')).toBeInTheDocument();
   });
 
+  it('gives no total when a connection can’t be worked out, because it could be a stay', () => {
+    const [first, second] = connecting.segments!;
+    show({ ...connecting, segments: [{ ...first, arrives: { ...first.arrives!, zone: null } }, second] });
+    expect(screen.getByText('2 segments')).toBeInTheDocument();
+  });
+
   it('says when a time is missing, guesses nothing, and opens the editor to add it', () => {
     show({ ...direct, segments: [{ ...direct.segments![0], arrives: undefined }] });
     expect(screen.getByText('Needs review')).toBeInTheDocument();

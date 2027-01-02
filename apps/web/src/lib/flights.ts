@@ -53,9 +53,10 @@ export function flightState({ segments }: Pick<Booking, 'segments'>): FlightStat
   return segments.every((s) => known(s.departs) && known(s.arrives)) ? 'complete' : 'time-unknown';
 }
 
-/** From the first departure to the last arrival, or null when it can't be known or there is a stay in the middle, which makes it two journeys. */
+/** From the first departure to the last arrival. Null when it can't be known, or when there is, or could be, a stay in the middle, which makes it two journeys. */
 export function journeyMinutes(segments: readonly Segment[]): number | null {
-  if (!segments.length || segments.some((s, i) => i > 0 && connectionBetween(segments[i - 1], s).kind === 'stay')) return null;
+  const unbroken = segments.every((s, i) => i === 0 || ['short', 'normal'].includes(connectionBetween(segments[i - 1], s).kind));
+  if (!segments.length || !unbroken) return null;
   return minutesBetween(segments[0].departs, segments[segments.length - 1].arrives);
 }
 
