@@ -1,4 +1,7 @@
-import type { Booking, Trip, TripDetail } from './types.ts';
+import { flightMinutes } from './flights.ts';
+import { zoneLines } from './icalZones.ts';
+import { NOT_KNOWN } from './time.ts';
+import type { Booking, Segment, Trip, TripDetail } from './types.ts';
 
 /**
  * A minimal RFC 5545 writer.
@@ -65,60 +68,91 @@ function toICalTimestamp(now: Date): string {
   return `${now.toISOString().slice(0, 19).replace(/[-:]/g, '')}Z`;
 }
 
-function event(
-  uid: string,
-  stamp: string,
-  start: string,
-  end: string,
-  summary: string,
-  description: string,
-): string[] {
-  const out = [
-    'BEGIN:VEVENT',
-    `UID:${uid}@${UID_DOMAIN}`,
-    `DTSTAMP:${stamp}`,
-    `DTSTART;VALUE=DATE:${start}`,
-    `DTEND;VALUE=DATE:${end}`,
-    `SUMMARY:${escapeText(summary)}`,
-  ];
+/** What one event says. `when` is its DTSTART and DTEND lines. */
+type CalendarEvent = { uid: string; when: [start: string, end: string]; summary: string; description: string };
+
+function eventLines({ uid, when, summary, description }: CalendarEvent, stamp: string): string[] {
+  const out = ['BEGIN:VEVENT', `UID:${escapeText(uid)}@${UID_DOMAIN}`, `DTSTAMP:${stamp}`, ...when, `SUMMARY:${escapeText(summary)}`];
   if (description) out.push(`DESCRIPTION:${escapeText(description)}`);
   out.push('END:VEVENT');
   return out;
 }
 
+/** An event that fills whole days, from the first to the last. */
+function allDay(first: string, last = first): CalendarEvent['when'] {
+  return [`DTSTART;VALUE=DATE:${toICalDate(first)}`, `DTEND;VALUE=DATE:${nextDay(last)}`];
+}
+
+/** A wall time and its zone: the calendar app turns it into the reader's own time. */
+type ZonedTime = { local: string; zone: string };
+
+/** When a segment leaves and lands, or null unless both moments are known and in order. */
+function timesOf(segment: Segment): [ZonedTime, ZonedTime] | null {
+  // A length is only known when both times and both zones are.
+  return flightMinutes(segment) === null ? null : [segment.departs as ZonedTime, segment.arrives as ZonedTime];
+}
+
+/** `TZID=Europe/Lisbon:20260913T062500` */
+function inZone({ local, zone }: ZonedTime): string {
+  return `TZID=${zone}:${local.replace(/[-:]/g, '')}00`;
+}
+
+/** What is known of the times of a segment that can't be placed at a moment, in words. */
+function knownTimes({ departs, arrives }: Segment): string {
+  const [leaves, lands] = [departs?.local.slice(11), arrives?.local.slice(11)];
+  if (!leaves && !lands) return NOT_KNOWN;
+  return `${leaves ? `Departs ${leaves}` : 'Departure time not known'}, ${lands ? `arrives ${lands}` : 'arrival time not known'}`;
+}
+
 /**
- * A UID that survives reordering.
- *
- * Bookings carry no persisted id, and the array index changes whenever one is
- * inserted or removed -- which makes every later booking look like a brand new
- * event to a subscribed calendar, leaving the old ones behind as duplicates.
- * The confirmation code is the closest thing to a stable identifier; failing
- * that, a digest of the fields that identify the booking.
+ * One segment as an event: timed when both its times are known, otherwise on
+ * its day, with what is known in words. Null when there is no day to put it on.
  */
-function bookingUid(tripId: string, booking: Booking): string {
-  const confirmation = booking.confirmation?.trim();
-  if (confirmation) return `booking-${tripId}-${slug(confirmation)}`;
-  const digest = hash([booking.category, booking.title, booking.travel_date, booking.vendor, booking.cost].join('|'));
-  return `booking-${tripId}-${digest}`;
-}
-
-function slug(value: string): string {
-  return value.toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-+|-+$/g, '');
-}
-
-/** djb2 — small, dependency-free, and stable across runs. */
-function hash(value: string): string {
-  let h = 5381;
-  for (let i = 0; i < value.length; i += 1) {
-    h = ((h << 5) + h + value.charCodeAt(i)) >>> 0;
+function segmentEvent(uid: string, segment: Segment, booking: Booking): CalendarEvent | null {
+  const { carrier, number, from, to, departs } = segment;
+  const summary = [carrier, number, `${from} → ${to}`].filter(Boolean).join(' ');
+  const about = [booking.vendor, booking.confirmation];
+  const times = timesOf(segment);
+  if (times) {
+    const when: CalendarEvent['when'] = [`DTSTART;${inZone(times[0])}`, `DTEND;${inZone(times[1])}`];
+    return { uid, when, summary, description: about.filter(Boolean).join(' · ') };
   }
-  return h.toString(36);
+  const day = departs?.local.slice(0, 10) || booking.travel_date;
+  return day ? { uid, when: allDay(day), summary, description: [knownTimes(segment), ...about].filter(Boolean).join(' · ') } : null;
+}
+
+/**
+ * The events of one booking: one per segment for a flight that has them,
+ * otherwise one on its travel date. The ids come from the ids the booking and
+ * segment are stored with, so neither their order nor an edit changes them.
+ */
+function bookingEvents(tripId: string, booking: Booking): CalendarEvent[] {
+  if (booking.segments?.length) {
+    return booking.segments.flatMap((segment) => segmentEvent(`segment-${tripId}-${booking.id}-${segment.id}`, segment, booking) ?? []);
+  }
+  if (!booking.travel_date) return [];
+  return [{
+    uid: `booking-${tripId}-${booking.id}`,
+    when: allDay(booking.travel_date),
+    summary: booking.title,
+    description: [booking.vendor, booking.confirmation].filter(Boolean).join(' · '),
+  }];
+}
+
+/** The definition of every zone the timed events of these bookings name, each once. */
+function zonesOf(bookings: readonly Booking[]): string[] {
+  const years = new Map<string, number[]>();
+  for (const { local, zone } of bookings.flatMap((b) => b.segments ?? []).flatMap((s) => timesOf(s) ?? [])) {
+    years.set(zone, [...(years.get(zone) ?? []), Number(local.slice(0, 4))]);
+  }
+  return [...years].flatMap(([zone, flown]) => zoneLines(zone, flown));
 }
 
 /**
  * Builds the iCalendar text for the calendar feed: an all-day event spanning
- * each dated trip that is not archived, plus one event for every booking that
- * has a travel date. Event ids are stable between runs, so a calendar client
+ * each dated trip that is not archived, a timed event for every flight segment
+ * whose times are known, and an all-day event for every other booking that has
+ * a date. Event ids are stable between runs, so a calendar client
  * updates an event instead of duplicating it. `options.now` is stamped on every
  * event. The result is the whole document, with CRLF line endings.
  */
@@ -137,42 +171,18 @@ export function buildCalendar(
     'X-WR-CALNAME:Travel OS',
   ];
 
-  for (const trip of trips) {
-    if (trip.stage === 'archived') continue;
+  const shown = trips.filter((trip) => trip.stage !== 'archived');
+  const bookingsOf = (trip: Trip) => details[trip.id]?.bookings ?? [];
+  lines.push(...zonesOf(shown.flatMap(bookingsOf)));
 
+  for (const trip of shown) {
+    const events = bookingsOf(trip).flatMap((booking) => bookingEvents(trip.id, booking));
     // The trip-span event needs both ends; a trip still being planned may have
     // neither while already carrying dated bookings, which must still appear.
     if (trip.start_date && trip.end_date) {
-      lines.push(...event(
-        `trip-${trip.id}`,
-        stamp,
-        toICalDate(trip.start_date),
-        nextDay(trip.end_date),
-        trip.destination,
-        trip.notes,
-      ));
+      events.unshift({ uid: `trip-${trip.id}`, when: allDay(trip.start_date, trip.end_date), summary: trip.destination, description: trip.notes });
     }
-
-    const detail = details[trip.id];
-    if (!detail) continue;
-    const seen = new Map<string, number>();
-    for (const booking of detail.bookings) {
-      if (!booking.travel_date) continue;
-      const parts = [booking.vendor, booking.confirmation].filter(Boolean);
-      const base = bookingUid(trip.id, booking);
-      // Identical bookings would otherwise share a UID; calendar clients treat
-      // that as one event and drop the rest.
-      const nth = (seen.get(base) ?? 0) + 1;
-      seen.set(base, nth);
-      lines.push(...event(
-        nth === 1 ? base : `${base}-${nth}`,
-        stamp,
-        toICalDate(booking.travel_date),
-        nextDay(booking.travel_date),
-        booking.title,
-        parts.join(' · '),
-      ));
-    }
+    lines.push(...events.flatMap((event) => eventLines(event, stamp)));
   }
 
   lines.push('END:VCALENDAR');

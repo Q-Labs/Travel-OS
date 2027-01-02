@@ -51,7 +51,7 @@ export function formatClock(hhmm: string, clock: ClockSetting): string {
 }
 
 /** The offset of a zone from UTC, in minutes, at a moment. Throws RangeError for a zone name the platform does not know. */
-function zoneOffsetMinutes(zone: string, instant: number): number {
+export function zoneOffsetMinutes(zone: string, instant: number): number {
   const parts = new Intl.DateTimeFormat('en-US', {
     timeZone: zone,
     hourCycle: 'h23',

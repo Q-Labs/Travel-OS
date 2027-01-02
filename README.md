@@ -405,7 +405,7 @@ apps/web/
                    integrations.ts (the rows of the Integrations dialog),
                    rows.ts (row → domain readers; a row that does not parse is reported, not thrown),
                    insights.ts (pure insight rules),
-                   inboundEmail.ts (provider webhook adapters), ical.ts (RFC 5545 writer),
+                   inboundEmail.ts (provider webhook adapters), ical.ts (RFC 5545 writer), icalZones.ts (the time zones it names),
                    currency.ts (conversion, formatting, reading a typed amount),
                    ledger.ts (the expense ledger's maths: splits, balances, suggested payments, "spent"),
                    splitDraft.ts (a split while it is being edited),
@@ -476,8 +476,13 @@ The Anthropic client is built with `maxRetries: 0`, because the SDK otherwise re
 `lib/ical.ts` is a small hand-rolled RFC 5545 writer — no dependency, since the spec surface
 a read-only feed needs is narrow. It handles the parts calendar clients are strict about:
 CRLF endings, 75-octet line folding that never splits a multi-byte character, exclusive
-`DTEND` for all-day events, and escaping of `\`, `;`, `,` and newlines. UIDs are derived from
-trip and booking ids, so re-subscribing updates events rather than duplicating them.
+`DTEND` for all-day events, and escaping of `\`, `;`, `,` and newlines. UIDs are the stored
+trip, booking and segment ids, so a refresh updates events rather than duplicating them.
+
+A flight segment whose times are both known is a timed event. It is written in each airport's
+local time with the zone named, and `lib/icalZones.ts` writes the matching `VTIMEZONE` from the
+platform's own zone rules, so a calendar set to another zone shows the right moment. A segment
+with a time or zone missing stays an all-day event that says what is known.
 
 ### Travelers
 
