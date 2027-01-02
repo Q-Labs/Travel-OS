@@ -59,6 +59,27 @@ describe('dayItems (#82)', () => {
     expect(dayItems(day, [plan(day, { title: 'coffee', time: '09:00' })], [noStart]).timed[1].time?.zone).toBe(LIS);
   });
 
+  it('reads an activity at a connection in that airport’s zone, also when the landing there has no time', () => {
+    const berlin = (arrives: string) => flight('via FRA', seg('1', 'EWR', 'FRA', at('2026-09-12T18:00', NYC), at(arrives, 'Europe/Berlin')), seg('2', 'FRA', 'LIS', at(`${day}T10:20`, 'Europe/Berlin'), at(`${day}T12:25`)));
+    const zones = (arrives: string) => dayItems(day, [plan(day, { title: 'breakfast', time: '08:00' }, { title: 'walk', time: '16:00' })], [berlin(arrives)])
+      .timed.filter((i) => i.kind === 'activity').map((i) => i.time?.zone);
+    expect(zones(`${day}T07:25`)).toEqual(['Europe/Berlin', LIS]);
+    expect(zones(day)).toEqual([LIS]);
+  });
+
+  it('does not place an activity while travelers are in different zones, and does once they are together', () => {
+    const on = (who: string, b: Booking): Booking => ({ ...b, travelers: [who] });
+    const later = on('t2', flight('late', seg('5', 'JFK', 'LIS', at(`${day}T09:00`, NYC), at(`${day}T21:00`))));
+    const { timed, unplaced } = dayItems(day, [plan(day, { title: 'coffee', time: '08:00' }, { title: 'drinks', time: '22:00' })], [on('t1', out), later], ['t1', 't2', 't3']);
+    expect(unplaced.map((i) => i.activity?.title)).toEqual(['coffee']);
+    expect(timed[timed.length - 1]).toMatchObject({ activity: { title: 'drinks' }, time: { zone: LIS } });
+  });
+
+  it('never orders a flight by its clock when its zone is not known', () => {
+    const lost = flight('lost', seg('7', 'ZZQ', 'ZZX', at(`${day}T09:00`, null)));
+    expect(list(day, [plan(day, { title: 'coffee', time: '10:00' })], [lost])).toEqual([['activity coffee'], ['depart 7']]);
+  });
+
   it('goes by the clock when no zone is known, and by the one zone a booking gives', () => {
     const itinerary = [plan(day, { title: 'late', time: '15:00' }, { title: 'early', time: '09:00' }, { title: 'odd', time: 'noon' })];
     expect(list(day, itinerary, [])).toEqual([['activity early', 'activity late'], ['activity odd']]);
