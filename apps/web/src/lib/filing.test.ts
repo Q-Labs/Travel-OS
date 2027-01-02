@@ -138,6 +138,12 @@ describe('a flight that is already on the trip', () => {
     expect(idsIn([booked({ segments: unnumbered, confirmation: undefined })], { segments: unnumbered })).toEqual([]);
   });
 
+  it('matches a flight whose day is not known by its code and route alone', () => {
+    const undated = OUT.map((s) => ({ ...s, departs: undefined }));
+    expect(idsIn([booked({ segments: undated })])).toHaveLength(1);
+    expect(idsIn([booked({ segments: undated, confirmation: undefined })])).toEqual([]);
+  });
+
   it('matches nothing of another kind, and not what this email itself filed', () => {
     expect(idsIn([booked({ category: 'transport' }), booked({ id: 'bk-msg-1' })])).toEqual([]);
   });

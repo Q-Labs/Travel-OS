@@ -112,6 +112,7 @@ describe('editing a flight', () => {
     const draft = draftFlight(bare, 'USD');
     expect(draft).toMatchObject({ airline: '', confirmation: '', cost: '' });
     expect(draft.flights[0].segments).toMatchObject([{ number: '', departDate: '2026-09-16' }]);
+    expect(draftFlight({ ...bare, travel_date: undefined }).flights[0].segments).toMatchObject([{ departDate: '' }]);
     expect(save(filled({}, draft), bare)[0]).toMatchObject({ id: 'bk-1', title: 'Porto hop', status: 'pending' });
   });
 

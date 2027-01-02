@@ -86,7 +86,7 @@ function sameBooking(read: Booking, existing: Booking): boolean {
   const sameCode = Boolean(code(read)) && code(read) === code(existing);
   if (read.segments?.length && existing.segments?.length) {
     const [a, b] = [read.segments, existing.segments];
-    const flights = (segments: typeof a) => segments.filter((s) => s.number && s.departs?.local).map((s) => `${s.carrier} ${s.number} ${s.departs?.local.slice(0, 10)}`);
+    const flights = (segments: typeof a) => segments.flatMap(({ carrier, number, departs }) => (number && departs?.local ? [`${carrier} ${number} ${departs.local.slice(0, 10)}`] : []));
     const sameRoute = a[0].from === b[0].from && a[a.length - 1].to === b[b.length - 1].to;
     return flights(a).some((flight) => flights(b).includes(flight)) || (sameCode && sameRoute);
   }
