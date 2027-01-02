@@ -20,7 +20,7 @@ apps/web/
                                 ExpensesPanel, BalancesPanel and their sheets), ExpenseEditor, BookingTravelersSheet, FlightDetail, FlightEditor, ItineraryPanel, AddActivitySheet, DeleteExpenseSheet,
                                 BookingPickerSheet, AddTripModal, IntegrationsModal, TweaksPanel
                    templates/   AuthLayout (signed-out frame); the signed-in frame is Cobalt's DashboardLayout
-                   pages/       one per route: Pipeline, Inbox, Calendar, Archive, TripDetail,
+                   pages/       one per route: Pipeline, Inbox, InboxReview, Calendar, Archive, TripDetail,
                                 Login, plus AppLayout
     storybook/   — helpers the stories share (fixture lookups, a fetch stub) and ledgerHarness.tsx, which the Budget tab's
                    tests share; not part of the app

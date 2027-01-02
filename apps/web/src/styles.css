@@ -1882,8 +1882,10 @@ body { padding-inline: env(safe-area-inset-left) env(safe-area-inset-right); }
 }
 
 @media (max-width: 720px) {
-  /* The sidebar gives way on a trip so the trip has the whole width. */
-  .is-trip .app-sidebar { display: none; }
+  /* The sidebar gives way on a trip, and to an email under review, so they have the whole width. */
+  :is(.is-trip, .is-review) .app-sidebar { display: none; }
+  /* Searching and adding trips can wait; the title needs the room. */
+  .is-review :is(.search, .search + button) { display: none; }
   .phone-bar {
     display: flex; align-items: center; gap: 12px;
     /* Out through the padding of Cobalt's content pane, or the page shows above the stuck bar. */
@@ -2250,6 +2252,7 @@ a.day-item-body:hover .day-item-words > span { text-decoration: underline; }
 .review-parsing p { margin: 0; }
 .review-card { padding: var(--space-4); }
 .review-card .parsed-card { margin-top: 0; }
+.review-choices { display: flex; flex-wrap: wrap; gap: var(--space-2); }
 .review-bar { display: flex; justify-content: flex-end; gap: var(--space-3); }
 @container (min-width: 720px) {
   .review-blocks { display: grid; grid-template-columns: minmax(0, 3fr) minmax(0, 2fr); align-items: start; }

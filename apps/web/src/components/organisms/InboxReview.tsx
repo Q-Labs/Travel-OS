@@ -5,7 +5,9 @@ import { useApp } from '../../app/AppContext';
 import { notSavedMessage, useSubmit } from '../../app/useSubmit';
 import { travelersOn } from '../../lib/bookings';
 import { fmtMoneyIn, HOME_CURRENCY } from '../../lib/currency';
-import { matchNames, readBookings } from '../../lib/filing';
+import { matchesIn, matchNames, readBookings, replaceMatches } from '../../lib/filing';
+import { draftFlight, draftProblems } from '../../lib/flightDraft';
+import { flightState } from '../../lib/flights';
 import type { Booking, InboxItem } from '../../lib/types';
 import { VendorMark } from '../atoms/VendorMark';
 import { Block } from '../molecules/Block';
@@ -36,7 +38,7 @@ export function InboxReview({ item, onFiled, onDiscarded }: {
   onFiled: (tripId: string) => void;
   onDiscarded: () => void;
 }) {
-  const { trips, travelers, saveBookings, removeInboxItem } = useApp();
+  const { trips, tripDetails, travelers, saveBookings, removeInboxItem } = useApp();
   const { parsed, status } = item;
   const isFlight = parsed?.type === 'flight';
   const airports = useAirports(isFlight);
@@ -61,7 +63,17 @@ export function InboxReview({ item, onFiled, onDiscarded }: {
   const bookings = (corrected ?? read).map((b) => ({ ...b, travelers: people }));
   const [first] = bookings;
 
-  const { unmatched } = matchNames(parsed?.passengers ?? [], onTrip, travelers);
+  const segments = bookings.flatMap((b) => b.segments ?? []);
+  const timeMissing = isFlight && flightState({ segments }) === 'time-unknown';
+  const noDeparture = segments.some((s) => !s.departs?.local.includes('T'));
+  // A flight number the email left out doesn't stop it; times that contradict each other do.
+  const wrong = airports && segments.length > 0
+    ? [...new Set(draftProblems(draftFlight(bookings, currency), airports, currency).filter((p) => !p.field.endsWith('-number')).map((p) => p.message))]
+    : [];
+  const matches = matchesIn(bookings, tripDetails[tripId]?.bookings ?? []);
+  const [match] = matches.values();
+  const { matched, unmatched } = matchNames(parsed?.passengers ?? [], onTrip, travelers);
+  const saysWho = matched.length > 0 || who?.tripId === tripId;
   const cost = bookings.reduce((sum, b) => sum + b.cost, 0);
   const foreign = !cost && parsed?.currency && parsed.currency !== currency && parsed.cost > 0 ? fmtMoneyIn(parsed.cost, parsed.currency) : null;
 
@@ -82,7 +94,8 @@ export function InboxReview({ item, onFiled, onDiscarded }: {
     void filing.submit();
   };
   const busy = filing.pending || discarding.pending;
-  const blocked = busy || !trip || !first;
+  const blocked = busy || !trip || !first || wrong.length > 0;
+  const edit = (label: string) => trip && <Button type="button" size="sm" onClick={() => setSheet('details')}>{label}</Button>;
 
   return (
     <article className="flight-detail inbox-review" aria-label={item.subject}>
@@ -107,7 +120,27 @@ export function InboxReview({ item, onFiled, onDiscarded }: {
           {item.note} Add the booking on the trip by hand, then discard this email.
         </Banner>
       )}
-      {parsed && item.note && !edits && <Banner tone="info" title={item.note} />}
+      {parsed && item.note && !timeMissing && !edits && <Banner tone="info" title={item.note} />}
+      {timeMissing && (
+        <Banner tone="warning" title={`We couldn’t read the ${noDeparture ? 'departure' : 'arrival'} time`} action={edit('Add the time')}>
+          The email doesn’t give it, and we didn’t guess. Add it now, or file the flight and it will stay marked “Needs review”.
+        </Banner>
+      )}
+      {wrong.length > 0 && <Banner tone="warning" title="These times don’t add up" action={edit('Fix the times')}>{wrong.join(' ')}</Banner>}
+      {match && !filed && (
+        <Banner
+          tone="warning"
+          title={`This matches a ${isFlight ? 'flight' : 'booking'} already on the trip`}
+          action={
+            <div className="review-choices">
+              <Button type="button" size="sm" disabled={blocked} onClick={() => file(replaceMatches(bookings, matches, saysWho))}>Replace the existing one</Button>
+              <Button type="button" size="sm" variant="ghost" disabled={blocked} onClick={() => file(bookings)}>Keep both</Button>
+            </div>
+          }
+        >
+          {[match.title, match.confirmation && `confirmation ${match.confirmation}`].filter(Boolean).join(', ')}. {!saysWho && 'If you replace it, its travelers stay as they are. '}Choose what to do with this email.
+        </Banner>
+      )}
 
       {parsed && (
         <div className="review-blocks">
@@ -167,8 +200,8 @@ export function InboxReview({ item, onFiled, onDiscarded }: {
       {discarding.error && <Banner tone="danger" title={notSavedMessage(discarding.error).replace('Not saved', 'Not discarded')} />}
       <div className="review-bar">
         {!filed && <Button type="button" variant="ghost" disabled={busy} onClick={discarding.submit}>{discarding.pending ? 'Discarding…' : 'Discard'}</Button>}
-        <Button type="button" disabled={blocked} onClick={() => file(bookings)}>
-          {filing.pending ? 'Filing…' : filed ? 'Clear it from the inbox' : 'File to trip'}
+        <Button type="button" disabled={blocked || (match !== undefined && !filed)} onClick={() => file(bookings)}>
+          {filing.pending ? 'Filing…' : filed ? 'Clear it from the inbox' : timeMissing ? 'File without a time' : 'File to trip'}
         </Button>
       </div>
 

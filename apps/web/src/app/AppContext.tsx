@@ -106,7 +106,6 @@ type AppActions = {
   addActivity: (tripId: string, date: string, activity: Activity) => Promise<Result<void>>;
   dismissInsight: (id: string) => void;
   dismissInboxItem: (id: string) => void;
-  assignInboxItem: (id: string) => void;
   /** Takes a reviewed email out of the inbox. A failure is left to the screen to show. */
   removeInboxItem: (id: string) => Promise<Result<void>>;
   setSearch: (q: string) => void;
@@ -435,7 +434,6 @@ export function AppProvider({ children, initial }: { children: React.ReactNode; 
   });
   const removeInboxItem = (id: string) => commit(inboxItemGone(id), { quiet: true });
   const dismissInboxItem = (id: string) => void commit(inboxItemGone(id));
-  const assignInboxItem = dismissInboxItem;
 
   const toggleCategoryFilter = (key: string) =>
     setCategoryFilter((f) => (f.includes(key) ? f.filter((x) => x !== key) : [...f, key]));
@@ -461,7 +459,7 @@ export function AppProvider({ children, initial }: { children: React.ReactNode; 
         reloadLedger: () => void data.reloadLedger(),
         saveExpense, priceExpense, removeExpense, recordPayment, removePayment, unconfirmedPayments,
         moveStage, updateTrip, addTrip, togglePacked, toggleBookingStatus, saveBookings, addActivity,
-        dismissInsight, dismissInboxItem, removeInboxItem, assignInboxItem,
+        dismissInsight, dismissInboxItem, removeInboxItem,
         setSearch, toggleCategoryFilter,
         setTheme, setAccent, setDensity, setShowInsights,
         setTweaksOpen, setShowModal, setShowIntegrations,

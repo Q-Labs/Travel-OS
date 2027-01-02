@@ -13,7 +13,7 @@ import { Button, MetricCard } from '@q-labs/cobalt';
  * each forwarded email, or an empty state when there are none.
  */
 export function InboxPage() {
-  const { trips, inbox, assignInboxItem, dismissInboxItem, inboxToken } = useApp();
+  const { trips, inbox, dismissInboxItem, inboxToken } = useApp();
   const [addressCopied, setAddressCopied] = useState(false);
 
   // The address is derived from the user's routing token; there is no address
@@ -40,7 +40,7 @@ export function InboxPage() {
   return (
     <div className="inbox-view">
       <div style={{ display: 'grid', gridTemplateColumns: 'repeat(4, 1fr)', gap: 14, margin: '8px 0 24px' }}>
-        <MetricCard label="In the inbox" value={String(inbox.length)} delta="awaiting attach or review" />
+        <MetricCard label="In the inbox" value={String(inbox.length)} delta="waiting to be filed" />
         <MetricCard
           label="Parsed"
           value={String(inbox.filter((i) => i.status === 'parsed').length)}
@@ -86,7 +86,7 @@ export function InboxPage() {
             key={item.id}
             item={item}
             onOpen={openTrip}
-            onAssign={assignInboxItem}
+            onReview={(id) => navigate(`/app/inbox/${id}`)}
             onDismiss={dismissInboxItem}
             suggestedTrip={item.suggested_trip ? trips.find((t) => t.id === item.suggested_trip) : undefined}
           />

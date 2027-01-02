@@ -36,4 +36,19 @@ test.describe('Inbox dashboard', () => {
     const rowCount = await rows.count();
     await expect(page.getByText(`${rowCount} items`)).toBeVisible();
   });
+
+  test('on a phone, a flight already on the trip can be replaced from the email', async ({ page }) => {
+    await page.setViewportSize({ width: 402, height: 860 });
+    await page.getByRole('button', { name: /^Review Itinerary attached/ }).click();
+    await expect(page.getByText('This matches a flight already on the trip')).toBeVisible();
+    // The two choices fill the bottom of the screen, whatever is scrolled.
+    const [discard, file] = [page.getByRole('button', { name: 'Discard' }), page.getByRole('button', { name: 'File to trip' })];
+    await expect(discard).toBeInViewport({ ratio: 1 });
+    await expect(file).toBeInViewport({ ratio: 1 });
+    await expect(file).toBeDisabled();
+    expect(await page.evaluate(() => document.documentElement.scrollWidth - window.innerWidth)).toBe(0);
+    await page.getByRole('button', { name: 'Replace the existing one' }).click();
+    await expect(page).toHaveURL(/\/app\/trip\/tr-iceland/);
+    await expect(page.getByText('Filed to Reykjavík.')).toBeVisible();
+  });
 });

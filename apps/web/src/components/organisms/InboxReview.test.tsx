@@ -1,6 +1,6 @@
 import { fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
-import { TRAVELERS, TRIPS } from '../../lib/data';
+import { TRAVELERS, TRIPS, TRIP_DETAILS } from '../../lib/data';
 import { fail, ok, type Result } from '../../lib/result';
 import { readFlight } from '../../storybook/inbox';
 import type { Booking, InboxItem, ParsedInbox } from '../../lib/types';
@@ -8,7 +8,7 @@ import type { Booking, InboxItem, ParsedInbox } from '../../lib/types';
 const saveBookings = vi.fn<(tripId: string, bookings: Booking[]) => Promise<Result<void>>>();
 const removeInboxItem = vi.fn<(id: string) => Promise<Result<void>>>();
 vi.mock('../../app/AppContext', () => ({
-  useApp: () => ({ trips: TRIPS, travelers: TRAVELERS, saveBookings, removeInboxItem, notify: vi.fn() }),
+  useApp: () => ({ trips: TRIPS, tripDetails: TRIP_DETAILS, travelers: TRAVELERS, saveBookings, removeInboxItem, notify: vi.fn() }),
 }));
 
 import { InboxReview } from './InboxReview';
@@ -22,6 +22,7 @@ const button = (name: string | RegExp) => screen.getByRole('button', { name });
 const press = (name: string | RegExp) => fireEvent.click(button(name));
 const block = (name: string) => within(screen.getByRole('region', { name }));
 const [one, two] = base.parsed!.segments!;
+const NO_TIME = { segments: [one, { ...two, departs: { ...two.departs!, local: '2026-09-13' } }] };
 const offline = fail('offline', 'There’s no connection.');
 
 beforeEach(() => {
@@ -45,6 +46,33 @@ describe('InboxReview (#84)', () => {
     await waitFor(() => expect(onFiled).toHaveBeenCalledWith('tr-lisbon'));
     expect(saveBookings).toHaveBeenCalledWith('tr-lisbon', [expect.objectContaining({ title: 'Newark to Lisbon', segments: [one, two], travelers: undefined })]);
     expect(removeInboxItem).toHaveBeenCalledWith(base.id);
+  });
+
+  it('files a flight without a time under a name that says so', async () => {
+    open(NO_TIME, { status: 'needs_review' });
+    expect(screen.getByText('We couldn’t read the departure time')).toBeInTheDocument();
+    press('File without a time');
+    await waitFor(() => expect(onFiled).toHaveBeenCalled());
+    expect(saveBookings.mock.calls[0][1][0].segments![1].departs!.local).toBe('2026-09-13');
+  });
+
+  it('says which time is missing, and adds it from the banner', async () => {
+    open({ segments: [one, { ...two, arrives: undefined }] });
+    expect(screen.getByText('We couldn’t read the arrival time')).toBeInTheDocument();
+    press('Add the time');
+    const second = within(screen.getByRole('group', { name: 'Segment 2' }));
+    fireEvent.change(second.getByLabelText('Arrival date'), { target: { value: '2026-09-13' } });
+    fireEvent.change(second.getByLabelText('Arrival time'), { target: { value: '11:15' } });
+    press('Done');
+    await waitFor(() => expect(button('File to trip')).toBeEnabled());
+    press('File to trip');
+    await waitFor(() => expect(saveBookings.mock.calls[0][1][0].segments![1].arrives).toEqual({ local: '2026-09-13T11:15', zone: 'Europe/Lisbon' }));
+  });
+
+  it('will not file times that are out of order', async () => {
+    open({ segments: [one, { ...two, departs: { ...two.departs!, local: '2026-09-13T05:00' } }] });
+    expect(await screen.findByText('These times don’t add up')).toBeInTheDocument();
+    expect(button('File to trip')).toBeDisabled();
   });
 
   it('files for the travelers picked, and says which names are nobody on the trip', async () => {
@@ -100,6 +128,42 @@ describe('InboxReview (#84)', () => {
     await waitFor(() => expect(onFiled).toHaveBeenCalledWith('tr-iceland'));
   });
 
+  describe('a flight that is already on the trip', () => {
+    const [booked] = TRIP_DETAILS['tr-lisbon'].bookings;
+    const repeat = { segments: booked.segments, confirmation: booked.confirmation! };
+
+    it.each([['Replace the existing one', booked.id], ['Keep both', `bk-${base.id}`]])('%s', async (choice, id) => {
+      open(repeat);
+      expect(screen.getByText('This matches a flight already on the trip')).toBeInTheDocument();
+      expect(button('File to trip')).toBeDisabled();
+      press(choice);
+      await waitFor(() => expect(onFiled).toHaveBeenCalled());
+      expect(saveBookings.mock.calls[0][1]).toMatchObject([{ id, confirmation: 'TAPX8QZ2' }]);
+    });
+
+    it.each([
+      ['names nobody', undefined, ['t2']],
+      ['names nobody on the trip', ['EMERSON/BLAKE'], ['t2']],
+      ['names someone on the trip', ['EMERSON/QUINCY'], ['t1']],
+    ])('when the email %s', async (_, passengers, travelers) => {
+      const before = booked.travelers;
+      booked.travelers = ['t2'];
+      open({ ...repeat, passengers });
+      expect(screen.queryAllByText(/its travelers stay as they are/)).toHaveLength(travelers[0] === 't2' ? 1 : 0);
+      press('Replace the existing one');
+      await waitFor(() => expect(onFiled).toHaveBeenCalled());
+      booked.travelers = before;
+      expect(saveBookings.mock.calls[0][1][0].travelers).toEqual(travelers);
+    });
+
+    it('can be discarded', async () => {
+      open(repeat);
+      press('Discard');
+      await waitFor(() => expect(onDiscarded).toHaveBeenCalled());
+      expect(saveBookings).not.toHaveBeenCalled();
+    });
+  });
+
   it('says nothing was filed when the save fails, and files on a second press', async () => {
     saveBookings.mockResolvedValueOnce(offline);
     open();
@@ -147,8 +211,10 @@ describe('InboxReview (#84)', () => {
     expect(block('What we read').getAllByText('Not given')).toHaveLength(2);
   });
 
-  it('does not file a hotel’s cost in another currency', () => {
-    open({ type: 'lodging', title: 'Hotel', segments: undefined, currency: 'EUR' });
+  it('matches a hotel by its code, and does not file its cost in another currency', () => {
+    TRIP_DETAILS['tr-lisbon'].bookings.find((b) => b.category === 'lodging')!.confirmation = 'MEMMO1';
+    open({ type: 'lodging', title: 'Hotel', segments: undefined, confirmation: 'MEMMO1', currency: 'EUR' });
+    expect(screen.getByText('This matches a booking already on the trip')).toBeInTheDocument();
     expect(block('What we read').getByText('The trip is in USD, so this cost is not filed.')).toBeInTheDocument();
   });
 

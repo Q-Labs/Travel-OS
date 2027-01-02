@@ -36,7 +36,8 @@ export function greeting(h = new Date().getHours()) {
 export function AppLayout() {
   const { trips, inbox, today, showModal, showIntegrations, tweaksOpen, loadError, saveError, reload, retrySave, notice } = useApp();
   const { pathname } = useLocation();
-  const segment = pathname.split('/')[2];
+  const [, , segment, opened] = pathname.split('/');
+  const reviewing = segment === 'inbox' && Boolean(opened);
 
   const soonCount = trips.filter((t) => {
     if (!t.start_date) return false;
@@ -55,13 +56,15 @@ export function AppLayout() {
     archive: { title: 'Archive.', subtitle: "Every trip you've completed" },
     travelers: { title: 'Travelers.', subtitle: 'The people on your trips' },
   };
-  const topbar = topbarContent[segment];
+  const topbar = reviewing
+    ? { title: 'Review before filing.', subtitle: 'Nothing is on a trip until you file it' }
+    : topbarContent[segment];
 
   return (
     <>
       <OfflineBar />
       <DashboardLayout
-        className={segment === 'trip' ? 'is-trip' : undefined}
+        className={segment === 'trip' ? 'is-trip' : reviewing ? 'is-review' : undefined}
         sidebar={<Sidebar />}
         topbar={topbar ? <Topbar title={topbar.title} subtitle={topbar.subtitle} /> : null}
       >

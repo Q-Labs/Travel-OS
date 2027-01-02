@@ -428,8 +428,8 @@ export const INBOX: InboxItem[] = [
     id: 'in-6', source: 'email', vendor: 'Expedia',
     subject: 'Itinerary attached · Icelandair KEF', from: 'travel@expedia.com',
     received_ago: '4 days ago', status: 'needs_review',
-    parsed: { type: 'flight', title: 'Icelandair EWR → KEF (family of 4)', dates: 'Jul 8, 2026', cost: 3120, confirmation: 'FI-7K2X9' },
+    parsed: { type: 'flight', title: 'Icelandair EWR → KEF (family of 4)', dates: 'Jul 7, 2026', cost: 3120, confirmation: 'FI-7K2X9',
+      segments: [{ id: 'in-6-1', carrier: 'FI', number: '622', from: 'EWR', to: 'KEF', departs: { local: '2026-07-07T20:30', zone: 'America/New_York' }, arrives: { local: '2026-07-08T06:10', zone: 'Atlantic/Reykjavik' } }] },
     suggested_trip: 'tr-iceland', suggested_confidence: 0.88,
-    note: 'Already matches a booking on this trip — dedupe?',
   },
 ];
